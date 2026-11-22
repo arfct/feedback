@@ -1,0 +1,50 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+  # release-prod is `admin` (arfct/ops primer/deployment.md). The primer's
+  # enforcement, an environment with admins as required reviewers, isn't on
+  # this org's plan for private repos, so an admin dispatches the deploy by
+  # hand from main and the job checks the actor against DEPLOY_ADMINS, a repo
+  # variable only repo admins can change. It deploys only after `check` passes
+  # on the same commit.
+  deploy:
+    needs: check
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      contains(fromJSON(vars.DEPLOY_ADMINS || '[]'), github.actor)
+    runs-on: ubuntu-latest
+    environment: production
+    # One at a time, never cancelled, so an older commit can't ship after a newer one.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run deploy
+      - name: Check production health
+        run: curl -fsS --retry 5 --retry-delay 10 --retry-all-errors https://feedback.artifact.com/v1/health | grep -q '"ok":true'

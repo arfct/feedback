@@ -1,0 +1,177 @@
+import { InvalidToken, login, repo } from "./github";
+import { failure, json, senderToken } from "./http";
+import { findProduct, returnUrlAllowed } from "./products";
+
+const DEVICE_CODE_URL = "https://github.com/login/device/code";
+const ACCESS_TOKEN_URL = "https://github.com/login/oauth/access_token";
+const AUTHORIZE_URL = "https://github.com/login/oauth/authorize";
+const DEFAULT_ORIGIN = "https://feedback.artifact.com";
+// A classic OAuth App can only write issues in private repos with `repo` (arfct/ops#84).
+const SCOPE = "repo";
+const STATE_COOKIE = "feedback_oauth";
+const STATE_TTL_SECONDS = 600;
+
+async function postGitHubForm(url: string, fields: Record<string, string>): Promise<Response> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "artifact-feedback-relay" },
+    body: new URLSearchParams(fields),
+  });
+  return json(await res.json(), res.status, { "Cache-Control": "no-store" });
+}
+
+/** Starts GitHub's device flow for a native app; the app shows the user code. */
+export function startDevice(env: Env): Promise<Response> {
+  return postGitHubForm(DEVICE_CODE_URL, { client_id: env.GITHUB_OAUTH_CLIENT_ID, scope: SCOPE });
+}
+
+/** One poll of the device flow; GitHub's `authorization_pending` and `slow_down` pass through. */
+export async function pollDevice(request: Request, env: Env): Promise<Response> {
+  const { device_code } = (await request.json().catch(() => ({}))) as { device_code?: unknown };
+  if (typeof device_code !== "string" || !device_code) return failure(400, "bad_request", "Send { device_code }.");
+  return postGitHubForm(ACCESS_TOKEN_URL, {
+    client_id: env.GITHUB_OAUTH_CLIENT_ID,
+    device_code,
+    grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+  });
+}
+
+interface State {
+  product: string;
+  returnUrl: string;
+  nonce: string;
+  expires: number;
+}
+
+const callbackUrl = (env: Env) => `${env.PUBLIC_ORIGIN ?? DEFAULT_ORIGIN}/auth/callback`;
+
+/** Sends a web app's user to GitHub; the callback returns them to `return` with the token in the fragment. */
+export async function startWeb(url: URL, env: Env): Promise<Response> {
+  const product = findProduct(env, url.searchParams.get("product"));
+  if (!product) return failure(400, "unknown_product", "Unknown product.");
+  const returnUrl = url.searchParams.get("return") ?? "";
+  if (!returnUrlAllowed(product, returnUrl)) return failure(400, "bad_return", "The return URL isn't one of this product's origins.");
+  const state: State = { product: product.id, returnUrl, nonce: crypto.randomUUID(), expires: Date.now() + STATE_TTL_SECONDS * 1000 };
+  const authorize = new URL(AUTHORIZE_URL);
+  authorize.search = new URLSearchParams({
+    client_id: env.GITHUB_OAUTH_CLIENT_ID,
+    redirect_uri: callbackUrl(env),
+    scope: SCOPE,
+    state: await sign(env, state),
+  }).toString();
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: authorize.href,
+      // Binds the callback to the browser that started the flow.
+      "Set-Cookie": `${STATE_COOKIE}=${state.nonce}; Path=/auth/callback; Max-Age=${STATE_TTL_SECONDS}; HttpOnly; Secure; SameSite=Lax`,
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+export async function callback(request: Request, url: URL, env: Env): Promise<Response> {
+  const state = await verify(env, url.searchParams.get("state"));
+  const nonce = cookie(request, STATE_COOKIE);
+  if (!state || state.expires < Date.now() || !nonce || nonce !== state.nonce) {
+    return new Response("This sign-in link has expired or was started in another browser. Start again from the app.", {
+      status: 400,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
+  const back = new URL(state.returnUrl);
+  const code = url.searchParams.get("code");
+  if (!code) return redirectWith(back, { feedback_error: url.searchParams.get("error") ?? "no_code" });
+
+  const res = await fetch(ACCESS_TOKEN_URL, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "artifact-feedback-relay" },
+    body: new URLSearchParams({
+      client_id: env.GITHUB_OAUTH_CLIENT_ID,
+      client_secret: env.GITHUB_OAUTH_CLIENT_SECRET,
+      code,
+      redirect_uri: callbackUrl(env),
+    }),
+  });
+  const grant = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string };
+  if (!grant.access_token) return redirectWith(back, { feedback_error: grant.error ?? "exchange_failed" });
+  const who = await login(grant.access_token).catch(() => null);
+  return redirectWith(back, { feedback_token: grant.access_token, ...(who ? { feedback_login: who } : {}) });
+}
+
+/** The token travels in the fragment, which browsers never send to a server. */
+function redirectWith(back: URL, fragment: Record<string, string>): Response {
+  back.hash = new URLSearchParams(fragment).toString();
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: back.href,
+      "Set-Cookie": `${STATE_COOKIE}=; Path=/auth/callback; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
+}
+
+/** Who a sender token belongs to, and whether issues it files in the product's repo will be its own. */
+export async function whoami(request: Request, url: URL, env: Env): Promise<Response> {
+  const product = findProduct(env, url.searchParams.get("product"));
+  if (!product) return failure(400, "unknown_product", "Unknown product.");
+  const token = senderToken(request);
+  if (!token) return failure(401, "no_token", "Send Authorization: token <GitHub token>.");
+  try {
+    const who = await login(token);
+    const target = await repo(token, product.repo);
+    return json({ login: who, canWrite: target?.canPush === true }, 200, { "Cache-Control": "no-store" });
+  } catch (e) {
+    if (e instanceof InvalidToken) return failure(401, "invalid_token", "GitHub refused this token. Sign in again.");
+    throw e;
+  }
+}
+
+function cookie(request: Request, name: string): string | null {
+  for (const part of (request.headers.get("Cookie") ?? "").split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return rest.join("=");
+  }
+  return null;
+}
+
+// The state is signed with the OAuth client secret, so only this relay can mint one.
+async function hmac(env: Env, data: string): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.GITHUB_OAUTH_CLIENT_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return b64url(new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data))));
+}
+
+async function sign(env: Env, state: State): Promise<string> {
+  const payload = b64url(new TextEncoder().encode(JSON.stringify(state)));
+  return `${payload}.${await hmac(env, payload)}`;
+}
+
+async function verify(env: Env, token: string | null): Promise<State | null> {
+  const [payload, mac] = token?.split(".") ?? [];
+  if (!payload || !mac) return null;
+  const expected = await hmac(env, payload);
+  if (!timingSafeEqual(expected, mac)) return null;
+  try {
+    return JSON.parse(new TextDecoder().decode(fromB64url(payload))) as State;
+  } catch {
+    return null;
+  }
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function b64url(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromB64url(text: string): Uint8Array {
+  const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}
