@@ -30,6 +30,7 @@ All endpoints answer CORS for the origins listed in `PRODUCTS`.
 | `GET /v1/auth/start?product=&return=` | Starts web sign-in. `return` has to be on one of the product's origins. |
 | `GET /auth/callback` | GitHub returns here. The relay redirects to `return` with `#feedback_token=…&feedback_login=…` in the fragment, which browsers never send to a server. It stores no token. |
 | `GET /v1/whoami?product=` | With a sender token, returns `{ login, canWrite }` for the product's repo. |
+| `GET /v1/feedback.js` | The web sheet as one module, for any page; see "Use it on another site". |
 | `GET /v1/health` | Returns `{ ok, version }`, where `version` is the deployed Worker version ID. |
 
 The `meta` keys kept are `version`, `build`, `platform`, `osVersion`, `device`, `userAgent`, `locale`, `route` and `uptime` (in seconds). Every other key is dropped. The kept values go into a Details table in the issue, as code spans.
@@ -38,11 +39,34 @@ The `Origin` header is checked when a request has one, which browsers always sen
 
 Logs record the product, the outcome, the issue number, how the image was stored, and who filed the issue. They never record tokens, messages or images.
 
+## Use it on another site
+
+The web sheet's source is `client/feedback.js`, with types in `client/feedback.d.ts`. The relay serves it at `GET /v1/feedback.js`, bundled with `modern-screenshot` and pointed at the relay it was loaded from, so a page with no build step needs a script tag, the element, and something that opens it:
+
+```html
+<script type="module" src="https://feedback.artifact.com/v1/feedback.js"></script>
+<artifact-feedback product="your-product"></artifact-feedback>
+<button onclick="document.querySelector('artifact-feedback').open()">Send feedback</button>
+```
+
+The site's origin and repo have to be in the relay's `PRODUCTS` first (next section). An app with a bundler can copy the two files from `client/` instead and add `modern-screenshot` itself. The `feedback` skill in `arfct/ops` covers capture for canvas apps, events, theming and Content Security Policy.
+
 ## Adding a product
 
 1. Add the product to `PRODUCTS` in `wrangler.jsonc` with its repo and origins. A trailing `:*` on an origin matches any port.
 2. Add the repo to the `feedback-relay` token's repository list. Right now the token covers every `arfct` repo, so this step doesn't apply.
 3. Make sure `artifact-feedback` can write to the repo.
+
+## Run your own relay
+
+The relay is one Worker and holds nothing Artifact-specific beyond its config, so a site whose repos `artifact-feedback` can't reach can run its own:
+
+1. A GitHub account to file issues, with a fine-grained token that has Issues read and write (and Contents read and write for the screenshot fallback) on the repos. It becomes `FEEDBACK_GITHUB_TOKEN`.
+2. A GitHub OAuth App for "Sign in with GitHub", with its callback set to `https://<relay host>/auth/callback`. Its client ID replaces `GITHUB_OAUTH_CLIENT_ID` in `wrangler.jsonc`, and its secret becomes `GITHUB_OAUTH_CLIENT_SECRET`.
+3. In `wrangler.jsonc`, the relay's own hostname in `routes` and the site's products in `PRODUCTS`. The health check URL at the end of `.github/workflows/ci.yml` names the host too.
+4. `npm run deploy`.
+
+Pages then load the sheet from `https://<relay host>/v1/feedback.js`.
 
 ## Develop
 
@@ -54,6 +78,8 @@ npm run lint
 ```
 
 The tests run in the Workers runtime through `@cloudflare/vitest-pool-workers`, with all outbound network stubbed (`test/setup.ts` and `test/fetch-router.ts`).
+
+`npm run build` bundles `client/` into `src/generated/client.ts`, which git ignores; `dev`, `test`, `typecheck` and `deploy` run it first.
 
 To run the relay against GitHub, copy `.dev.vars.example` to `.dev.vars`, which git ignores, and pipe the secrets in from 1Password. Then run `npm run dev`.
 

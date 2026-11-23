@@ -3,3 +3,7 @@ FEEDBACK_GITHUB_TOKEN=
 GITHUB_OAUTH_CLIENT_SECRET=
 # Optional: replaces the whole PRODUCTS map, e.g. to file test reports into arfct/feedback.
 # PRODUCTS={"feedback":{"repo":"arfct/feedback","origins":["http://localhost:*"]}}
+
+# Local runs: wrangler dev rewrites request URLs to the route's host, so set this for
+# the OAuth callback and for /v1/feedback.js to point at the local relay.
+# PUBLIC_ORIGIN=http://localhost:8787
