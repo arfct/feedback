@@ -661,7 +661,7 @@ class FeedbackWidget extends HTMLElement {
       Object.assign(mark.style, { left: `${note.x * 100}%`, top: `${note.y * 100}%` });
       const dot = document.createElement("span");
       dot.textContent = number;
-      mark.append(dot);
+      mark.appendChild(dot);
       marks.append(mark);
 
       const item = document.createElement("li");
@@ -678,7 +678,7 @@ class FeedbackWidget extends HTMLElement {
       edit.dataset.note = String(index);
       edit.textContent = "Edit";
       edit.setAttribute("aria-label", `Edit ${kind.toLowerCase()} ${number}`);
-      item.append(badge, text, edit);
+      for (const child of [badge, text, edit]) item.appendChild(child);
       list.append(item);
     });
   }
