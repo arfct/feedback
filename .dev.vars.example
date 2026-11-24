@@ -1,9 +1,12 @@
-# Copy to .dev.vars (gitignored) and fill from 1Password; never commit real values.
+# Copy to .dev.vars (gitignored) and fill from your secret store; never commit real values.
 FEEDBACK_GITHUB_TOKEN=
 GITHUB_OAUTH_CLIENT_SECRET=
-# Optional: replaces the whole PRODUCTS map, e.g. to file test reports into arfct/feedback.
-# PRODUCTS={"feedback":{"repo":"arfct/feedback","origins":["http://localhost:*"]}}
+# Optional: replaces the whole PRODUCTS map, e.g. to file reports into a test repository.
+# PRODUCTS={"feedback":{"repo":"example-owner/test-project","origins":["http://localhost:*"]}}
 
-# Local runs: wrangler dev rewrites request URLs to the route's host, so set this for
-# the OAuth callback and for /v1/feedback.js to point at the local relay.
+# Optional organization policy override, keyed by lowercase GitHub owner.
+# ORG_DEFAULTS={"example-owner":{"reviewMode":"markup"}}
+
+# Override only if the public OAuth callback and review link origin differs from
+# the request URL, for example when running Wrangler behind a proxy.
 # PUBLIC_ORIGIN=http://localhost:8787

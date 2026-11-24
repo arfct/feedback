@@ -1,0 +1,54 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { unstable_readConfig as readConfig } from "wrangler";
+
+const templatePath = fileURLToPath(new URL("../wrangler.jsonc", import.meta.url));
+
+export function generateConfig(manifest, outputPath) {
+  const { worker, hostname, vars } = manifest;
+  if (typeof worker !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(worker) || worker.length > 63)
+    throw new Error("Set worker to a lowercase Worker name of up to 63 characters.");
+  const dnsLabel = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+  if (typeof hostname !== "string" || hostname.length > 253 || !hostname.includes(".") ||
+      !hostname.split(".").every((label) => dnsLabel.test(label)))
+    throw new Error("Set hostname to an exact lowercase DNS hostname.");
+  if (!vars?.PRODUCTS || typeof vars.PRODUCTS !== "object" || Array.isArray(vars.PRODUCTS) || !Object.keys(vars.PRODUCTS).length)
+    throw new Error("Set vars.PRODUCTS to the deployment's registered products.");
+  for (const [id, product] of Object.entries(vars.PRODUCTS)) {
+    if (!id || !/^[\w.-]+\/[\w.-]+$/.test(product?.repo) || !Array.isArray(product?.origins) ||
+        !product.origins.every(origin => typeof origin === "string" && /^https?:\/\//.test(origin)))
+      throw new Error(`Configure a GitHub repo and browser origins for product '${id}'.`);
+  }
+  if ("FEEDBACK_GITHUB_TOKEN" in vars || "GITHUB_OAUTH_CLIENT_SECRET" in vars)
+    throw new Error("Supply GitHub credentials as Worker secrets.");
+  const template = readConfig({ config: templatePath });
+  const outputDir = path.dirname(path.resolve(outputPath));
+  return {
+    name: worker,
+    main: path.relative(outputDir, template.main).split(path.sep).join("/"),
+    compatibility_date: template.compatibility_date,
+    compatibility_flags: template.compatibility_flags,
+    routes: [{ pattern: hostname, custom_domain: true }],
+    workers_dev: false,
+    preview_urls: false,
+    observability: template.observability,
+    version_metadata: template.version_metadata,
+    durable_objects: template.durable_objects,
+    migrations: template.migrations,
+    vars,
+  };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [manifestPath, outputPath] = process.argv.slice(2);
+  if (!manifestPath || !outputPath || process.argv.length !== 4)
+    throw new Error("Usage: npm run config:generate -- <manifest.json | -> <output.json>");
+  if (path.resolve(outputPath) === templatePath || path.resolve(outputPath) === path.resolve(manifestPath))
+    throw new Error("Use a separate path for the generated Wrangler config.");
+  const manifest = JSON.parse(readFileSync(manifestPath === "-" ? 0 : manifestPath, "utf8"));
+  const config = generateConfig(manifest, outputPath);
+  mkdirSync(path.dirname(outputPath), { recursive: true });
+  writeFileSync(outputPath, JSON.stringify(config, null, 2) + "\n");
+  console.log(`Generated ${outputPath} for ${config.name} at ${config.routes[0].pattern}`);
+}

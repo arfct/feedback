@@ -1,0 +1,14 @@
+{
+  "worker": "feedback-review",
+  "hostname": "review.example.com",
+  "vars": {
+    "GITHUB_OAUTH_CLIENT_ID": "REPLACE_WITH_DEPLOYMENT_OAUTH_CLIENT_ID",
+    "PRODUCTS": {
+      "web": {
+        "repo": "example-owner/example-repo",
+        "origins": ["https://app.example.com"],
+        "reviewMode": "pins"
+      }
+    }
+  }
+}

@@ -1,103 +1,159 @@
 # feedback
 
-The relay that files in-app feedback as GitHub issues in Artifact product repos. An app sends a screenshot, the tester's markup flattened into it, a message, and a few fields about the build. The relay files it as an issue with the `feedback` label in that product's repo. It's served at `https://feedback.artifact.com`.
+A web widget and a relay for page feedback: capture the page, mark it up or click a point and comment, and get a GitHub issue or a review kept on your own disk.
 
-The plan and its decisions are in arfct/ops#84, and the account and credential setup is in arfct/ops#85. The client side, a `feedback` skill with platform templates, lives in `arfct/ops` under `plugins/artifact/skills/feedback`.
+## Two common setups
 
-## Why a relay
+- **Artifact's hosted relay.** The Cloudflare Worker at `https://feedback.artifact.com` files every report as a GitHub issue in the product's repo as soon as it arrives. Its products open on review mode: tap to comment on a point, drag to comment on a region, and one submission files one issue. Any relay deployed from this repo works the same way; `ORG_DEFAULTS.<owner>.reviewMode: "markup"` opts that owner's repos into the classic drawing sheet instead.
+- **Local.** `npm run review:local` keeps pin reviews on disk under `.feedback/reviews`. Nothing reaches GitHub until you promote a thread with **Create GitHub issue**, which appears when the server was started with `--github OWNER/REPO`.
 
-Anyone can extract a GitHub token from an app binary or a web bundle, so apps never hold one. They post to this Worker. It maps each product to a repo from its own list, so a client can't choose the repo it writes to, and it holds the machine account's token as a secret.
+A report lives in one of those two places. The widget's `mode` attribute changes only which tool the sheet opens on, never where a report goes.
+
+## Run locally
+
+From a feedback checkout with Node 22 or newer:
+
+```sh
+npm ci
+npm run review:local
+```
+
+Open <http://127.0.0.1:5184> to resume your latest visual review. Click a spot to leave a pin or click a numbered pin to open its thread. **All reviews** opens the library at `/reviews`, where **Pin this page** starts the widget and **Review an image** opens a PNG or JPEG for annotation. Embed the widget in the app you want to review to pin that app's current view. The server keeps the screenshot and discussion under `.feedback/reviews`. Restart with the same directory to resume. Use `--data-dir` for a different location.
+
+To create GitHub issues from selected threads, or open an existing GitHub review on your computer, sign in with the GitHub CLI and start the server with a repository:
+
+```sh
+npm run review:local -- --github YOUR-OWNER/YOUR-REPO --product demo
+```
+
+Captures still save to disk; **Create GitHub issue** promotes one thread, its replies, its resolution state and the screenshot. Promoting the general discussion copies the report and its general replies. In the original local review, the promoted conversation shows a link to its GitHub issue. Its screenshot marker stays in place, and the other threads remain open for discussion locally. The server uses the active `gh` login only for the configured repository. If port 5184 is taken, pass `--port 5185 --origin http://127.0.0.1:5184`. The loopback server is for the person using that machine.
+
+## Compare pins and classic markup
+
+Run `npm run review:local` and open [All reviews](http://127.0.0.1:5184/reviews). Both buttons capture the same page, and neither needs GitHub or Cloudflare credentials.
+
+| Try | What to look for |
+| --- | --- |
+| **Try classic markup** | Draw a box or redact part of the screenshot, enter a message, and save. The drawing is baked into the saved image. |
+| **Pin this page** | Click a spot and write a comment, or drag across an area to comment on it; click a numbered comment to revise or remove it. Add anything about the whole screen in the message field, and choose **Save review**. Click the numbered pin in the saved review to reply or resolve it. Refresh, select **Show resolved points**, and reopen it. |
+| **Restart the server** | Stop and restart it with the same data directory. The review opens the same pixels, positions, replies and resolution states. |
+
+## The capture sheet
+
+With a screenshot, the sheet opens on the comment tool:
+
+- **Tap or click** a spot to place a numbered dot and write its comment. **Drag** across an area to comment on that region instead. Enter saves; Shift+Enter starts a new line; Escape discards a comment you just placed.
+- **Tap a dot, badge or region** to revise its comment or **Remove** it. The rest renumber. An empty comment is dropped when its editor closes.
+- The **message** field below is for the whole screen. A message alone, comments alone, or both make a report, and one send files one issue.
+- **Draw** holds Pen, Box and Redact. Drawings and redactions are burned into the uploaded screenshot; comments are sent as data (up to 20, 3,000 characters in total) and appear in the issue and the viewer.
+- Keyboard: focus the screenshot, move the cursor with the arrow keys (Shift for bigger steps) and press Enter to comment there. The list of comments has an **Edit** button for each.
+
+On narrow screens the sheet fills the viewport with the screenshot above the panel, and the screenshot shrinks while a comment is open so the editor stays above the on-screen keyboard.
+
+### Try it on a sample page
+
+`npm run demo` serves a sample app page at <http://127.0.0.1:5185/?open> with the sheet open on it, backed by a local review server on port 5184 that keeps reports in a temporary directory. Add `&markup` to open on the drawing tools. Saving opens the review in the local viewer. Nothing in the demo is part of the Worker.
+
+## Hosted relay settings
+
+One relay can serve several product repositories. Its operator sets `vars.PRODUCTS` in the deployment's Wrangler config. Each product app loads the widget from that relay and supplies its product ID:
+
+```html
+<script type="module" src="https://feedback.example.com/v1/feedback.js"></script>
+<feedback-widget product="web"></feedback-widget>
+```
+
+An operator can keep a non-secret deployment manifest in the consuming project or in a separate infrastructure repo. It names the Worker and domain and maps product IDs to GitHub repos and allowed browser origins:
+
+```json
+{
+  "worker": "product-feedback",
+  "hostname": "review.example.com",
+  "vars": {
+    "GITHUB_OAUTH_CLIENT_ID": "<your-oauth-client-id>",
+    "PRODUCTS": {
+      "web": { "repo": "example-owner/web-app", "origins": ["https://app.example.com"] }
+    }
+  }
+}
+```
+
+`npm run config:generate -- <manifest.json> <output.json>` adds this release's entry point, Durable Object binding and migrations. Set `FEEDBACK_CONFIG` to the generated file for `npm run dev`, `npm run deploy` and `npm run health`. The [deployment guide](deploy/README.md) covers credentials, domain checks, CI and verification.
+
+### Review mode
+
+`reviewMode` is `"pins"` or `"markup"`. It is resolved per product, then from `vars.ORG_DEFAULTS.<owner>` (the lowercase owner of the product's `owner/repo`), then the built-in default `"pins"`. `GET /v1/settings?product=web` returns the resolved value. A widget's `mode="pins"` or `mode="markup"` overrides only the tool it opens on.
+
+## Pin reviews on GitHub
+
+A capture sent to a hosted relay becomes one issue: the general message, then every comment numbered with its position (`1. **p1** (25%, 70%): …` for a point, `2. **p2** (region 10%, 20%, 30% × 40%): …` for an area), the screenshot, and a review record that keeps each comment's normalized `x`, `y` and, for a region, `w` and `h`. Without a general message, the first comment titles the issue. `/review?product=…&issue=…` opens it in the viewer, and the issue gets a comment linking there and to the local equivalent. Every read and write in the viewer uses the viewer's own GitHub sign-in; the relay's filing token never grants access to a review or its image. To reply to a point from GitHub, start a comment with `@pin p1` on its own line, using the point's ID. Ordinary comments appear as general discussion.
 
 ## Who an issue is from
 
 - **A sender signed in with GitHub who can push to the repo:** the relay files the issue with the sender's own token, so the sender is its author.
-- **A signed-in sender who can't push:** `artifact-feedback` files it, and the body reads `From @login`. The mention is how the sender hears about replies.
-- **Nobody signed in:** `artifact-feedback` files it, and the body reads "From an anonymous sender". These senders get no replies, and the sheet tells them so.
+- **A signed-in sender who can't push:** the relay's machine account files it, and the body reads `From @login`. The mention is how the sender hears about replies.
+- **Nobody signed in:** the machine account files it, and the body reads "From an anonymous sender". These senders get no replies, and the sheet tells them so.
 
-When `artifact-feedback` files an issue, @mentions in the message are broken with a zero-width space, so a report can't notify people on a sender's behalf.
+When the machine account files an issue, @mentions in the message are broken with a zero-width space, so a report can't notify people on a sender's behalf.
 
-Screenshots go to GitHub's attachment store, the same one pasting into an issue uses. On a private repo, only people who can read the repo can see them. That upload endpoint is undocumented. If it fails, the image is committed to a `feedback-assets` branch in the repo, which needs Contents write. The current machine token has Contents read only, so for its reports the fallback fails and the issue says "The screenshot couldn't be stored."
+## Screenshots
+
+Every screenshot, classic or pin, goes first to GitHub's attachment store, the one pasting into an issue uses; on a private repo only people who can read the repo can see it. That endpoint is undocumented. If it fails, the image is committed to a `feedback-assets` branch, which needs Contents write. If both fail, the issue is still filed and says "The screenshot couldn't be stored." Promotions from the local server use the same order; one whose screenshot can't be stored stops with an error and can be retried.
+
+A pin review's record names the attachment URL and the SHA-256 of the uploaded bytes, or the commit and path on `feedback-assets`. The viewer fetches an attachment with the viewer's token, follows GitHub's redirect to its signed asset host without the token, and refuses bytes that don't match the hash.
 
 ## API
 
-All endpoints answer CORS for the origins listed in `PRODUCTS`.
-
-| Endpoint | What it does |
+| Endpoint | Purpose |
 | --- | --- |
-| `POST /v1/reports` | Files a report. Multipart form with `product`, `message` (1 to 5000 characters), `image` (optional PNG or JPEG, up to 10 MB, checked by its bytes), and `meta` (JSON). An optional `Authorization: token <GitHub token>` identifies the sender. Returns `201 { issue, number, as }`, where `as` is `"sender"` or `"artifact-feedback"`. |
-| `POST /v1/auth/device` | Starts GitHub's device flow with `repo` scope, for native apps. Passes GitHub's response through. |
-| `POST /v1/auth/device/poll` | Takes `{ device_code }` and makes one poll. GitHub's `authorization_pending` and `slow_down` pass through. |
-| `GET /v1/auth/start?product=&return=` | Starts web sign-in. `return` has to be on one of the product's origins. |
-| `GET /auth/callback` | GitHub returns here. The relay redirects to `return` with `#feedback_token=…&feedback_login=…` in the fragment, which browsers never send to a server. It stores no token. |
-| `GET /v1/whoami?product=` | With a sender token, returns `{ login, canWrite }` for the product's repo. |
-| `GET /v1/feedback.js` | The web sheet as one module, for any page; see "Use it on another site". |
-| `GET /v1/health` | Returns `{ ok, version }`, where `version` is the deployed Worker version ID. |
+| `GET /v1/settings?product=…` | Returns the resolved `reviewMode`. |
+| `POST /v1/reports` | Files an issue. Multipart `product`, `message` (up to 5000 characters), optional `image` (PNG/JPEG, up to 10 MB) and JSON `meta`. `review=1` with JSON `pins` files a pin review and requires an image: up to 20 comments, each `{x,y,text}` for a point or `{x,y,w,h,text}` for a region, normalized to 0–1 and inside the image, with 3,000 characters in total. The message may be empty only when there is at least one comment. An optional `Authorization: token <t>` identifies the sender. |
+| `GET /review` | Review viewer. `product` and `issue` for a GitHub review; `local` on the disk server. |
+| `GET /v1/review`, `GET /v1/review/image` | The discussion and original screenshot of a GitHub review. |
+| `POST /v1/review/events` | Adds a comment or point, replies, or changes a point's status. |
+| `POST /v1/auth/device`, `POST /v1/auth/device/poll` | Starts native sign-in and polls the device grant. |
+| `GET /v1/auth/start`, `GET /auth/callback`, `GET /v1/whoami` | Web OAuth and sender identification. |
+| `GET /v1/feedback.js`, `GET /v1/health` | Bundled web component and deployment health. |
+
+A filed report answers `201 { issue, number, as, screenshot }`. `as` is `"sender"` or `"relay"`; clients that matched the earlier `"artifact-feedback"` role should accept `"relay"`. `screenshot` is `"attachment"`, `"branch"`, `"missing"` or `"none"`. A pin review adds `review` and `reviewLinked`. If GitHub refuses the issue, the relay answers `502 github_failed`. The disk server answers with `as: "local"`.
 
 The `meta` keys kept are `version`, `build`, `platform`, `osVersion`, `device`, `userAgent`, `locale`, `route` and `uptime` (in seconds). Every other key is dropped. The kept values go into a Details table in the issue, as code spans.
 
-The `Origin` header is checked when a request has one, which browsers always send. Native apps send none. Each address can send 10 reports per 10 minutes, counted by a Durable Object. Workers Rate Limiting only offers 10- and 60-second periods, so it can't express that limit.
+The `Origin` header is checked when a request has one, which browsers always send. Native apps send none. Each address can send 10 reports per 10 minutes, counted by a Durable Object, because Workers Rate Limiting only offers 10- and 60-second periods.
 
 Logs record the product, the outcome, the issue number, how the image was stored, and who filed the issue. They never record tokens, messages or images.
 
 ## Use it on another site
 
-The web sheet's source is `client/feedback.js`, with types in `client/feedback.d.ts`. The relay serves it at `GET /v1/feedback.js`, bundled with `modern-screenshot` and pointed at the relay it was loaded from, so a page with no build step needs a script tag, the element, and something that opens it:
+The web sheet's source is `client/feedback.js`, with types in `client/feedback.d.ts`. The relay serves it at `GET /v1/feedback.js`, bundled with `modern-screenshot` and pointed at the relay it was loaded from:
 
 ```html
-<script type="module" src="https://feedback.artifact.com/v1/feedback.js"></script>
-<artifact-feedback product="your-product"></artifact-feedback>
-<button onclick="document.querySelector('artifact-feedback').open()">Send feedback</button>
+<script type="module" src="https://review.example.com/v1/feedback.js"></script>
+<feedback-widget product="your-product"></feedback-widget>
+<button onclick="document.querySelector('feedback-widget').open()">Review this page</button>
 ```
 
-The site's origin and repo have to be in the relay's `PRODUCTS` first (next section). An app with a bundler can copy the two files from `client/` instead and add `modern-screenshot` itself. The `feedback` skill in `arfct/ops` covers capture for canvas apps, events, theming and Content Security Policy.
+`<artifact-feedback>` remains a compatibility alias for `<feedback-widget>`. A copied and bundled widget must set `relay` explicitly. Signed-in browser keys are scoped per relay, so existing users sign in again after upgrading. The older `review` attribute requests pins when `mode` is absent. For the disk server, use `<feedback-widget local relay="http://127.0.0.1:5184">` and start the server with `--origin` for the embedding app.
+
+The site's origin and repo have to be in the relay's `PRODUCTS` first. An app with a bundler can copy the two files from `client/` instead and add `modern-screenshot` itself.
 
 ## Adding a product
 
-1. Add the product to `PRODUCTS` in `wrangler.jsonc` with its repo and origins. A trailing `:*` on an origin matches any port.
-2. Add the repo to the `feedback-relay` token's repository list. Right now the token covers every `arfct` repo, so this step doesn't apply.
-3. Make sure `artifact-feedback` can write to the repo.
-
-## Run your own relay
-
-The relay is one Worker and holds nothing Artifact-specific beyond its config, so a site whose repos `artifact-feedback` can't reach can run its own:
-
-1. A GitHub account to file issues, with a fine-grained token that has Issues read and write (and Contents read and write for the screenshot fallback) on the repos. It becomes `FEEDBACK_GITHUB_TOKEN`.
-2. A GitHub OAuth App for "Sign in with GitHub", with its callback set to `https://<relay host>/auth/callback`. Its client ID replaces `GITHUB_OAUTH_CLIENT_ID` in `wrangler.jsonc`, and its secret becomes `GITHUB_OAUTH_CLIENT_SECRET`.
-3. In `wrangler.jsonc`, the relay's own hostname in `routes` and the site's products in `PRODUCTS`. The health check URL at the end of `.github/workflows/ci.yml` names the host too.
-4. `npm run deploy`.
-
-Pages then load the sheet from `https://<relay host>/v1/feedback.js`.
+Register the GitHub repository and its browser origins in the relay's `vars.PRODUCTS`. A trailing `:*` matches any port on a development origin. Give the relay's filing token access to the repo. Sharing an existing relay also shares its Cloudflare account and GitHub OAuth app; web sign-in requests GitHub's `repo` scope.
 
 ## Develop
 
 ```bash
-npm install
+npm ci
 npm test
 npm run typecheck
 npm run lint
 ```
 
-The tests run in the Workers runtime through `@cloudflare/vitest-pool-workers`, with all outbound network stubbed (`test/setup.ts` and `test/fetch-router.ts`).
+The tests run in the Workers runtime through `@cloudflare/vitest-pool-workers`, with all outbound network stubbed (`test/setup.ts` and `test/fetch-router.ts`). `npm run build` bundles `client/` into `src/generated/`, which git ignores; `dev`, `test`, `typecheck` and `deploy` run it first.
 
-`npm run build` bundles `client/` into `src/generated/client.ts`, which git ignores; `dev`, `test`, `typecheck` and `deploy` run it first.
-
-To run the relay against GitHub, copy `.dev.vars.example` to `.dev.vars`, which git ignores, and pipe the secrets in from 1Password. Then run `npm run dev`.
+To run the relay against GitHub, copy `.dev.vars.example` to `.dev.vars`, which git ignores, fill in the secrets from your secret store, and run `npm run dev`.
 
 ## Deploy
 
-`release-prod` is `admin`, so an org admin listed in the repo variable `DEPLOY_ADMINS` deploys by dispatching the CI workflow on `main`:
-
-```bash
-gh workflow run CI -R arfct/feedback --ref main
-```
-
-The workflow runs the checks, deploys with `wrangler deploy`, and checks `/v1/health`. The first deploy creates the `feedback.artifact.com` custom domain and its certificate.
-
-The Worker needs two secrets, set once before the first deploy. Both are piped from 1Password so they're never printed:
-
-```bash
-op read "op://Agents/Feedback relay - artifact-feedback token/credential" | npx wrangler secret put FEEDBACK_GITHUB_TOKEN
-op read "op://Agents/Feedback relay - GitHub OAuth App/client_secret" | npx wrangler secret put GITHUB_OAUTH_CLIENT_SECRET
-```
-
-The repo's Actions secret `CLOUDFLARE_API_TOKEN` is `op://Agents/Cloudflare - feedback-deploy/credential`.
+Use the [deployment guide](deploy/README.md) for an independent relay. The checked-in deployment uses an admin-dispatched CI workflow on `main`: the deploy job checks the actor against `DEPLOY_ADMINS`, waits for the code checks and verifies the Worker's health. Pull requests run tests only.

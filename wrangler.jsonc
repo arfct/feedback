@@ -11,6 +11,12 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimiter"] }],
   "vars": {
     "GITHUB_OAUTH_CLIENT_ID": "Ov23lit2es3xxQI6IrAA",
+    // The OAuth App's registered callback is this origin's /auth/callback.
+    "PUBLIC_ORIGIN": "https://feedback.artifact.com",
+    // Per-owner feedback defaults, keyed by lowercase GitHub owner. Every
+    // product opens on review (pins) unless its owner or product opts into
+    // the drawing sheet with { "reviewMode": "markup" }.
+    "ORG_DEFAULTS": {},
     // Product ID -> the repo its reports go to and the browser origins allowed
     // to send them. A trailing ":*" matches any port.
     "PRODUCTS": {

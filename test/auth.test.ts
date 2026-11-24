@@ -1,9 +1,10 @@
 import { SELF } from "cloudflare:test";
+import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { FetchRouter } from "./fetch-router";
 import { MENAGERIE, REPO, api, repoJson } from "./helpers";
 
-const RELAY = "https://feedback.artifact.com";
+const RELAY = "https://relay.example.test";
 const github = (path: string) => (url: URL) => url.hostname === "github.com" && url.pathname === path;
 
 async function start(returnUrl = `${MENAGERIE}/settings`) {
@@ -22,6 +23,17 @@ describe("web sign-in", () => {
     expect(location.searchParams.get("scope")).toBe("repo");
     expect(location.searchParams.get("redirect_uri")).toBe(`${RELAY}/auth/callback`);
     expect(nonce).toBeTruthy();
+  });
+
+  it("uses the canonical public origin for the callback whatever host the request reached", async () => {
+    const config = env as Partial<Env>;
+    config.PUBLIC_ORIGIN = "https://canonical.example.test";
+    try {
+      const { location } = await start();
+      expect(location.searchParams.get("redirect_uri")).toBe("https://canonical.example.test/auth/callback");
+    } finally {
+      delete config.PUBLIC_ORIGIN;
+    }
   });
 
   it("refuses a return URL outside the product's origins", async () => {

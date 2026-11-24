@@ -1,12 +1,11 @@
-import { InvalidToken, login, repo } from "./github";
+import { GITHUB_USER_AGENT, InvalidToken, login, repo } from "./github";
 import { failure, json, senderToken } from "./http";
 import { findProduct, returnUrlAllowed } from "./products";
 
 const DEVICE_CODE_URL = "https://github.com/login/device/code";
 const ACCESS_TOKEN_URL = "https://github.com/login/oauth/access_token";
 const AUTHORIZE_URL = "https://github.com/login/oauth/authorize";
-const DEFAULT_ORIGIN = "https://feedback.artifact.com";
-// A classic OAuth App can only write issues in private repos with `repo` (arfct/ops#84).
+// A classic OAuth App can only write issues in private repos with `repo`.
 const SCOPE = "repo";
 const STATE_COOKIE = "feedback_oauth";
 const STATE_TTL_SECONDS = 600;
@@ -14,7 +13,7 @@ const STATE_TTL_SECONDS = 600;
 async function postGitHubForm(url: string, fields: Record<string, string>): Promise<Response> {
   const res = await fetch(url, {
     method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "artifact-feedback-relay" },
+    headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded", "User-Agent": GITHUB_USER_AGENT },
     body: new URLSearchParams(fields),
   });
   return json(await res.json(), res.status, { "Cache-Control": "no-store" });
@@ -43,19 +42,21 @@ interface State {
   expires: number;
 }
 
-const callbackUrl = (env: Env) => `${env.PUBLIC_ORIGIN ?? DEFAULT_ORIGIN}/auth/callback`;
+const callbackUrl = (env: Env, url: URL) => new URL("/auth/callback", env.PUBLIC_ORIGIN ?? url.origin).href;
 
 /** Sends a web app's user to GitHub; the callback returns them to `return` with the token in the fragment. */
 export async function startWeb(url: URL, env: Env): Promise<Response> {
   const product = findProduct(env, url.searchParams.get("product"));
   if (!product) return failure(400, "unknown_product", "Unknown product.");
   const returnUrl = url.searchParams.get("return") ?? "";
-  if (!returnUrlAllowed(product, returnUrl)) return failure(400, "bad_return", "The return URL isn't one of this product's origins.");
+  const back = URL.canParse(returnUrl) ? new URL(returnUrl) : null;
+  const reviewPage = back?.origin === new URL(callbackUrl(env, url)).origin && back.pathname === "/review" && !back.username && !back.password && back.searchParams.get("product") === product.id;
+  if (!reviewPage && !returnUrlAllowed(product, returnUrl)) return failure(400, "bad_return", "The return URL isn't one of this product's origins.");
   const state: State = { product: product.id, returnUrl, nonce: crypto.randomUUID(), expires: Date.now() + STATE_TTL_SECONDS * 1000 };
   const authorize = new URL(AUTHORIZE_URL);
   authorize.search = new URLSearchParams({
     client_id: env.GITHUB_OAUTH_CLIENT_ID,
-    redirect_uri: callbackUrl(env),
+    redirect_uri: callbackUrl(env, url),
     scope: SCOPE,
     state: await sign(env, state),
   }).toString();
@@ -85,12 +86,12 @@ export async function callback(request: Request, url: URL, env: Env): Promise<Re
 
   const res = await fetch(ACCESS_TOKEN_URL, {
     method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "artifact-feedback-relay" },
+    headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded", "User-Agent": GITHUB_USER_AGENT },
     body: new URLSearchParams({
       client_id: env.GITHUB_OAUTH_CLIENT_ID,
       client_secret: env.GITHUB_OAUTH_CLIENT_SECRET,
       code,
-      redirect_uri: callbackUrl(env),
+      redirect_uri: callbackUrl(env, url),
     }),
   });
   const grant = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string };

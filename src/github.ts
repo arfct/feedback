@@ -1,3 +1,5 @@
+export const GITHUB_USER_AGENT = "feedback-relay";
+
 const API = "https://api.github.com";
 const UPLOADS = "https://uploads.github.com";
 const ASSETS_BRANCH = "feedback-assets";
@@ -18,13 +20,13 @@ export interface Issue {
 function headers(token: string, extra: HeadersInit = {}): Headers {
   const h = new Headers(extra);
   h.set("Authorization", `token ${token}`);
-  h.set("Accept", "application/vnd.github+json");
-  h.set("User-Agent", "artifact-feedback-relay");
+  if (!h.has("Accept")) h.set("Accept", "application/vnd.github+json");
+  h.set("User-Agent", GITHUB_USER_AGENT);
   h.set("X-GitHub-Api-Version", "2022-11-28");
   return h;
 }
 
-function api(token: string, path: string, init: RequestInit = {}): Promise<Response> {
+export function api(token: string, path: string, init: RequestInit = {}): Promise<Response> {
   return fetch(`${API}${path}`, { ...init, headers: headers(token, init.headers) });
 }
 
@@ -62,14 +64,16 @@ export async function uploadAttachment(token: string, repoId: number, name: stri
 }
 
 /** Commits the image to the assets branch, creating the branch from the default branch when it's missing. */
-export async function commitAsset(token: string, target: Repo, path: string, bytes: ArrayBuffer): Promise<string | null> {
+export async function commitAsset(token: string, target: Repo, path: string, bytes: ArrayBuffer): Promise<{ url: string; sha?: string } | null> {
   if (!(await ensureAssetsBranch(token, target))) return null;
   const res = await api(token, `/repos/${target.fullName}/contents/${path}`, {
     method: "PUT",
     body: JSON.stringify({ message: `Add feedback screenshot ${path}`, content: base64(bytes), branch: ASSETS_BRANCH }),
   });
   if (!res.ok) return null;
-  return `https://github.com/${target.fullName}/blob/${ASSETS_BRANCH}/${path}?raw=true`;
+  const { commit } = await res.json() as { commit?: { sha?: string } };
+  const sha = commit?.sha;
+  return { url: `https://github.com/${target.fullName}/blob/${sha ?? ASSETS_BRANCH}/${path}?raw=true`, sha };
 }
 
 async function ensureAssetsBranch(token: string, target: Repo): Promise<boolean> {

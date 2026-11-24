@@ -1,4 +1,8 @@
-export interface ProductConfig {
+export interface FeedbackSettings {
+  reviewMode: "pins" | "markup";
+}
+
+export interface ProductConfig extends Partial<FeedbackSettings> {
   repo: string;
   origins: string[];
 }
@@ -7,13 +11,13 @@ export interface Product extends ProductConfig {
   id: string;
 }
 
-function configured(env: Env): Record<string, ProductConfig> {
+export function configuredProducts(env: Env): Record<string, ProductConfig> {
   return typeof env.PRODUCTS === "string" ? JSON.parse(env.PRODUCTS) : env.PRODUCTS;
 }
 
 export function findProduct(env: Env, id: string | null | undefined): Product | undefined {
   if (!id) return undefined;
-  const config = configured(env);
+  const config = configuredProducts(env);
   if (!Object.hasOwn(config, id)) return undefined;
   return { id, ...config[id] };
 }
@@ -31,7 +35,7 @@ export function productAllowsOrigin(product: Product, origin: string): boolean {
 
 /** Preflights carry no product, so CORS answers for any configured origin. */
 export function anyProductAllowsOrigin(env: Env, origin: string): boolean {
-  return Object.values(configured(env)).some((p) => p.origins.some((pattern) => originMatches(pattern, origin)));
+  return Object.values(configuredProducts(env)).some((p) => p.origins.some((pattern) => originMatches(pattern, origin)));
 }
 
 /** A return URL is allowed when its origin is one of the product's. */
@@ -41,4 +45,14 @@ export function returnUrlAllowed(product: Product, returnUrl: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Resolve each field independently using the owner of the server-configured repository. */
+export function productSettings(env: Env, product: Product): FeedbackSettings {
+  const owner = product.repo.split("/")[0].toLowerCase();
+  const defaults = typeof env.ORG_DEFAULTS === "string" ? JSON.parse(env.ORG_DEFAULTS) : env.ORG_DEFAULTS;
+  const org = defaults && Object.hasOwn(defaults, owner) ? defaults[owner] : undefined;
+  return {
+    reviewMode: (product.reviewMode ?? org?.reviewMode) === "markup" ? "markup" : "pins",
+  };
 }

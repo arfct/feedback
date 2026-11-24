@@ -31,7 +31,7 @@ export function report(input: ReportInput = {}): Promise<Response> {
   const headers = new Headers({ "CF-Connecting-IP": input.ip ?? nextAddress() });
   if (input.origin !== null) headers.set("Origin", input.origin ?? MENAGERIE);
   if (input.token) headers.set("Authorization", `token ${input.token}`);
-  return SELF.fetch("https://feedback.artifact.com/v1/reports", { method: "POST", body: form, headers });
+  return SELF.fetch("https://relay.example.test/v1/reports", { method: "POST", body: form, headers });
 }
 
 export const api = (path: string) => (url: URL) => url.hostname === "api.github.com" && url.pathname === path;

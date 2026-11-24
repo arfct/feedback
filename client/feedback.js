@@ -1,36 +1,58 @@
-// <artifact-feedback product="…" relay="https://feedback.artifact.com">
+// <feedback-widget product="…" relay="https://feedback.example.com">
 //
-// The feedback sheet for web pages (arfct/feedback, client/). Two ways in:
+// The feedback sheet for web pages. Two ways in:
 //
 // - A site with no bundler loads the copy the relay serves, which has
 //   `modern-screenshot` bundled in and points at that relay by default:
-//     <script type="module" src="https://feedback.artifact.com/v1/feedback.js"></script>
+//     <script type="module" src="https://feedback.example.com/v1/feedback.js"></script>
 // - An app with a bundler copies this file in unchanged except for paths and
 //   sends fixes back here. The default capture loads `modern-screenshot` with
 //   a dynamic import, so the app adds that package and the bundler splits it out.
 //
-//   const sheet = document.querySelector("artifact-feedback");
+//   const sheet = document.querySelector("feedback-widget");
 //   sheet.meta = () => ({ version, build });   // merged over the defaults
 //   sheet.capture = async () => blob;          // optional: canvas apps
 //   sheet.open();
 //
-// Events: `feedback-sent` (detail: { issue, number, as }).
+// <feedback-widget> uses its relay attribute or the origin serving /v1/feedback.js.
+// On a screenshot, a tap places a numbered comment and a drag comments on an
+// area; tapping a comment revises or removes it. The message field below is for
+// the whole screen, and Draw holds the pen, box and redaction tools. One send is
+// one report. The sheet opens on the product's reviewMode: the comment tool
+// unless the relay says markup, which opens on the pen. mode="pins" or
+// mode="markup" changes only that opening tool, never where a report goes.
+// The local attribute uses the disk-backed local server without GitHub sign-in.
+// Events: `feedback-sent` (detail: { issue, number, as, review? }).
 //
 // Types for TypeScript apps are in feedback.d.ts beside this file. The file
 // itself passes `checkJs` with `strict`, so copying it into a TS app is clean.
 
+
 /** @typedef {{ x: number, y: number }} Point */
+/** A screenshot comment: a point, or a region when it has a size. Normalized 0..1. @typedef {{ x: number, y: number, w?: number, h?: number, text: string }} Note */
 /** @typedef {{ tool: "pen", points: Point[] } | { tool: "box" | "redact", from: Point, to: Point }} Shape */
-/** @typedef {"pen" | "box" | "redact"} Tool */
+/** @typedef {"comment" | "pen" | "box" | "redact"} Tool */
 /** @typedef {CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D} Context2D */
 
-const TOKEN_KEY = "artifact-feedback:token";
-const LOGIN_KEY = "artifact-feedback:login";
-const DRAFT_KEY = "artifact-feedback:draft";
-const POPUP_NAME = "artifact-feedback-signin";
-const DEFAULT_RELAY = "https://feedback.artifact.com";
+const TOKEN_KEY = "token";
+const LOGIN_KEY = "login";
+const DRAFT_KEY = "draft";
+const POPUP_PREFIX = "feedback-signin-";
+const moduleUrl = new URL(import.meta.url);
+const servedOrigin = moduleUrl.pathname === "/v1/feedback.js" ? moduleUrl.origin : null;
+const SIGNIN_RELAY = "feedback:signin-relay";
+
+/** @param {string} key @param {string} origin */
+function scoped(key, origin) {
+  return `feedback:${origin}:${key}`;
+}
 const MAX_IMAGE_BYTES = 9.5 * 1024 * 1024;
 const INK = "#ff3b30";
+const NOTE_INK = "#263eb5";
+// A press that moves less than this many CSS pixels is a tap, not a drag.
+const TAP_SLOP = 8;
+const MAX_NOTES = 20;
+const MAX_NOTE_CHARS = 3000;
 
 // Storage can throw (private mode, blocked site data); the sheet works without it.
 /** @param {() => Storage} area */
@@ -59,16 +81,18 @@ function absorbSignIn() {
   const params = new URLSearchParams(location.hash.slice(1));
   const token = params.get("feedback_token");
   if (!token && !params.has("feedback_error")) return;
-  if (token) {
-    storage.set(TOKEN_KEY, token);
-    storage.set(LOGIN_KEY, params.get("feedback_login"));
+  const relay = session.get(SIGNIN_RELAY);
+  if (token && relay) {
+    storage.set(scoped(TOKEN_KEY, relay), token);
+    storage.set(scoped(LOGIN_KEY, relay), params.get("feedback_login"));
   }
+  session.set(SIGNIN_RELAY, null);
   history.replaceState(history.state, "", location.pathname + location.search);
-  if (window.name === POPUP_NAME && window.opener) window.close();
+  if (window.name.startsWith(POPUP_PREFIX) && window.opener) window.close();
 }
 
 const STYLE = `
-:host { --fb-bg: #fff; --fb-fg: #1d1d1f; --fb-muted: #6e6e73; --fb-line: #d2d2d7; --fb-accent: #1d1d1f; --fb-accent-fg: #fff; --fb-radius: 14px; }
+:host { --fb-bg: #fff; --fb-fg: #1d1d1f; --fb-muted: #6e6e73; --fb-line: #d2d2d7; --fb-accent: #1d1d1f; --fb-accent-fg: #fff; --fb-radius: 14px; --fb-note: ${NOTE_INK}; }
 @media (prefers-color-scheme: dark) {
   :host { --fb-bg: #1c1c1e; --fb-fg: #f5f5f7; --fb-muted: #98989d; --fb-line: #3a3a3c; --fb-accent: #f5f5f7; --fb-accent-fg: #1c1c1e; }
 }
@@ -78,59 +102,126 @@ dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 @media (max-width: 600px) {
   dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: var(--fb-radius) var(--fb-radius) 0 0; max-height: 100svh; }
 }
-form { display: flex; flex-direction: column; gap: 12px; padding: 16px; max-height: inherit; box-sizing: border-box; overflow-y: auto; }
-.compose, .done { display: flex; flex-direction: column; gap: 12px; }
-header { display: flex; align-items: center; justify-content: space-between; }
+form { display: flex; flex-direction: column; padding: 16px; max-height: inherit; box-sizing: border-box; overflow-y: auto; }
+.compose { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: "header" "stage" "panel"; }
+.compose > header { grid-area: header; }
+.stage { grid-area: stage; }
+.panel { grid-area: panel; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.done { display: flex; flex-direction: column; gap: 12px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 h2 { margin: 0; font-size: 17px; font-weight: 600; }
-button { font: inherit; color: inherit; background: none; border: 1px solid var(--fb-line); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
-button:focus-visible, textarea:focus-visible { outline: 2px solid var(--fb-fg); outline-offset: 2px; }
-button[aria-pressed="true"] { background: var(--fb-fg); color: var(--fb-bg); border-color: var(--fb-fg); }
+button { box-sizing: border-box; min-height: 44px; font: inherit; color: inherit; background: none; border: 1px solid var(--fb-line); border-radius: 8px; padding: 6px 12px; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, textarea:focus-visible, canvas:focus-visible { outline: 2px solid var(--fb-fg); outline-offset: 2px; }
+button[aria-pressed="true"], button[aria-expanded="true"] { background: var(--fb-fg); color: var(--fb-bg); border-color: var(--fb-fg); }
 button:disabled { opacity: 0.4; cursor: default; }
-.close { border: none; font-size: 20px; line-height: 1; padding: 4px 8px; }
-.shot { position: relative; border: 1px solid var(--fb-line); border-radius: 8px; overflow: hidden; background: var(--fb-line); }
-.shot canvas { display: block; width: 100%; height: auto; max-height: 40svh; object-fit: contain; touch-action: none; cursor: crosshair; }
-.shot .empty { display: grid; place-items: center; gap: 8px; padding: 24px; color: var(--fb-muted); }
-.tools { display: flex; gap: 6px; flex-wrap: wrap; }
-textarea { box-sizing: border-box; width: 100%; height: 96px; resize: none; font: inherit; color: inherit; background: transparent;
+.close { min-width: 44px; padding: 0; border: none; font-size: 22px; line-height: 1; }
+.stage { position: relative; border: 1px solid var(--fb-line); border-radius: 8px; overflow: hidden; background: var(--fb-line); }
+.frame { position: relative; margin: auto; }
+.frame canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.stage .empty { display: grid; place-items: center; gap: 8px; padding: 24px; color: var(--fb-muted); }
+.hint { margin: 0; color: var(--fb-muted); font-size: 14px; }
+.tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.draw-tools { display: contents; }
+textarea { box-sizing: border-box; width: 100%; height: 88px; resize: none; font: inherit; color: inherit; background: transparent;
   border: 1px solid var(--fb-line); border-radius: 8px; padding: 8px 10px; }
+.note-editor { display: grid; gap: 8px; padding: 10px; border: 2px solid var(--fb-note); border-radius: 10px; }
+.note-editor label { font-weight: 600; }
+.note-editor textarea { height: 72px; }
+.editor-actions { display: flex; gap: 8px; }
+.note-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.note-list li { display: flex; align-items: center; gap: 8px; }
+.note-list li.active { font-weight: 600; }
+.num { flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 12px; background: var(--fb-note); color: #fff; font-weight: 700; font-size: 13px; }
+.num.area { border-radius: 6px; }
+.note-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-list button { font-size: 13px; }
+.marks { position: absolute; inset: 0; pointer-events: none; }
+.region { position: absolute; box-sizing: border-box; border: 2px solid var(--fb-note); border-radius: 4px; background: rgb(38 62 181 / 0.12); box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff; }
+.region.active { background: rgb(38 62 181 / 0.22); }
+/* A 44px target around a 28px dot; a region's badge sits on its top-left corner. */
+.mark { position: absolute; width: 44px; min-height: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; background: none; }
+.mark span { box-sizing: border-box; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid #fff; border-radius: 50%; background: var(--fb-note); color: #fff; font: 700 14px/1 system-ui, sans-serif; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
+.mark.area span { border-radius: 7px; }
+.mark.active span { box-shadow: 0 0 0 3px #ffd60a, 0 1px 4px rgb(0 0 0 / 0.4); }
 .sender { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--fb-muted); font-size: 13px; }
 .sender button { font-size: 13px; }
 .primary { background: var(--fb-accent); color: var(--fb-accent-fg); border-color: var(--fb-accent); padding: 10px; font-weight: 600; }
-.status { margin: 0; font-size: 13px; color: var(--fb-muted); min-height: 1.4em; }
+.status { margin: 0; font-size: 13px; color: var(--fb-muted); }
+.status:empty { display: none; }
 .done p { margin: 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* With a screenshot the sheet fills the viewport: the screenshot beside the panel on wide screens, above it on narrow ones. */
+.surface { inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0; }
+.surface form { height: 100%; padding: 0; overflow: hidden; }
+.surface .compose { height: 100%; gap: 0; grid-template-columns: minmax(0, 1fr) min(24rem, 40vw); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "stage header" "stage panel"; }
+.surface .compose > header { padding: max(12px, env(safe-area-inset-top)) 16px 4px; background: var(--fb-bg); }
+.surface .stage { display: grid; place-items: center; min-height: 0; border: 0; border-radius: 0; background: #27282b; container-type: size; }
+.surface .frame { width: min(calc(100cqw - 32px), calc((100cqh - 32px) * var(--frame-ratio))); aspect-ratio: var(--frame-ratio); }
+.surface .panel { overflow-y: auto; padding: 8px 16px max(16px, env(safe-area-inset-bottom)); }
+@media (max-width: 720px) {
+  .surface form { overflow-y: auto; }
+  .surface .compose { height: auto; min-height: 100%; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-template-areas: "header" "stage" "panel"; }
+  .surface .compose > header { position: sticky; top: 0; z-index: 1; padding-bottom: 8px; }
+  .surface .stage { height: 58dvh; transition: height 0.15s; }
+  /* While a comment is open, the screenshot shrinks so the editor below it stays above the keyboard. */
+  .surface.editing .stage { height: 34dvh; }
+  .surface.editing .hint, .surface.editing .tools { display: none; }
+  .surface .frame { width: min(calc(100cqw - 16px), calc((100cqh - 16px) * var(--frame-ratio))); }
+  .surface .panel { overflow: visible; }
+}
 [hidden] { display: none !important; }
 `;
 
 const TEMPLATE = `
 <dialog aria-labelledby="fb-title">
   <form method="dialog" novalidate>
-    <header>
-      <h2 id="fb-title">Send feedback</h2>
-      <button type="button" class="close" data-action="close" aria-label="Close">×</button>
-    </header>
     <div class="compose">
-      <div class="shot">
-        <canvas aria-label="Screenshot; draw on it to mark it up"></canvas>
+      <header>
+        <h2 id="fb-title">Page review</h2>
+        <button type="button" class="close" data-action="close" aria-label="Close">×</button>
+      </header>
+      <div class="stage">
+        <div class="frame">
+          <canvas tabindex="0"></canvas>
+          <div class="marks"></div>
+        </div>
         <div class="empty" hidden>
           <span>No screenshot</span>
           <button type="button" data-action="capture-screen">Capture screen</button>
         </div>
       </div>
-      <div class="tools" role="toolbar" aria-label="Markup">
-        <button type="button" data-tool="pen" aria-pressed="true">Pen</button>
-        <button type="button" data-tool="box" aria-pressed="false">Box</button>
-        <button type="button" data-tool="redact" aria-pressed="false">Redact</button>
-        <button type="button" data-action="undo" disabled>Undo</button>
+      <div class="panel">
+        <p class="hint" id="fb-hint"></p>
+        <div class="tools" role="toolbar" aria-label="Screenshot tools">
+          <button type="button" data-tool="comment" aria-pressed="true">Comment</button>
+          <button type="button" data-action="draw" aria-expanded="false" aria-controls="fb-draw">Draw</button>
+          <span class="draw-tools" id="fb-draw" hidden>
+            <button type="button" data-tool="pen" aria-pressed="false">Pen</button>
+            <button type="button" data-tool="box" aria-pressed="false">Box</button>
+            <button type="button" data-tool="redact" aria-pressed="false">Redact</button>
+            <button type="button" data-action="undo" disabled>Undo</button>
+          </span>
+        </div>
+        <div class="note-editor" hidden>
+          <label for="fb-point">Comment 1</label>
+          <textarea id="fb-point" maxlength="${MAX_NOTE_CHARS}" enterkeyhint="done"></textarea>
+          <div class="editor-actions">
+            <button type="button" data-action="save-note">Save</button>
+            <button type="button" data-action="remove-note">Remove</button>
+          </div>
+        </div>
+        <ol class="note-list" aria-label="Comments on the screenshot" hidden></ol>
+        <label class="visually-hidden" for="fb-message">Message about the whole screen</label>
+        <textarea id="fb-message" placeholder="What happened?" maxlength="5000"></textarea>
+        <p class="status" role="status"></p>
+        <button type="submit" class="primary">Save review</button>
+        <div class="sender"></div>
       </div>
-      <label class="visually-hidden" for="fb-message">Message</label>
-      <textarea id="fb-message" placeholder="What happened?" maxlength="5000"></textarea>
-      <div class="sender"></div>
-      <p class="status" role="status"></p>
-      <button type="submit" class="primary">Send</button>
     </div>
     <div class="done" hidden>
       <p class="done-text">Sent.</p>
+      <a class="review-link" target="_blank" rel="noopener" hidden>Open screenshot review</a>
       <a class="issue-link" target="_blank" rel="noopener" hidden></a>
       <button type="button" class="primary" data-action="close">Done</button>
     </div>
@@ -138,7 +229,7 @@ const TEMPLATE = `
 </dialog>
 `;
 
-class ArtifactFeedback extends HTMLElement {
+class FeedbackWidget extends HTMLElement {
   /** Optional: returns a Blob of the app's current screen. @type {(() => Promise<Blob | null>) | null} */
   capture = null;
   /** Optional: an object or a function returning one, merged over the default meta. @type {Record<string, unknown> | (() => Record<string, unknown>) | null} */
@@ -147,20 +238,40 @@ class ArtifactFeedback extends HTMLElement {
   #shadow = this.attachShadow({ mode: "open" });
   /** @type {ImageBitmap | null} */
   #image = null;
-  /** @type {Shape[]} */
+  /** Drawings and redactions, burned into the uploaded image. @type {Shape[]} */
   #shapes = [];
   /** @type {Shape | null} */
   #draft = null;
   /** @type {Tool} */
-  #tool = "pen";
+  #tool = "comment";
   #sending = false;
+  #defaultMode = "pins";
+  /** Comments on the screenshot, sent as data and never burned in. @type {Note[]} */
+  #notes = [];
+  /** The note in the editor, or -1. */
+  #editing = -1;
+  /** Whether the note in the editor was placed just now, so cancelling discards it. */
+  #fresh = false;
+  /** The keyboard cursor, normalized. */
+  #cursor = { x: 0.5, y: 0.5 };
+  #showCursor = false;
+  /** A press with the comment tool: a tap until it moves past TAP_SLOP, then a region. @type {{ id: number, x: number, y: number, at: Point, region: Note | null } | null} */
+  #press = null;
+  #opening = false;
+
+  get #local() { return this.hasAttribute("local"); }
+  get #review() {
+    const mode = this.getAttribute("mode");
+    if (mode === "pins" || mode === "markup") return mode === "pins";
+    return this.hasAttribute("review") || this.#defaultMode === "pins";
+  }
 
   connectedCallback() {
     if (this.#shadow.childElementCount) return;
     this.#shadow.innerHTML = `<style>${STYLE}</style>${TEMPLATE}`;
     this.#bind();
     window.addEventListener("storage", this.#onStorage);
-    if (session.get(DRAFT_KEY) !== null) this.open();
+    if (!this.#local && session.get(this.#draftKey) !== null) this.open();
   }
 
   disconnectedCallback() {
@@ -168,8 +279,18 @@ class ArtifactFeedback extends HTMLElement {
   }
 
   get #relay() {
-    return (this.getAttribute("relay") || DEFAULT_RELAY).replace(/\/$/, "");
+    const value = this.getAttribute("relay") || servedOrigin;
+    if (!value) return "";
+    try {
+      const url = new URL(value, location.href);
+      if (this.#local && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return "";
+      return ["http:", "https:"].includes(url.protocol) ? url.origin : "";
+    } catch { return ""; }
   }
+
+  get #tokenKey() { return scoped(TOKEN_KEY, this.#relay); }
+  get #loginKey() { return scoped(LOGIN_KEY, this.#relay); }
+  get #draftKey() { return scoped(DRAFT_KEY, this.#relay); }
 
   /** Elements in this sheet's own shadow root. @param {string} selector @returns {any} */
   #$(selector) {
@@ -179,25 +300,54 @@ class ArtifactFeedback extends HTMLElement {
   /** Captures the screen first, so the sheet itself isn't in the screenshot, then shows the sheet. */
   async open() {
     const dialog = this.#$("dialog");
-    if (dialog.open) return;
-    this.#reset();
-    const blob = await this.#captureDefault().catch(() => null);
-    await this.#setImage(blob);
-    const draft = session.get(DRAFT_KEY);
-    if (draft !== null) {
-      this.#$("textarea").value = draft;
-      session.set(DRAFT_KEY, null);
+    if (dialog.open || this.#opening) return;
+    this.#opening = true;
+    try {
+      await this.#openSheet(dialog);
+    } finally {
+      this.#opening = false;
     }
+  }
+
+  /** @param {HTMLDialogElement} dialog */
+  async #openSheet(dialog) {
+    this.#reset();
+    const [blob] = await Promise.all([this.#captureDefault().catch(() => null), this.#loadSettings()]);
+    await this.#setImage(blob);
+    const draft = this.#local ? null : session.get(this.#draftKey);
+    if (draft !== null) {
+      this.#$("#fb-message").value = draft;
+      session.set(this.#draftKey, null);
+    }
+    const submit = this.#$(".compose .primary");
+    submit.textContent = this.#review ? "Save review" : "Send";
+    submit.disabled = !this.#relay;
+    if (!this.#relay) this.#status(this.#local ? "Set the relay to your local feedback server’s loopback URL." : "Set the widget’s relay attribute to the feedback server’s URL.");
     this.#renderSender();
     dialog.showModal();
+    this.#redraw();
     // On touch screens, focusing the field would raise the keyboard before the tester has looked at the screenshot.
-    if (matchMedia("(pointer: fine)").matches) this.#$("textarea").focus({ preventScroll: true });
+    if (this.#image) this.#$("canvas").focus({ preventScroll: true });
+    else if (matchMedia("(pointer: fine)").matches) this.#$("#fb-message").focus({ preventScroll: true });
     else this.#$(".close").focus({ preventScroll: true });
     this.#verifySender();
   }
 
   close() {
     this.#$("dialog").close();
+  }
+
+  async #loadSettings() {
+    this.#defaultMode = "pins";
+    if (this.#local || !this.#relay) return;
+    const query = new URLSearchParams({ product: this.getAttribute("product") || "" });
+    try {
+      const res = await fetch(this.#relay + "/v1/settings?" + query, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+      if (res.ok) {
+        const settings = await res.json();
+        this.#defaultMode = settings.reviewMode === "markup" ? "markup" : "pins";
+      }
+    } catch { /* Without settings the sheet opens on pins. */ }
   }
 
   async #captureDefault() {
@@ -237,26 +387,42 @@ class ArtifactFeedback extends HTMLElement {
 
   /** @param {Blob | null} blob */
   async #setImage(blob) {
+    this.#image?.close();
     this.#image = blob ? await createImageBitmap(blob).catch(() => null) : null;
     this.#shapes = [];
+    this.#draft = null;
+    this.#notes = [];
+    this.#press = null;
+    this.#showCursor = false;
+    this.#cursor = { x: 0.5, y: 0.5 };
+    this.#hideEditor();
+    const image = this.#image;
     const canvas = this.#$("canvas");
-    this.#$(".empty").hidden = Boolean(this.#image);
-    canvas.hidden = !this.#image;
-    this.#$(".tools").hidden = !this.#image;
-    if (this.#image) {
-      canvas.width = this.#image.width;
-      canvas.height = this.#image.height;
+    this.#$(".empty").hidden = Boolean(image);
+    for (const selector of [".frame", ".tools", ".hint"]) this.#$(selector).hidden = !image;
+    if (image) {
+      canvas.width = image.width;
+      canvas.height = image.height;
     }
-    this.#redraw();
+    const dialog = this.#$("dialog");
+    dialog.classList.toggle("surface", Boolean(image));
+    if (image) dialog.style.setProperty("--frame-ratio", String(image.width / image.height));
+    this.#$("#fb-title").textContent = this.#review ? "Page review" : "Send feedback";
+    this.#$("#fb-message").placeholder = image ? "Anything about the whole screen?" : "What happened?";
+    canvas.setAttribute("aria-label", "Screenshot. Tap or click a spot to comment on it, or drag across an area. With the keyboard, move with the arrow keys and press Enter to comment.");
+    this.#renderNotes();
+    this.#selectTool(this.#review ? "comment" : "pen");
   }
 
   #reset() {
+    this.#$("dialog").removeAttribute("aria-label");
     this.#$(".compose").hidden = false;
     this.#$(".done").hidden = true;
-    this.#$("textarea").value = "";
+    this.#$("#fb-message").value = "";
     this.#status("");
     this.#sending = false;
-    this.#selectTool("pen");
+    this.#$(".compose .primary").disabled = false;
+    this.#$('[data-action="undo"]').disabled = true;
   }
 
   #bind() {
@@ -265,8 +431,12 @@ class ArtifactFeedback extends HTMLElement {
       const target = /** @type {HTMLElement} */ (e.target).closest("button");
       if (!target) return;
       if (target.dataset.tool) this.#selectTool(/** @type {Tool} */ (target.dataset.tool));
+      if (target.dataset.note !== undefined) this.#edit(Number(target.dataset.note));
       const action = target.dataset.action;
       if (action === "close") this.close();
+      if (action === "draw") this.#selectTool(this.#tool === "comment" ? "pen" : "comment");
+      if (action === "save-note" && this.#commitEditor()) this.#focusCanvas();
+      if (action === "remove-note") this.#removeEditing();
       if (action === "undo") this.#undo();
       if (action === "sign-in") this.#signIn();
       if (action === "sign-out") this.#signOut();
@@ -276,17 +446,241 @@ class ArtifactFeedback extends HTMLElement {
       e.preventDefault();
       this.#send();
     });
+    // Escape closes an open comment before it closes the sheet.
+    this.#$("dialog").addEventListener("cancel", /** @param {Event} e */ (e) => {
+      if (this.#editing < 0) return;
+      e.preventDefault();
+      this.#cancelEditor();
+    });
+    this.#$("#fb-point").addEventListener("keydown", /** @param {KeyboardEvent} e */ (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        if (this.#commitEditor()) this.#focusCanvas();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.#cancelEditor();
+      }
+    });
+    // Keep the editor in sight when an on-screen keyboard resizes the visual viewport.
+    window.visualViewport?.addEventListener("resize", () => {
+      if (this.#editing >= 0) this.#$(".note-editor").scrollIntoView({ block: "nearest" });
+    });
     const canvas = this.#$("canvas");
-    canvas.addEventListener("pointerdown", /** @param {PointerEvent} e */ (e) => this.#startShape(e));
-    canvas.addEventListener("pointermove", /** @param {PointerEvent} e */ (e) => this.#moveShape(e));
-    canvas.addEventListener("pointerup", () => this.#endShape());
-    canvas.addEventListener("pointercancel", () => this.#endShape());
+    canvas.addEventListener("keydown", /** @param {KeyboardEvent} e */ (e) => {
+      if (this.#tool !== "comment" || !this.#image) return;
+      const step = e.shiftKey ? 0.05 : 0.01;
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        this.#showCursor = false;
+        this.#tapAt({ ...this.#cursor });
+        return;
+      }
+      const { x, y } = this.#cursor;
+      if (e.key === "ArrowLeft") this.#cursor.x = Math.max(0, x - step);
+      else if (e.key === "ArrowRight") this.#cursor.x = Math.min(1, x + step);
+      else if (e.key === "ArrowUp") this.#cursor.y = Math.max(0, y - step);
+      else if (e.key === "ArrowDown") this.#cursor.y = Math.min(1, y + step);
+      else return;
+      e.preventDefault();
+      this.#showCursor = true;
+      this.#redraw();
+    });
+    canvas.addEventListener("blur", () => {
+      if (!this.#showCursor) return;
+      this.#showCursor = false;
+      this.#redraw();
+    });
+    canvas.addEventListener("pointerdown", /** @param {PointerEvent} e */ (e) => this.#pointerDown(e));
+    canvas.addEventListener("pointermove", /** @param {PointerEvent} e */ (e) => this.#pointerMove(e));
+    canvas.addEventListener("pointerup", /** @param {PointerEvent} e */ (e) => this.#pointerUp(e));
+    canvas.addEventListener("pointercancel", () => {
+      this.#press = null;
+      this.#draft = null;
+      this.#redraw();
+    });
   }
 
-  /** @param {Tool} tool */
+  /** Comment is the default tool; Draw holds the pen, box and redaction. @param {Tool} tool */
   #selectTool(tool) {
+    if (tool !== "comment" && !this.#commitEditor()) return;
     this.#tool = tool;
+    const drawing = tool !== "comment";
+    this.#$("#fb-draw").hidden = !drawing;
+    this.#$('[data-action="draw"]').setAttribute("aria-expanded", String(drawing));
+    this.#$("#fb-hint").textContent = drawing
+      ? "Drag on the screenshot to draw. Redactions hide that part of the image. Choose Comment to go back."
+      : "Tap a spot to comment on it, or drag across an area. Tap a comment to change or remove it.";
     for (const b of this.#shadow.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", String(b.getAttribute("data-tool") === tool));
+    this.#redraw();
+  }
+
+  #focusCanvas() {
+    if (this.#image) this.#$("canvas").focus({ preventScroll: true });
+  }
+
+  /** A tap, or Enter at the keyboard cursor: revise the area under it, or place a new point. @param {Point} at */
+  #tapAt(at) {
+    const area = this.#areaAt(at);
+    if (area >= 0) this.#edit(area);
+    else this.#addNote({ x: at.x, y: at.y, text: "" });
+  }
+
+  /** The smallest region containing a point, or -1. @param {Point} at */
+  #areaAt(at) {
+    let found = -1;
+    let size = Infinity;
+    this.#notes.forEach((note, index) => {
+      if (note.w === undefined || note.h === undefined) return;
+      const inside = at.x >= note.x && at.x <= note.x + note.w && at.y >= note.y && at.y <= note.y + note.h;
+      if (inside && note.w * note.h < size) {
+        found = index;
+        size = note.w * note.h;
+      }
+    });
+    return found;
+  }
+
+  /** @param {Note} note */
+  #addNote(note) {
+    if (!this.#commitEditor()) return;
+    if (this.#notes.length >= MAX_NOTES) {
+      this.#status(`Use up to ${MAX_NOTES} comments. Add anything else to the message below.`);
+      return;
+    }
+    this.#notes.push(note);
+    this.#openEditor(this.#notes.length - 1, true);
+  }
+
+  /** @param {number} index */
+  #edit(index) {
+    if (index === this.#editing) {
+      this.#$("#fb-point").focus();
+      return;
+    }
+    // Saving the open comment may drop an empty one and shift the numbers.
+    const note = this.#notes[index];
+    if (!note || !this.#commitEditor()) return;
+    this.#openEditor(this.#notes.indexOf(note), false);
+  }
+
+  /** @param {number} index @param {boolean} fresh */
+  #openEditor(index, fresh) {
+    if (this.#tool !== "comment") this.#selectTool("comment");
+    this.#editing = index;
+    this.#fresh = fresh;
+    const note = this.#notes[index];
+    const editor = this.#$(".note-editor");
+    editor.hidden = false;
+    editor.querySelector("label").textContent = `${note.w === undefined ? "Comment" : "Area comment"} ${index + 1}`;
+    const input = this.#$("#fb-point");
+    input.value = note.text;
+    input.placeholder = note.w === undefined ? "What about this spot?" : "What about this area?";
+    this.#$("dialog").classList.add("editing");
+    this.#status("");
+    this.#renderNotes();
+    this.#redraw();
+    input.focus({ preventScroll: true });
+    editor.scrollIntoView({ block: "nearest" });
+  }
+
+  /** Saves the open comment, or drops it when it's empty. False when it can't be saved. */
+  #commitEditor() {
+    const index = this.#editing;
+    if (index < 0) return true;
+    const input = this.#$("#fb-point");
+    const text = input.value.trim();
+    if (!text) {
+      this.#notes.splice(index, 1);
+      this.#hideEditor();
+      return true;
+    }
+    const others = this.#notes.reduce((sum, note, i) => sum + (i === index ? 0 : note.text.length), 0);
+    if (others + text.length > MAX_NOTE_CHARS) {
+      this.#status(`Comments can total ${MAX_NOTE_CHARS.toLocaleString()} characters. Shorten this one, or move the rest to the message below.`);
+      input.focus();
+      return false;
+    }
+    this.#notes[index].text = text;
+    this.#hideEditor();
+    return true;
+  }
+
+  /** Escape: a comment placed just now is discarded; an existing one keeps its saved text. */
+  #cancelEditor() {
+    const index = this.#editing;
+    if (index < 0) return;
+    if (this.#fresh || !this.#notes[index].text) this.#notes.splice(index, 1);
+    this.#hideEditor();
+    this.#focusCanvas();
+  }
+
+  #removeEditing() {
+    const index = this.#editing;
+    if (index < 0) return;
+    this.#notes.splice(index, 1);
+    this.#hideEditor();
+    this.#status(`Comment ${index + 1} removed.`);
+    this.#focusCanvas();
+  }
+
+  #hideEditor() {
+    this.#editing = -1;
+    this.#fresh = false;
+    this.#$(".note-editor").hidden = true;
+    this.#$("dialog").classList.remove("editing");
+    this.#renderNotes();
+    this.#redraw();
+  }
+
+  /** The numbered dots and regions over the screenshot, and the same comments as a list. */
+  #renderNotes() {
+    const marks = this.#$(".marks");
+    const list = this.#$(".note-list");
+    marks.replaceChildren();
+    list.replaceChildren();
+    list.hidden = !this.#notes.length;
+    this.#notes.forEach((note, index) => {
+      const number = String(index + 1);
+      const area = note.w !== undefined && note.h !== undefined;
+      const active = index === this.#editing;
+      const kind = area ? "Area comment" : "Comment";
+      if (area) {
+        const box = document.createElement("div");
+        box.className = "region" + (active ? " active" : "");
+        Object.assign(box.style, { left: `${note.x * 100}%`, top: `${note.y * 100}%`, width: `${(note.w ?? 0) * 100}%`, height: `${(note.h ?? 0) * 100}%` });
+        marks.append(box);
+      }
+      const mark = document.createElement("button");
+      mark.type = "button";
+      mark.className = "mark" + (area ? " area" : "") + (active ? " active" : "");
+      mark.dataset.note = String(index);
+      // The list below is the keyboard path; the marks are for pointers.
+      mark.tabIndex = -1;
+      mark.setAttribute("aria-label", `${kind} ${number}: ${note.text || "new"}`);
+      Object.assign(mark.style, { left: `${note.x * 100}%`, top: `${note.y * 100}%` });
+      const dot = document.createElement("span");
+      dot.textContent = number;
+      mark.append(dot);
+      marks.append(mark);
+
+      const item = document.createElement("li");
+      item.className = active ? "active" : "";
+      const badge = document.createElement("span");
+      badge.className = "num" + (area ? " area" : "");
+      badge.textContent = number;
+      badge.setAttribute("aria-hidden", "true");
+      const text = document.createElement("span");
+      text.className = "note-text";
+      text.textContent = note.text || (active ? "Writing…" : "");
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.dataset.note = String(index);
+      edit.textContent = "Edit";
+      edit.setAttribute("aria-label", `Edit ${kind.toLowerCase()} ${number}`);
+      item.append(badge, text, edit);
+      list.append(item);
+    });
   }
 
   // Shapes are kept in image pixels, so the flattened PNG matches what was drawn at any display size.
@@ -294,20 +688,53 @@ class ArtifactFeedback extends HTMLElement {
   #point(e) {
     const canvas = this.#$("canvas");
     const rect = canvas.getBoundingClientRect();
-    return { x: ((e.clientX - rect.left) / rect.width) * canvas.width, y: ((e.clientY - rect.top) / rect.height) * canvas.height };
+    const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+    return { x: Math.min(canvas.width, Math.max(0, x)), y: Math.min(canvas.height, Math.max(0, y)) };
+  }
+
+  /** @param {PointerEvent} e @returns {Point} */
+  #normal(e) {
+    const canvas = this.#$("canvas");
+    const p = this.#point(e);
+    return { x: p.x / canvas.width, y: p.y / canvas.height };
+  }
+
+  /** Image pixels per CSS pixel, so marks keep their on-screen size at any zoom. */
+  #scale() {
+    const canvas = this.#$("canvas");
+    const width = canvas.getBoundingClientRect().width;
+    return width ? canvas.width / width : 1;
   }
 
   /** @param {PointerEvent} e */
-  #startShape(e) {
-    if (!this.#image) return;
+  #pointerDown(e) {
+    if (!this.#image || e.button > 0 || this.#press || this.#draft) return;
     /** @type {HTMLElement} */ (e.target).setPointerCapture(e.pointerId);
+    e.preventDefault();
+    this.#showCursor = false;
+    if (this.#tool === "comment") {
+      this.#press = { id: e.pointerId, x: e.clientX, y: e.clientY, at: this.#normal(e), region: null };
+      return;
+    }
     const p = this.#point(e);
     const tool = this.#tool;
     this.#draft = tool === "pen" ? { tool, points: [p] } : { tool, from: p, to: p };
   }
 
   /** @param {PointerEvent} e */
-  #moveShape(e) {
+  #pointerMove(e) {
+    const press = this.#press;
+    if (press) {
+      if (press.id !== e.pointerId) return;
+      if (!press.region && Math.hypot(e.clientX - press.x, e.clientY - press.y) < TAP_SLOP) return;
+      const to = this.#normal(e);
+      const x = Math.min(press.at.x, to.x);
+      const y = Math.min(press.at.y, to.y);
+      press.region = { x, y, w: Math.max(press.at.x, to.x) - x, h: Math.max(press.at.y, to.y) - y, text: "" };
+      this.#redraw();
+      return;
+    }
     const draft = this.#draft;
     if (!draft) return;
     const p = this.#point(e);
@@ -316,11 +743,34 @@ class ArtifactFeedback extends HTMLElement {
     this.#redraw();
   }
 
+  /** @param {PointerEvent} e */
+  #pointerUp(e) {
+    const press = this.#press;
+    if (press) {
+      if (press.id !== e.pointerId) return;
+      this.#press = null;
+      const region = press.region;
+      const rect = this.#$("canvas").getBoundingClientRect();
+      // A sliver too thin to see as an area counts as a tap where the press began.
+      const visible = region && (region.w ?? 0) * rect.width >= TAP_SLOP && (region.h ?? 0) * rect.height >= TAP_SLOP;
+      if (region && visible) this.#addNote(region);
+      else this.#tapAt(press.at);
+      this.#redraw();
+      return;
+    }
+    this.#endShape();
+  }
+
   #endShape() {
-    if (!this.#draft) return;
-    this.#shapes.push(this.#draft);
+    const draft = this.#draft;
+    if (!draft) return;
     this.#draft = null;
-    this.#$('[data-action="undo"]').disabled = false;
+    // A tap with a drawing tool leaves nothing to undo.
+    const size = draft.tool === "pen" ? draft.points.length > 1 : draft.from.x !== draft.to.x && draft.from.y !== draft.to.y;
+    if (size) {
+      this.#shapes.push(draft);
+      this.#$('[data-action="undo"]').disabled = false;
+    }
     this.#redraw();
   }
 
@@ -337,6 +787,41 @@ class ArtifactFeedback extends HTMLElement {
     ctx.drawImage(image, 0, 0);
     const weight = Math.max(4, Math.round(image.width / 150));
     for (const shape of this.#draft ? [...this.#shapes, this.#draft] : this.#shapes) drawShape(ctx, shape, weight);
+    // Comments are review data, drawn over the canvas as elements. Only drawings and redactions belong in the saved pixels.
+    if (ctx.canvas !== this.#$("canvas")) return;
+    const scale = this.#scale();
+    const region = this.#press?.region;
+    if (region) {
+      ctx.save();
+      ctx.setLineDash([6 * scale, 4 * scale]);
+      ctx.lineWidth = 2 * scale;
+      ctx.strokeStyle = NOTE_INK;
+      ctx.fillStyle = "rgb(38 62 181 / 0.15)";
+      const rect = /** @type {const} */ ([region.x * image.width, region.y * image.height, (region.w ?? 0) * image.width, (region.h ?? 0) * image.height]);
+      ctx.fillRect(...rect);
+      ctx.strokeRect(...rect);
+      ctx.restore();
+    }
+    if (this.#showCursor && this.#tool === "comment") {
+      const x = this.#cursor.x * image.width;
+      const y = this.#cursor.y * image.height;
+      ctx.save();
+      ctx.lineWidth = 2 * scale;
+      ctx.strokeStyle = "#fff";
+      ctx.fillStyle = "rgb(38 62 181 / 0.35)";
+      ctx.beginPath();
+      ctx.arc(x, y, 14 * scale, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = NOTE_INK;
+      ctx.beginPath();
+      ctx.moveTo(x - 20 * scale, y);
+      ctx.lineTo(x + 20 * scale, y);
+      ctx.moveTo(x, y - 20 * scale);
+      ctx.lineTo(x, y + 20 * scale);
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   /** The screenshot with its markup, as one image under the relay's 10 MB limit. */
@@ -371,15 +856,18 @@ class ArtifactFeedback extends HTMLElement {
   }
 
   async #send() {
-    if (this.#sending) return;
-    const message = this.#$("textarea").value.trim();
-    if (!message) {
-      this.#status("Write a message first.");
-      this.#$("textarea").focus();
+    if (this.#sending || !this.#relay) return;
+    if (!this.#commitEditor()) return;
+    const message = this.#$("#fb-message").value.trim();
+    const notes = this.#notes;
+    // A message alone, comments alone, or both.
+    if (!message && !notes.length) {
+      this.#status(this.#image ? "Tap the screenshot to comment, or write a message." : "Write a message first.");
+      this.#$("#fb-message").focus();
       return;
     }
     this.#sending = true;
-    this.#$(".primary").disabled = true;
+    this.#$(".compose .primary").disabled = true;
     this.#status("Sending…");
     try {
       const form = new FormData();
@@ -387,8 +875,16 @@ class ArtifactFeedback extends HTMLElement {
       form.set("message", message);
       form.set("meta", JSON.stringify(this.#defaultMeta()));
       const image = await this.#flatten();
+      if (!image && notes.length) {
+        this.#status("The page image could not be saved. Retry to keep the comment locations.");
+        return;
+      }
+      if (image && (this.#review || notes.length)) {
+        form.set("review", "1");
+        form.set("pins", JSON.stringify(notes));
+      }
       if (image) form.set("image", image, image.type === "image/png" ? "screenshot.png" : "screenshot.jpg");
-      const token = storage.get(TOKEN_KEY);
+      const token = this.#local ? null : storage.get(this.#tokenKey);
       const res = await fetch(`${this.#relay}/v1/reports`, {
         method: "POST",
         body: form,
@@ -410,23 +906,37 @@ class ArtifactFeedback extends HTMLElement {
       this.#status("The feedback wasn't sent. Check the connection and try again.");
     } finally {
       this.#sending = false;
-      this.#$(".primary").disabled = false;
+      this.#$(".compose .primary").disabled = false;
     }
   }
 
-  /** @param {{ issue: string, number: number, as: string }} result */
-  #showDone({ issue, number, as }) {
+  /** @param {{ issue: string, number: number, as: string, review?: string, screenshot?: string }} result */
+  #showDone({ issue, number, as, review, screenshot }) {
+    this.#$("dialog").classList.remove("surface", "editing");
+    this.#$("dialog").setAttribute("aria-label", "Review saved");
     this.#$(".compose").hidden = true;
     this.#$(".done").hidden = false;
+    const isLocal = as === "local";
+    const receipt = screenshot === "missing" ? " The screenshot could not be saved."
+      : screenshot === "attachment" ? " Screenshot attached."
+      : screenshot === "branch" ? " Screenshot saved in the repository."
+      : screenshot === "none" ? " No screenshot was submitted." : "";
+    this.#$(".done-text").textContent = (isLocal ? "Saved for review." : "Sent.") + receipt;
+    const reviewLink = this.#$(".review-link");
+    reviewLink.hidden = !review;
+    if (review) {
+      reviewLink.href = review;
+      reviewLink.textContent = "Open review";
+    }
     const link = this.#$(".issue-link");
     // Only a sender who can read the repo can open the issue; anonymous senders on a private repo would get a 404.
-    const canOpen = as === "sender" || this.dataset.canWrite === "true";
+    const canOpen = !isLocal && (Boolean(review) || as === "sender" || this.dataset.canWrite === "true");
     link.hidden = !canOpen;
     if (canOpen) {
       link.href = issue;
       link.textContent = `View issue #${number}`;
     }
-    this.#$(".done .primary").focus();
+    (review ? reviewLink : this.#$(".done .primary")).focus();
   }
 
   /** @param {string} text */
@@ -436,46 +946,62 @@ class ArtifactFeedback extends HTMLElement {
 
   #renderSender() {
     const row = this.#$(".sender");
-    const login = storage.get(LOGIN_KEY);
-    if (storage.get(TOKEN_KEY)) {
+    row.hidden = this.#local || !this.#relay;
+    if (row.hidden) return;
+    const login = storage.get(this.#loginKey);
+    if (storage.get(this.#tokenKey)) {
       row.innerHTML = `<span></span><button type="button" data-action="sign-out">Sign out</button>`;
       row.querySelector("span").textContent = login ? `Sending as @${login}` : "Signed in with GitHub";
     } else {
-      row.innerHTML = `<span>Replies reach you through GitHub only when you're signed in.</span><button type="button" data-action="sign-in">Sign in with GitHub</button>`;
+      row.innerHTML = `<span></span><button type="button" data-action="sign-in">Sign in with GitHub</button>`;
+      row.querySelector("span").textContent = "Replies reach you through GitHub only when you're signed in.";
     }
   }
 
   /** Checks the stored token still works and whether this sender can open the issue afterwards. */
   async #verifySender() {
-    const token = storage.get(TOKEN_KEY);
+    if (this.#local || !this.#relay) return;
+    const relay = this.#relay;
+    const token = storage.get(this.#tokenKey);
     if (!token) return;
     const product = encodeURIComponent(this.getAttribute("product") || "");
-    const res = await fetch(`${this.#relay}/v1/whoami?product=${product}`, { headers: { Authorization: `token ${token}` } }).catch(() => null);
-    if (!res) return;
+    const res = await fetch(`${relay}/v1/whoami?product=${product}`, { headers: { Authorization: `token ${token}` } }).catch(() => null);
+    if (!res || this.#relay !== relay || token !== storage.get(this.#tokenKey)) return;
     if (res.status === 401) {
       this.#signOut();
       return;
     }
     if (!res.ok) return;
     const { login, canWrite } = await res.json();
-    storage.set(LOGIN_KEY, login);
+    storage.set(this.#loginKey, login);
     this.dataset.canWrite = String(canWrite);
     this.#renderSender();
   }
 
   #signIn() {
     const back = location.origin + location.pathname + location.search;
+    session.set(SIGNIN_RELAY, this.#relay);
     const url = `${this.#relay}/v1/auth/start?product=${encodeURIComponent(this.getAttribute("product") || "")}&return=${encodeURIComponent(back)}`;
-    const popup = window.open(url, POPUP_NAME, "popup,width=520,height=720");
-    if (popup) return;
-    // Popup blocked: sign in in this tab, and reopen the sheet with the message when it comes back.
-    session.set(DRAFT_KEY, this.#$("textarea").value);
+    const popup = window.open(url, POPUP_PREFIX + crypto.getRandomValues(new Uint32Array(2)).join("-"), "popup,width=520,height=720");
+    if (popup) {
+      // A fresh popup inherits this tab's sessionStorage at open time.
+      session.set(SIGNIN_RELAY, null);
+      return;
+    }
+    // The frozen frame, its comments and drawings belong together. Keep them when a popup is blocked.
+    if (this.#image) {
+      session.set(SIGNIN_RELAY, null);
+      this.#status("Allow pop-ups to sign in, or save this review without signing in.");
+      return;
+    }
+    // Text-only drafts can resume after signing in in this tab.
+    session.set(this.#draftKey, this.#$("#fb-message").value);
     location.assign(url);
   }
 
   #signOut() {
-    storage.set(TOKEN_KEY, null);
-    storage.set(LOGIN_KEY, null);
+    storage.set(this.#tokenKey, null);
+    storage.set(this.#loginKey, null);
     delete this.dataset.canWrite;
     this.#renderSender();
   }
@@ -483,7 +1009,7 @@ class ArtifactFeedback extends HTMLElement {
   // The popup stores the token; the opener hears about it through the storage event.
   /** @param {StorageEvent} e */
   #onStorage = (e) => {
-    if (e.key !== TOKEN_KEY) return;
+    if (e.key !== this.#tokenKey) return;
     this.#renderSender();
     this.#verifySender();
   };
@@ -528,6 +1054,9 @@ function context2d(canvas) {
 }
 
 absorbSignIn();
-if (!customElements.get("artifact-feedback")) customElements.define("artifact-feedback", ArtifactFeedback);
+if (!customElements.get("feedback-widget")) customElements.define("feedback-widget", FeedbackWidget);
 
-export { ArtifactFeedback };
+// A distinct constructor keeps the legacy tag and named export usable.
+class ArtifactFeedback extends FeedbackWidget {}
+if (!customElements.get("artifact-feedback")) customElements.define("artifact-feedback", ArtifactFeedback);
+export { FeedbackWidget, ArtifactFeedback };

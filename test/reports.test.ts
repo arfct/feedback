@@ -1,4 +1,6 @@
+import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { productSettings } from "../src/products";
 import { FetchRouter } from "./fetch-router";
 import { ATTACHMENT_URL, GIF, PNG, REPO, api, apiCall, filing, issueBody, repoJson, report, tokenOf, uploads } from "./helpers";
 
@@ -25,7 +27,7 @@ describe("validation", () => {
     expect((await report({ origin: "http://localhost.evil.example:5173" })).status).toBe(403);
   });
 
-  it("rejects an empty or oversized message", async () => {
+  it("rejects an empty or oversized message when the report has no screenshot comments", async () => {
     expect((await report({ message: "   " })).status).toBe(400);
     expect((await report({ message: "x".repeat(5001) })).status).toBe(400);
   });
@@ -48,9 +50,10 @@ describe("filing", () => {
     filing(router);
     const res = await report({ origin: null });
     expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({ issue: `https://github.com/${REPO}/issues/7`, number: 7, as: "artifact-feedback" });
+    expect(await res.json()).toEqual({ issue: `https://github.com/${REPO}/issues/7`, number: 7, as: "relay", screenshot: "attachment" });
     router.assertAllUsed();
     expect(router.calls.map(tokenOf).every((t) => t === "token machine-token")).toBe(true);
+    expect(router.calls.every(c => c.headers.get("User-Agent") === "feedback-relay")).toBe(true);
     const { title, body, labels } = issueBody(router);
     expect(title).toBe("The sort menu doesn't open");
     expect(labels).toEqual(["feedback"]);
@@ -76,7 +79,7 @@ describe("filing", () => {
       .json("machine repo", (url, call) => api(`/repos/${REPO}`)(url) && tokenOf(call) === "token machine-token", repoJson(true));
     filing(router);
     const res = await report({ token: "reader-token", message: "cc @alcor and @arfct/everyone" });
-    expect(await res.json()).toMatchObject({ as: "artifact-feedback" });
+    expect(await res.json()).toMatchObject({ as: "relay" });
     const { body } = issueBody(router);
     expect(body).toContain("From @reader");
     expect(body).toContain("cc @​alcor and @​arfct/everyone");
@@ -108,15 +111,30 @@ describe("filing", () => {
     expect(issueBody(router).body).toMatch(new RegExp(`https://github.com/${REPO}/blob/feedback-assets/feedback/\\d{4}-\\d{2}-\\d{2}/[0-9a-f-]+\\.png\\?raw=true`));
   });
 
-  it("still files the report when the image can't be stored anywhere", async () => {
+  it("still files the issue, with a note, when both GitHub image stores fail", async () => {
     const router = new FetchRouter()
       .json("repo", api(`/repos/${REPO}`), repoJson(true))
       .on("upload", uploads, () => new Response("", { status: 500 }))
       .on("branch lookup", api(`/repos/${REPO}/git/ref/heads/feedback-assets`), () => new Response("", { status: 403 }))
       .on("label", apiCall("POST", `/repos/${REPO}/labels`), () => Response.json({}, { status: 201 }))
       .on("issue", apiCall("POST", `/repos/${REPO}/issues`), () => Response.json({ html_url: "u", number: 9 }, { status: 201 }));
-    expect((await report()).status).toBe(201);
+    const receipt = await report();
+    expect(receipt.status).toBe(201);
+    expect(await receipt.json()).toEqual({ issue: "u", number: 9, as: "relay", screenshot: "missing" });
     expect(issueBody(router).body).toContain("_The screenshot couldn't be stored._");
+    router.assertAllUsed();
+  });
+
+  it("answers 502 when GitHub refuses the issue", async () => {
+    const router = new FetchRouter()
+      .json("repo", api(`/repos/${REPO}`), repoJson(true))
+      .on("upload", uploads, () => Response.json({ url: ATTACHMENT_URL }, { status: 201 }))
+      .on("label", apiCall("POST", `/repos/${REPO}/labels`), () => Response.json({}, { status: 201 }))
+      .on("issue", apiCall("POST", `/repos/${REPO}/issues`), () => new Response("", { status: 410 }));
+    const res = await report();
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({ error: "github_failed" });
+    router.assertAllUsed();
   });
 
   it("keeps allowlisted meta and drops everything else", async () => {
@@ -142,6 +160,19 @@ describe("filing", () => {
     const { title } = issueBody(router);
     expect(title.length).toBeLessThanOrEqual(80);
     expect(title.endsWith("…")).toBe(true);
+  });
+});
+
+describe("settings", () => {
+  it("resolves reviewMode from the product, then the owner's defaults, then pins", async () => {
+    const res = await SELF.fetch("https://relay.example.test/v1/settings?product=menagerie");
+    expect(await res.json()).toEqual({ reviewMode: "pins" });
+    expect((await SELF.fetch("https://relay.example.test/v1/settings?product=nope")).status).toBe(404);
+    const env = { ORG_DEFAULTS: JSON.stringify({ "example-owner": { reviewMode: "markup" } }) } as Env;
+    const product = { id: "web", repo: "Example-Owner/app", origins: [] };
+    expect(productSettings(env, product)).toEqual({ reviewMode: "markup" });
+    expect(productSettings(env, { ...product, reviewMode: "pins" })).toEqual({ reviewMode: "pins" });
+    expect(productSettings(env, { ...product, repo: "other/app" })).toEqual({ reviewMode: "pins" });
   });
 });
 

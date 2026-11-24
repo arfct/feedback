@@ -36,6 +36,7 @@ jobs:
       group: deploy-production
       cancel-in-progress: false
     env:
+      FEEDBACK_CONFIG: ${{ vars.FEEDBACK_CONFIG || (vars.FEEDBACK_DEPLOYMENT_JSON && '.feedback/deployment/wrangler.json') || 'wrangler.jsonc' }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
@@ -45,6 +46,11 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Generate deployment config from public settings
+        if: vars.FEEDBACK_DEPLOYMENT_JSON != ''
+        env:
+          DEPLOYMENT_JSON: ${{ vars.FEEDBACK_DEPLOYMENT_JSON }}
+        run: printf '%s' "$DEPLOYMENT_JSON" | npm run config:generate -- - "$FEEDBACK_CONFIG"
       - run: npm run deploy
       - name: Check production health
-        run: curl -fsS --retry 5 --retry-delay 10 --retry-all-errors https://feedback.artifact.com/v1/health | grep -q '"ok":true'
+        run: npm run health

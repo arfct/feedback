@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Pin review</title>
+<style>
+:root { color-scheme: light dark; --surface: #fff; --bg: #f4f5f7; --ink: #202532; --muted: #596476; --line: #ccd2db; --accent: #293fa6 }
+@media (prefers-color-scheme: dark) { :root { --surface: #242832; --bg: #181a21; --ink: #f4f5f8; --muted: #b0b8c6; --line: #464d59; --accent: #adb9ff } }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Inter, system-ui, sans-serif }
+main { max-width: 1500px; margin: auto; padding: clamp(1rem,3vw,3rem) }
+h1,h2,h3,p { margin: 0 }
+h1 { font-size: clamp(1.65rem,3vw,2.5rem); letter-spacing: -.035em }
+h2 { font-size: 1.25rem }
+h3 { font-size: 1rem }
+button,input,textarea { font: inherit; color: inherit }
+button { padding: .4rem .8rem; cursor: pointer; border: 1px solid var(--line); border-radius: .4rem; background: var(--surface) }
+button:hover { border-color: var(--accent) }
+button:disabled { opacity: .55; cursor: wait }
+button.primary { color: white; background: #293fa6; border-color: #293fa6 }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+[hidden] { display: none !important }
+header,.bar,.actions { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap }
+header,.bar { justify-content: space-between }
+#status { color: var(--muted); margin: .5rem 0; min-height: 1.5em }
+#report { margin: 1rem 0 1.5rem; white-space: pre-wrap; overflow-wrap: anywhere }
+.grid { display: grid; grid-template-columns: minmax(0,1.7fr) minmax(280px,1fr); gap: 1.25rem; align-items: start }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: .65rem; padding: 1rem; min-width: 0 }
+figure { text-align: center; margin: 0 }
+figcaption { margin: 0 0 .65rem; color: var(--muted) }
+#stage { display: inline-block; position: relative; max-width: 100%; vertical-align: top; cursor: crosshair }
+#shot { display: block; max-width: 100%; height: auto }
+.marker { position: absolute; transform: translate(-50%,-50%); height: 1.75rem; min-width: 1.75rem; font-weight: 650; line-height: 1; padding: .12rem; border-radius: 2rem; border: 2px solid white; background: #293fa6; color: white; box-shadow: 0 1px 4px #1119 }
+.marker.resolved { color: #252a34; background: #e1e4ea; border-style: dashed }
+.region { position: absolute; border: 2px solid #293fa6; border-radius: .25rem; box-shadow: 0 0 0 1px white, inset 0 0 0 1px white; background: #293fa61a; pointer-events: none }
+.region.resolved { border-style: dashed; border-color: #8a93a3; background: none }
+.region + .marker { transform: translate(-35%,-35%) }
+@media (pointer: coarse) { .marker { min-width: 44px; height: 44px } }
+.meta { font-size: .88rem; color: var(--muted) }
+#threads,.messages { display: grid; gap: .85rem; margin: .8rem 0 }
+.thread { border-top: 1px solid var(--line); padding: .85rem 0 0 }
+.thread h3 { margin-bottom: .25rem }
+.message p { white-space: pre-wrap; overflow-wrap: anywhere }
+.thread .actions { margin-top: .6rem }
+.replies { margin: .55rem 0 0 .3rem; padding-left: .75rem; border-left: 2px solid var(--line) }
+.replies > * + * { margin-top: .6rem }
+.show-resolved { display: block; margin-top: .7rem }
+.discussion { margin-top: 1.25rem }
+dialog { width: min(28rem, calc(100vw - 2rem)); max-height: 90svh; overflow-y: auto; border: 1px solid var(--line); border-radius: .6rem; padding: 1.2rem; background: var(--surface); color: var(--ink) }
+dialog::backdrop { background: #0008 }
+form { display: grid; gap: .85rem }
+textarea,input[type=number] { background: var(--surface); border: 1px solid var(--line); border-radius: .4rem; padding: .5rem; width: 100% }
+textarea { min-height: 6rem; resize: vertical }
+#coordinates .fields { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem }
+#form-error { overflow-wrap: anywhere }
+@media (max-width: 760px) { .grid { grid-template-columns: 1fr } }
+</style>
+</head>
+<body><main>
+<header><h1 id="title">Pin review</h1><div class="actions">
+<a id="back" hidden>All reviews</a>
+<a id="issue-link" hidden target="_blank" rel="noopener noreferrer">View GitHub issue</a>
+<button id="refresh" type="button" hidden>Refresh</button>
+<button id="signin" type="button" hidden>Sign in with GitHub</button>
+<button id="signout" type="button" hidden>Sign out</button>
+</div></header>
+<p id="status" role="status"></p>
+<section id="review" hidden>
+<p id="report"></p>
+<div class="grid">
+<figure id="shot-area" class="panel" aria-label="Review surface and discussion pins">
+<figcaption>Click or tap a spot to leave a pin. Select a numbered pin to read its thread.</figcaption>
+<div id="stage"><img id="shot" alt="Saved screenshot for this review"><div id="markers"></div></div>
+</figure>
+<section class="panel" aria-labelledby="points">
+<div class="bar"><h2 id="points">Discussion points</h2><button type="button" class="primary" id="add">Add pin</button></div>
+<p id="count" class="meta"></p>
+<label class="show-resolved"><input type="checkbox" id="resolved"> Show resolved points</label>
+<div id="threads"></div>
+</section>
+</div>
+<section class="discussion panel" aria-labelledby="discussion">
+<div class="bar"><h2 id="discussion">General discussion</h2><button id="comment" type="button">Add comment</button></div>
+<div id="comments" class="messages"></div><div id="general-actions" class="actions"></div>
+</section>
+</section>
+<dialog id="composer" aria-labelledby="compose-heading"><form>
+<h2 id="compose-heading"></h2>
+<details id="coordinates"><summary>Pin position</summary><div class="fields"><label>Horizontal (%)<input type="number" id="x" min="0" max="100" step="any" required></label><label>Vertical (%)<input type="number" id="y" min="0" max="100" step="any" required></label></div></details>
+<label><span id="text-label">Comment</span><textarea id="text" maxlength="5000" required></textarea></label>
+<p id="form-error" role="alert" hidden></p>
+<div class="actions"><button type="submit" class="primary" id="save">Save</button><button type="button" id="cancel">Cancel</button></div>
+</form></dialog>
+</main>
+<script type="module">
+const byId = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const local = params.get("local");
+const product = params.get("product");
+const issue = params.get("issue");
+const promotable = Boolean(local);
+const cli = params.get("cli") === "1" && ["localhost","127.0.0.1","[::1]"].includes(location.hostname);
+const useOAuth = !local && !cli;
+const hostedQuery = new URLSearchParams({ product: product || "", issue: issue || "" });
+const sessionKey = "feedback:review:github";
+const fragment = new URLSearchParams(location.hash.slice(1));
+let token = null;
+function setToken(value) {
+  token = value;
+  try {
+    if (value) sessionStorage.setItem(sessionKey, value);
+    else sessionStorage.removeItem(sessionKey);
+  } catch { /* In-memory sign-in still works when browser storage is disabled. */ }
+}
+if (useOAuth) {
+  try { token = sessionStorage.getItem(sessionKey); } catch { /* Browser storage is optional. */ }
+  if (fragment.get("feedback_token")) setToken(fragment.get("feedback_token"));
+}
+if (fragment.has("feedback_token") || fragment.has("feedback_error")) history.replaceState(null, "", location.pathname + location.search);
+const valid = local ? /^[1-9]\d*$/.test(local) : product && /^[1-9]\d*$/.test(issue || "");
+const review = byId("review");
+const shot = byId("shot");
+const composer = byId("composer");
+const form = composer.querySelector("form");
+let current = null;
+let imageUrl = null;
+let pending = false;
+let composing = null;
+if (local) {
+  byId("back").href = "/reviews";
+  byId("back").hidden = false;
+}
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+function button(text, action) {
+  const b = el("button", text);
+  b.type = "button";
+  b.onclick = action;
+  return b;
+}
+function status(text) { byId("status").textContent = text; }
+function setAuthControls() {
+  byId("signin").hidden = !valid || !useOAuth || !!token;
+  byId("signout").hidden = !useOAuth || !token;
+  byId("refresh").hidden = !valid || (useOAuth && !token);
+}
+function clearReview() {
+  current = null;
+  review.hidden = true;
+  if (imageUrl) URL.revokeObjectURL(imageUrl);
+  imageUrl = null;
+  shot.removeAttribute("src");
+  byId("issue-link").hidden = true;
+  for (const id of ["report","markers","threads","comments"]) byId(id).replaceChildren();
+}
+function api(suffix) {
+  if (local) return "/local/reviews/" + encodeURIComponent(local) + suffix;
+  return "/v1/review" + suffix + "?" + hostedQuery;
+}
+async function request(suffix, event, optionalImage = false) {
+  const headers = new Headers();
+  if (useOAuth && token) headers.set("Authorization", "token " + token);
+  if (event) headers.set("Content-Type", "application/json");
+  const res = await fetch(api(suffix), { method: event ? "POST" : "GET", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30000), headers, body: event ? JSON.stringify(event) : undefined });
+  if (res.ok) return res;
+  if (optionalImage && res.status === 404) return null;
+  const failure = await res.json().catch(() => ({}));
+  if ([401,403,404].includes(res.status) && (!event || res.status === 401)) clearReview();
+  if (useOAuth && res.status === 401) { setToken(null); setAuthControls(); }
+  if (cli && res.status === 401) throw new Error("Run gh auth login with an account that can access this repository, then refresh.");
+  throw new Error(failure.message || "Could not open this review (HTTP " + res.status + ").");
+}
+function message(entry) {
+  const node = el("div", undefined, "message");
+  if (entry.author) node.append(el("strong", entry.author, "meta"));
+  node.append(el("p", entry.text));
+  return node;
+}
+function focusThread(id) {
+  const node = document.getElementById("thread-" + id);
+  if (!node) return;
+  node.focus();
+  node.scrollIntoView({block: "nearest"});
+}
+function safeLink(value) {
+  if (typeof value !== "string" || !value) return null;
+  try {
+    const url = new URL(value, location.href);
+    if (url.protocol === "https:" || url.origin === location.origin) return url.href;
+  } catch { /* A malformed server response cannot be used as a link. */ }
+  return null;
+}
+function pointState(pin) {
+  if (current.pendingPromotions?.includes(pin.id)) return "Promotion pending";
+  if (current.promotions?.[pin.id]) return "Moved to GitHub";
+  return pin.resolved ? "Resolved" : "Open";
+}
+function promotionControls(id, actions) {
+  if (!promotable) return false;
+  if (current.pendingPromotions?.includes(id)) {
+    actions.append(el("span", "Promotion pending", "meta"));
+    if (current.canPromote) actions.append(button("Retry promotion", () => promote(id)));
+    return true;
+  }
+  const existing = current.promotions?.[id];
+  if (existing) {
+    const notice = el("p", "This conversation moved to GitHub.");
+    const issue = safeLink(existing.issue);
+    if (issue) {
+      const number = /^https:\/\/github\.com\/[^/]+\/[^/]+\/issues\/([1-9]\d*)$/.exec(issue)?.[1];
+      const link = el("a", number ? "Issue #" + number : "View issue");
+      link.href = issue;
+      notice.append(" ", link);
+    }
+    actions.append(notice);
+    return true;
+  }
+  if (current.canPromote) actions.append(button("Create GitHub issue", () => promote(id)));
+  return false;
+}
+async function promote(id) {
+  if (pending) return;
+  busy(true);
+  let promoted = false;
+  try {
+    await request("/promote", {pin:id});
+    promoted = true;
+    await load();
+    status("GitHub issue created.");
+  } catch (error) {
+    status(promoted ? "Issue created. Refresh to load its link. " + error.message : error.message);
+  } finally { busy(false); }
+}
+function render() {
+  if (!current) return;
+  byId("report").textContent = current.message;
+  byId("report").hidden = !current.message;
+  const issueHref = current.issue && safeLink(current.issue);
+  byId("issue-link").hidden = !issueHref;
+  if (issueHref) byId("issue-link").href = issueHref;
+  byId("shot-area").hidden = !imageUrl;
+  byId("add").hidden = !imageUrl;
+  byId("points").closest("section").hidden = !imageUrl && !current.pins.length;
+  byId("shot-area").parentElement.hidden = !imageUrl && !current.pins.length;
+  const markers = byId("markers");
+  const threads = byId("threads");
+  const comments = byId("comments");
+  markers.replaceChildren(); threads.replaceChildren(); comments.replaceChildren();
+  const states = current.pins.map(pointState);
+  const open = states.filter(state => state === "Open").length;
+  const resolved = states.filter(state => state === "Resolved").length;
+  const moved = states.filter(state => state === "Moved to GitHub").length;
+  const pendingCount = states.length - open - resolved - moved;
+  byId("count").textContent = open + " open · " + resolved + " resolved" + (moved ? " · " + moved + " moved to GitHub" : "") + (pendingCount ? " · " + pendingCount + " pending" : "");
+  current.pins.forEach((pin, i) => {
+    const state = states[i];
+    if (state === "Resolved" && !byId("resolved").checked) return;
+    const githubPin = !promotable ? pin.id : null;
+    // A region comment has a size; its badge sits on the region's top-left corner.
+    const isRegion = pin.w > 0 && pin.h > 0;
+    const kind = isRegion ? "Region " : "Point ";
+    const title = kind + (i + 1) + " · " + state + (githubPin ? " · @pin " + githubPin : "");
+    if (isRegion) {
+      const outline = el("div", undefined, "region" + (state === "Open" ? "" : " resolved"));
+      Object.assign(outline.style, { left: pin.x * 100 + "%", top: pin.y * 100 + "%", width: pin.w * 100 + "%", height: pin.h * 100 + "%" });
+      markers.append(outline);
+    }
+    const marker = button(String(i + 1), () => focusThread(pin.id));
+    marker.className = "marker" + (state === "Open" ? "" : " resolved");
+    marker.style.left = pin.x * 100 + "%";
+    marker.style.top = pin.y * 100 + "%";
+    marker.setAttribute("aria-label", title + ". " + pin.text);
+    markers.append(marker);
+    const thread = el("article", undefined, "thread");
+    thread.id = "thread-" + pin.id;
+    thread.tabIndex = -1;
+    thread.append(el("h3", current.promotions?.[pin.id] ? kind + (i + 1) : title));
+    if (!current.promotions?.[pin.id]) thread.append(message(pin));
+    if (!current.promotions?.[pin.id] && pin.replies.length) {
+      const replies = el("div", undefined, "replies");
+      replies.append(...pin.replies.map(message)); thread.append(replies);
+    }
+    const actions = el("div", undefined, "actions");
+    if (!promotionControls(pin.id, actions)) actions.prepend(
+      button("Reply", () => compose({kind:"reply",pin:pin.id}, "Reply to " + kind.toLowerCase() + (i + 1))),
+      button(pin.resolved ? "Reopen" : "Resolve", () => submitEvent({kind:pin.resolved ? "reopen" : "resolve",pin:pin.id}))
+    );
+    thread.append(actions); threads.append(thread);
+  });
+  if (!current.promotions?.general) {
+    comments.append(...current.comments.map(message));
+    if (!current.comments.length) comments.append(el("p","No general comments yet.","meta"));
+  }
+  const generalActions = byId("general-actions");
+  generalActions.replaceChildren();
+  byId("comment").hidden = promotionControls("general", generalActions);
+  if (local && !current.canPromote && !current.promotions?.general) {
+    generalActions.append(el("p", "Start the local server with a GitHub repository to create an issue from a thread.", "meta"));
+  }
+  review.hidden = false;
+}
+async function load() {
+  const data = await (await request("")).json();
+  if (!imageUrl && data.hasImage !== false) {
+    const response = await request("/image", null, promotable && data.hasImage === undefined);
+    if (!response) { current = data; render(); return; }
+    const image = await response.blob();
+    if (!["image/png", "image/jpeg"].includes(image.type)) throw new Error("The review does not contain a supported screenshot.");
+    const url = URL.createObjectURL(image);
+    shot.src = url;
+    try { await shot.decode(); }
+    catch { shot.removeAttribute("src"); URL.revokeObjectURL(url); throw new Error("The screenshot could not be displayed."); }
+    imageUrl = url;
+  }
+  current = data;
+  render();
+}
+function busy(value) {
+  pending = value;
+  byId("refresh").disabled = value;
+  byId("save").disabled = value;
+  byId("cancel").disabled = value;
+  review.inert = value;
+}
+async function refresh() {
+  if (pending) return;
+  busy(true);
+  status("Loading review…");
+  try {
+    await load();
+    status("");
+  }
+  catch (error) { status(error.message); }
+  finally { busy(false); }
+}
+function compose(event, title, adjustPosition = false) {
+  byId("coordinates").open = adjustPosition;
+  if (pending) return;
+  composing = event;
+  byId("compose-heading").textContent = title;
+  const placing = event.kind === "pin";
+  byId("coordinates").hidden = !placing;
+  for (const axis of ["x","y"]) {
+    byId(axis).disabled = !placing;
+    byId(axis).value = placing ? (100 * event[axis]).toFixed(3) : "";
+  }
+  byId("text-label").textContent = event.kind === "reply" ? "Reply" : "Comment";
+  byId("text").value = "";
+  byId("form-error").hidden = true;
+  composer.showModal();
+  byId("text").focus();
+}
+async function submitEvent(event) {
+  if (pending) return;
+  busy(true);
+  let saved = false;
+  byId("form-error").hidden = true;
+  try {
+    await request("/events", event);
+    saved = true;
+    if (composer.open) composer.close();
+    await load();
+    status("Saved.");
+  } catch (error) {
+    const feedback = saved ? "Saved. Refresh to load the updated discussion. " + error.message : error.message;
+    status(feedback);
+    if (composer.open) { byId("form-error").textContent = feedback; byId("form-error").hidden = false; }
+  } finally { busy(false); }
+  if (saved && event.pin) focusThread(event.pin);
+}
+byId("stage").onclick = e => {
+  if (e.target !== shot || pending) return;
+  const rect = shot.getBoundingClientRect();
+  compose({kind:"pin", x:(e.clientX-rect.left)/rect.width, y:(e.clientY-rect.top)/rect.height}, "Add discussion point");
+};
+byId("add").onclick = () => compose({kind:"pin",x:.5,y:.5}, "Add discussion point", true);
+byId("comment").onclick = () => compose({kind:"comment"}, "Add general comment");
+byId("cancel").onclick = () => composer.close();
+composer.oncancel = e => { if (pending) e.preventDefault(); };
+form.onsubmit = e => {
+  e.preventDefault();
+  const text = byId("text").value.trim();
+  if (!text) { byId("text").focus(); return; }
+  const event = {...composing,text};
+  if (event.kind === "pin") { event.x = byId("x").valueAsNumber/100; event.y = byId("y").valueAsNumber/100; }
+  submitEvent(event);
+};
+byId("resolved").onchange = render;
+byId("refresh").onclick = () => refresh();
+byId("signin").onclick = () => location.assign("/v1/auth/start?" + new URLSearchParams({product,return:location.origin + location.pathname + location.search}));
+byId("signout").onclick = () => { setToken(null); location.replace(location.pathname + location.search); };
+setAuthControls();
+if (!valid) status("Open the review link from a feedback issue or your local review list.");
+else if (useOAuth && !token) status(fragment.has("feedback_error") ? "GitHub sign-in did not finish. Sign in to try again." : "Sign in with an account that has access to this repository.");
+else refresh();
+</script></body></html>

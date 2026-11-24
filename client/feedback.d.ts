@@ -12,13 +12,24 @@ export interface FeedbackMeta {
   uptime?: number | string;
 }
 
-export interface FeedbackSent {
-  issue: string;
-  number: number;
-  as: "sender" | "artifact-feedback";
-}
+export type FeedbackSent =
+  | {
+      as: "sender" | "relay";
+      issue: string;
+      number: number;
+      review?: string;
+      screenshot?: "attachment" | "branch" | "missing" | "none";
+      reviewLinked?: boolean;
+    }
+  | {
+      as: "local";
+      review: string;
+      issue: string;
+      number: number;
+      screenshot?: "local" | "none";
+    };
 
-export declare class ArtifactFeedback extends HTMLElement {
+export declare class FeedbackWidget extends HTMLElement {
   /** Returns the app's current screen; canvas apps set this. */
   capture: (() => Promise<Blob | null>) | null;
   /** Merged over the default meta (platform, user agent, locale, route, uptime). */
@@ -27,9 +38,13 @@ export declare class ArtifactFeedback extends HTMLElement {
   close(): void;
 }
 
+/** Compatibility alias for existing embeds. */
+export declare class ArtifactFeedback extends FeedbackWidget {}
+
 declare global {
   interface HTMLElementTagNameMap {
     "artifact-feedback": ArtifactFeedback;
+    "feedback-widget": FeedbackWidget;
   }
   interface HTMLElementEventMap {
     "feedback-sent": CustomEvent<FeedbackSent>;

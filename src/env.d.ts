@@ -1,5 +1,5 @@
 import type { RateLimiter } from "./ratelimit";
-import type { ProductConfig } from "./products";
+import type { FeedbackSettings, ProductConfig } from "./products";
 
 declare global {
   namespace Cloudflare {
@@ -8,10 +8,11 @@ declare global {
       GITHUB_OAUTH_CLIENT_SECRET: string;
       FEEDBACK_GITHUB_TOKEN: string;
       /** An object from wrangler.jsonc, or a JSON string from .dev.vars. */
+      ORG_DEFAULTS?: string | Record<string, Partial<FeedbackSettings>>;
       PRODUCTS: string | Record<string, ProductConfig>;
       RATE_LIMITER: DurableObjectNamespace<RateLimiter>;
       CF_VERSION_METADATA?: WorkerVersionMetadata;
-      /** Overrides the callback origin for local OAuth testing; production leaves it unset. */
+      /** Canonical public origin for OAuth callbacks and issue review links, including local Wrangler runs. */
       PUBLIC_ORIGIN?: string;
     }
   }

@@ -5,14 +5,20 @@
   "scripts": {
     "build": "node scripts/build-client.mjs",
     "predev": "npm run build",
-    "dev": "wrangler dev",
+    "dev": "node scripts/wrangler.mjs dev",
     "predeploy": "npm run build",
-    "deploy": "wrangler deploy",
+    "deploy": "node scripts/wrangler.mjs deploy",
     "pretypecheck": "npm run build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p client",
     "lint": "eslint .",
     "pretest": "npm run build",
-    "test": "vitest run"
+    "test": "vitest run && node --test scripts/*.test.mjs",
+    "prereview:local": "npm run build",
+    "review:local": "node scripts/review-local.mjs",
+    "predemo": "npm run build",
+    "demo": "node scripts/demo.mjs",
+    "health": "node scripts/check-health.mjs",
+    "config:generate": "node scripts/generate-config.mjs"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "^0.18.0",

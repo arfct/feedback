@@ -56,14 +56,18 @@ export interface BodyInput {
   imageUrl: string | null;
   imageFailed: boolean;
   from: string | null;
+  promoted?: boolean;
+  /** The numbered screenshot comments as Markdown, listed after the general message. */
+  comments?: string;
   meta: Meta;
 }
 
-export function body({ message, imageUrl, imageFailed, from, meta }: BodyInput): string {
-  const parts = [message.trim()];
+export function body({ message, imageUrl, imageFailed, from, meta, promoted, comments }: BodyInput): string {
+  // A review may carry only screenshot comments, with no general message.
+  const parts = [message.trim(), comments?.trim() ?? ""].filter(Boolean);
   if (imageUrl) parts.push(`![Screenshot](${imageUrl})`);
   else if (imageFailed) parts.push("_The screenshot couldn't be stored._");
-  parts.push(from ? `From @${from}` : "From an anonymous sender");
+  parts.push(promoted ? "Promoted from a local review" : from ? `From @${from}` : "From an anonymous sender");
   const rows = detailRows(meta);
   if (rows.length) {
     parts.push(["<details><summary>Details</summary>", "", "| Field | Value |", "| --- | --- |", ...rows, "", "</details>"].join("\n"));

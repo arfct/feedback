@@ -2,6 +2,7 @@ import { body, defuseMentions, parseMeta, title } from "./body";
 import { commitAsset, createIssue, ensureLabel, InvalidToken, login, repo, uploadAttachment, type Repo } from "./github";
 import { failure, json, senderToken } from "./http";
 import { findProduct, productAllowsOrigin, type Product } from "./products";
+import { attachmentUrl, commentList, parsePoints, postReviewLinks, reviewBody, reviewUrl, sha256Hex, type ImageRef, type Point } from "./review";
 import { limitReports } from "./ratelimit";
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -45,7 +46,7 @@ export async function handleReport(request: Request, env: Env): Promise<Response
   if (origin && !productAllowsOrigin(product, origin)) return failure(403, "origin_not_allowed", "This origin can't send reports for this product.");
 
   const message = (stringField(form, "message") ?? "").trim();
-  if (!message || message.length > MAX_MESSAGE) return failure(400, "bad_message", `The message must be 1 to ${MAX_MESSAGE} characters.`);
+  if (message.length > MAX_MESSAGE) return failure(400, "bad_message", `The message must be 1 to ${MAX_MESSAGE} characters.`);
 
   const imageResult = await readImage(form.get("image"));
   if (imageResult instanceof Response) return imageResult;
@@ -61,49 +62,92 @@ export async function handleReport(request: Request, env: Env): Promise<Response
     }
   }
 
-  return file(env, product, message, imageResult, parseMeta(stringField(form, "meta")), sender);
+  let review: { origin: string; pins: Point[] } | null = null;
+  if (form.get("review") === "1") {
+    let fields: unknown;
+    try { fields = JSON.parse(stringField(form, "pins") ?? "[]"); } catch { fields = null; }
+    const pins = parsePoints(fields);
+    if (!pins) return failure(400, "bad_pins", "Submit up to 20 screenshot points with 3,000 characters of discussion in total.");
+    if (!imageResult) return failure(400, "review_image_required", "A screenshot is required for an interactive review.");
+    review = { origin: env.PUBLIC_ORIGIN ?? new URL(request.url).origin, pins };
+  }
+  // A general message alone, comments alone, or both: one of them must say something.
+  if (!message && !review?.pins.length) return failure(400, "bad_message", `Write a message of 1 to ${MAX_MESSAGE} characters or comment on the screenshot.`);
+
+  return file(env, product, message, imageResult, parseMeta(stringField(form, "meta")), sender, review);
 }
 
-async function file(env: Env, product: Product, message: string, image: Image | null, meta: ReturnType<typeof parseMeta>, sender: Sender | null): Promise<Response> {
+async function file(env: Env, product: Product, message: string, image: Image | null, meta: ReturnType<typeof parseMeta>, sender: Sender | null, review: { origin: string; pins: Point[] } | null): Promise<Response> {
   const senderRepo = sender ? await repo(sender.token, product.repo).catch(() => null) : null;
-  const plans: { token: string; as: "sender" | "artifact-feedback" }[] = [];
+  const plans: { token: string; as: "sender" | "relay" }[] = [];
   if (sender && senderRepo?.canPush) plans.push({ token: sender.token, as: "sender" });
-  plans.push({ token: env.FEEDBACK_GITHUB_TOKEN, as: "artifact-feedback" });
+  if (env.FEEDBACK_GITHUB_TOKEN) plans.push({ token: env.FEEDBACK_GITHUB_TOKEN, as: "relay" });
 
-  let upload: Upload = image ? "none" : "skipped";
-  let imageUrl: string | null = null;
+  let stored: Stored | null = null;
 
   // The sender's own attempt falls back to the machine account if GitHub refuses it.
   for (const plan of plans) {
     const target = plan.as === "sender" ? senderRepo : await repo(plan.token, product.repo);
     if (!target) continue;
-    if (image && !imageUrl) ({ url: imageUrl, upload } = await store(plan.token, target, image));
+    if (image && !stored?.url) stored = await store(plan.token, target, image, review !== null);
+    const imageUrl = stored?.url ?? null;
     await ensureLabel(plan.token, target.fullName, LABEL.name, LABEL.color);
-    const text = plan.as === "sender" ? message : defuseMentions(message);
+    const bot = plan.as !== "sender";
+    const text = bot ? defuseMentions(message) : message;
+    const comments = review?.pins.length ? commentList(review.pins, bot) : undefined;
+    let description = body({ message: text, comments, imageUrl, imageFailed: image !== null && !imageUrl, from: sender?.login ?? null, meta });
+    if (review) {
+      description += "\n" + reviewBody({ image: stored?.ref ?? null, message, pins: review.pins }, product.id, review.origin);
+    }
     const issue = await createIssue(
       plan.token,
       target.fullName,
-      title(message, meta, product.id),
-      body({ message: text, imageUrl, imageFailed: image !== null && !imageUrl, from: sender?.login ?? null, meta }),
+      // Without a general message, the first screenshot comment names the issue.
+      title(message || review?.pins[0]?.text || "", meta, product.id),
+      description,
       [LABEL.name],
     );
     if (!issue) continue;
+    const upload = stored?.upload ?? "skipped";
     log({ product: product.id, outcome: "filed", issue: issue.number, upload, as: plan.as });
-    return json({ issue: issue.url, number: issue.number, as: plan.as }, 201);
+    const screenshot = upload === "skipped" ? "none" : upload === "none" ? "missing" : upload;
+    const receipt = { issue: issue.url, number: issue.number, as: plan.as, screenshot };
+    if (review) {
+      // A link comment needs the assigned issue number. Failure must not create a duplicate issue.
+      const url = reviewUrl(product.id, issue.number, review.origin);
+      const linked = await postReviewLinks(plan.token, target.fullName, issue.number, product.id, url).catch(() => false);
+      return json({ ...receipt, review: url.href, reviewLinked: linked }, 201);
+    }
+    return json(receipt, 201);
   }
 
-  log({ product: product.id, outcome: "failed", upload });
+  log({ product: product.id, outcome: "failed", upload: stored?.upload ?? (image ? "none" : "skipped") });
   return failure(502, "github_failed", "GitHub didn't accept the report. Try again later.");
 }
 
-async function store(token: string, target: Repo, image: Image): Promise<{ url: string | null; upload: Upload }> {
+function assetPath(ext: string): string {
+  return `feedback/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${ext}`;
+}
+
+interface Stored {
+  url: string | null;
+  upload: Upload;
+  /** What a review record names so the viewer can fetch and check the image. */
+  ref: ImageRef | null;
+}
+
+/** GitHub's attachment store first, then a commit on the assets branch. */
+async function store(token: string, target: Repo, image: Image, forReview: boolean): Promise<Stored> {
   const id = crypto.randomUUID();
-  const attached = await uploadAttachment(token, target.id, `${id}.${image.ext}`, image.type, image.bytes);
-  if (attached) return { url: attached, upload: "attachment" };
-  const day = new Date().toISOString().slice(0, 10);
-  const committed = await commitAsset(token, target, `feedback/${day}/${id}.${image.ext}`, image.bytes);
-  if (committed) return { url: committed, upload: "branch" };
-  return { url: null, upload: "none" };
+  const attached = await uploadAttachment(token, target.id, `${id}.${image.ext}`, image.type, image.bytes).catch(() => null);
+  // The viewer fetches only canonical attachment URLs, so a review falls through to the branch for any other form.
+  if (attached && attachmentUrl.test(attached)) return { url: attached, upload: "attachment", ref: { url: attached, sha256: await sha256Hex(image.bytes) } };
+  if (attached && !forReview) return { url: attached, upload: "attachment", ref: null };
+  const path = assetPath(image.ext);
+  const committed = await commitAsset(token, target, path, image.bytes).catch(() => null);
+  if (committed) return { url: committed.url, upload: "branch", ref: committed.sha && /^[0-9a-f]{40}$/.test(committed.sha) ? { path, sha: committed.sha } : null };
+  if (attached) return { url: attached, upload: "attachment", ref: null };
+  return { url: null, upload: "none", ref: null };
 }
 
 /** The image's bytes and type, sniffed from its first bytes rather than trusted from the form. */

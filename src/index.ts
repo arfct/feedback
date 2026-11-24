@@ -1,15 +1,14 @@
 import { callback, pollDevice, startDevice, startWeb, whoami } from "./auth";
 import { failure, json, preflight, withCors } from "./http";
 import client from "./generated/client";
+import reviewPage from "./generated/review-page";
+import { productSettings, findProduct } from "./products";
+import { handleReview } from "./review";
 import { handleReport } from "./reports";
 
-// The client's built-in relay address; served copies point at the relay they came from.
-const CLIENT_RELAY = "https://feedback.artifact.com";
-
-/** The sheet as one module for sites without a bundler; any page may load it, since it holds no secret. */
-function serveClient(url: URL, env: Env): Response {
-  const origin = env.PUBLIC_ORIGIN ?? url.origin;
-  return new Response(client.replace(JSON.stringify(CLIENT_RELAY), JSON.stringify(origin)), {
+/** The ES module reads import.meta.url so the browser uses the actual serving origin. */
+function serveClient(): Response {
+  return new Response(client, {
     headers: {
       "Content-Type": "text/javascript; charset=utf-8",
       "Access-Control-Allow-Origin": "*",
@@ -37,7 +36,27 @@ async function route(request: Request, env: Env): Promise<Response> {
     case "GET /v1/whoami":
       return whoami(request, url, env);
     case "GET /v1/feedback.js":
-      return serveClient(url, env);
+      return serveClient();
+    case "GET /v1/settings": {
+      const product = findProduct(env, url.searchParams.get("product"));
+      if (!product) return failure(404, "unknown_product", "Unknown product.");
+      return json(productSettings(env, product), 200, { "Cache-Control": "no-store" });
+    }
+    case "GET /review":
+      return new Response(reviewPage, {
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+          "Referrer-Policy": "same-origin",
+          "X-Content-Type-Options": "nosniff",
+          "X-Frame-Options": "DENY",
+          "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        },
+      });
+    case "GET /v1/review":
+    case "GET /v1/review/image":
+    case "POST /v1/review/events":
+      return handleReview(request, env);
     case "GET /v1/health":
       return json({ ok: true, version: env.CF_VERSION_METADATA?.id ?? "dev" });
     default:
