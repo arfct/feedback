@@ -96,6 +96,8 @@ A capture sent to a hosted relay becomes one issue: the general message, then ev
 
 When the machine account files an issue, @mentions in the message are broken with a zero-width space, so a report can't notify people on a sender's behalf.
 
+After a report is filed, the sheet links its issue by title, whoever sent it, and a close box dismisses it. On a private repo, a sender who can't read the repo gets GitHub's 404 page from that link.
+
 ## Screenshots
 
 Every screenshot, classic or pin, goes first to GitHub's attachment store, the one pasting into an issue uses; on a private repo only people who can read the repo can see it. That endpoint is undocumented. If it fails, the image is committed to a `feedback-assets` branch, which needs Contents write. If both fail, the issue is still filed and says "The screenshot couldn't be stored." Promotions from the local server use the same order; one whose screenshot can't be stored stops with an error and can be retried.
@@ -115,7 +117,7 @@ A pin review's record names the attachment URL and the SHA-256 of the uploaded b
 | `GET /v1/auth/start`, `GET /auth/callback`, `GET /v1/whoami` | Web OAuth and sender identification. |
 | `GET /v1/feedback.js`, `GET /v1/health` | Bundled web component and deployment health. |
 
-A filed report answers `201 { issue, number, as, screenshot }`. `as` is `"sender"` or `"relay"`; clients that matched the earlier `"artifact-feedback"` role should accept `"relay"`. `screenshot` is `"attachment"`, `"branch"`, `"missing"` or `"none"`. A pin review adds `review` and `reviewLinked`. If GitHub refuses the issue, the relay answers `502 github_failed`. The disk server answers with `as: "local"`.
+A filed report answers `201 { issue, number, title, as, screenshot }`, where `title` is the issue's title. `as` is `"sender"` or `"relay"`; clients that matched the earlier `"artifact-feedback"` role should accept `"relay"`. `screenshot` is `"attachment"`, `"branch"`, `"missing"` or `"none"`. A pin review adds `review` and `reviewLinked`. If GitHub refuses the issue, the relay answers `502 github_failed`. The disk server answers with `as: "local"`.
 
 The `meta` keys kept are `version`, `build`, `platform`, `osVersion`, `device`, `userAgent`, `locale`, `route` and `uptime` (in seconds). Every other key is dropped. The kept values go into a Details table in the issue, as code spans.
 

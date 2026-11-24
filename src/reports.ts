@@ -111,7 +111,7 @@ async function file(env: Env, product: Product, message: string, image: Image | 
     const upload = stored?.upload ?? "skipped";
     log({ product: product.id, outcome: "filed", issue: issue.number, upload, as: plan.as });
     const screenshot = upload === "skipped" ? "none" : upload === "none" ? "missing" : upload;
-    const receipt = { issue: issue.url, number: issue.number, as: plan.as, screenshot };
+    const receipt = { issue: issue.url, number: issue.number, title: issue.title, as: plan.as, screenshot };
     if (review) {
       // A link comment needs the assigned issue number. Failure must not create a duplicate issue.
       const url = reviewUrl(product.id, issue.number, review.origin);

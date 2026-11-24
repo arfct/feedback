@@ -22,7 +22,7 @@
 // unless the relay says markup, which opens on the pen. mode="pins" or
 // mode="markup" changes only that opening tool, never where a report goes.
 // The local attribute uses the disk-backed local server without GitHub sign-in.
-// Events: `feedback-sent` (detail: { issue, number, as, review? }).
+// Events: `feedback-sent` (detail: { issue, number, title, as, review? }).
 //
 // Types for TypeScript apps are in feedback.d.ts beside this file. The file
 // itself passes `checkJs` with `strict`, so copying it into a TS app is clean.
@@ -149,6 +149,7 @@ textarea { box-sizing: border-box; width: 100%; height: 88px; resize: none; font
 .status { margin: 0; font-size: 13px; color: var(--fb-muted); }
 .status:empty { display: none; }
 .done p { margin: 0; }
+.done a { color: inherit; font-weight: 600; text-underline-offset: 2px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* With a screenshot the sheet fills the viewport: the screenshot beside the panel on wide screens, above it on narrow ones. */
@@ -220,10 +221,12 @@ const TEMPLATE = `
       </div>
     </div>
     <div class="done" hidden>
-      <p class="done-text">Sent.</p>
-      <a class="review-link" target="_blank" rel="noopener" hidden>Open screenshot review</a>
+      <header>
+        <p class="done-text">Sent.</p>
+        <button type="button" class="close" data-action="close" aria-label="Close">×</button>
+      </header>
       <a class="issue-link" target="_blank" rel="noopener" hidden></a>
-      <button type="button" class="primary" data-action="close">Done</button>
+      <a class="review-link" target="_blank" rel="noopener" hidden>Open screenshot review</a>
     </div>
   </form>
 </dialog>
@@ -910,8 +913,8 @@ class FeedbackWidget extends HTMLElement {
     }
   }
 
-  /** @param {{ issue: string, number: number, as: string, review?: string, screenshot?: string }} result */
-  #showDone({ issue, number, as, review, screenshot }) {
+  /** @param {{ issue: string, number: number, title?: string, as: string, review?: string, screenshot?: string }} result */
+  #showDone({ issue, number, title, as, review, screenshot }) {
     this.#$("dialog").classList.remove("surface", "editing");
     this.#$("dialog").setAttribute("aria-label", "Review saved");
     this.#$(".compose").hidden = true;
@@ -929,14 +932,15 @@ class FeedbackWidget extends HTMLElement {
       reviewLink.textContent = "Open review";
     }
     const link = this.#$(".issue-link");
-    // Only a sender who can read the repo can open the issue; anonymous senders on a private repo would get a 404.
-    const canOpen = !isLocal && (Boolean(review) || as === "sender" || this.dataset.canWrite === "true");
-    link.hidden = !canOpen;
-    if (canOpen) {
+    // Every filed report links its issue. On a private repo, a sender without read access gets GitHub's 404.
+    const filed = !isLocal && Boolean(issue);
+    link.hidden = !filed;
+    if (filed) {
       link.href = issue;
-      link.textContent = `View issue #${number}`;
+      // The issue's own title; a relay older than the title field gets the number.
+      link.textContent = title || `Issue #${number}`;
     }
-    (review ? reviewLink : this.#$(".done .primary")).focus();
+    this.#$(".done .close").focus();
   }
 
   /** @param {string} text */
@@ -958,7 +962,7 @@ class FeedbackWidget extends HTMLElement {
     }
   }
 
-  /** Checks the stored token still works and whether this sender can open the issue afterwards. */
+  /** Checks the stored token still works and refreshes the login shown in the sheet. */
   async #verifySender() {
     if (this.#local || !this.#relay) return;
     const relay = this.#relay;
@@ -972,9 +976,8 @@ class FeedbackWidget extends HTMLElement {
       return;
     }
     if (!res.ok) return;
-    const { login, canWrite } = await res.json();
+    const { login } = await res.json();
     storage.set(this.#loginKey, login);
-    this.dataset.canWrite = String(canWrite);
     this.#renderSender();
   }
 
@@ -1002,7 +1005,6 @@ class FeedbackWidget extends HTMLElement {
   #signOut() {
     storage.set(this.#tokenKey, null);
     storage.set(this.#loginKey, null);
-    delete this.dataset.canWrite;
     this.#renderSender();
   }
 

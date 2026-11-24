@@ -17,6 +17,8 @@ export type FeedbackSent =
       as: "sender" | "relay";
       issue: string;
       number: number;
+      /** The filed issue's title. Relays older than this field omit it. */
+      title?: string;
       review?: string;
       screenshot?: "attachment" | "branch" | "missing" | "none";
       reviewLinked?: boolean;

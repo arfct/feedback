@@ -50,7 +50,7 @@ describe("filing", () => {
     filing(router);
     const res = await report({ origin: null });
     expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({ issue: `https://github.com/${REPO}/issues/7`, number: 7, as: "relay", screenshot: "attachment" });
+    expect(await res.json()).toEqual({ issue: `https://github.com/${REPO}/issues/7`, number: 7, title: "The sort menu doesn't open", as: "relay", screenshot: "attachment" });
     router.assertAllUsed();
     expect(router.calls.map(tokenOf).every((t) => t === "token machine-token")).toBe(true);
     expect(router.calls.every(c => c.headers.get("User-Agent") === "feedback-relay")).toBe(true);
@@ -120,7 +120,7 @@ describe("filing", () => {
       .on("issue", apiCall("POST", `/repos/${REPO}/issues`), () => Response.json({ html_url: "u", number: 9 }, { status: 201 }));
     const receipt = await report();
     expect(receipt.status).toBe(201);
-    expect(await receipt.json()).toEqual({ issue: "u", number: 9, as: "relay", screenshot: "missing" });
+    expect(await receipt.json()).toEqual({ issue: "u", number: 9, title: "The sort menu doesn't open", as: "relay", screenshot: "missing" });
     expect(issueBody(router).body).toContain("_The screenshot couldn't be stored._");
     router.assertAllUsed();
   });

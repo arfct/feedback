@@ -14,6 +14,7 @@ export interface Repo {
 export interface Issue {
   url: string;
   number: number;
+  title: string;
 }
 
 // The attachment upload answers 404 to `Bearer`; `token` works everywhere.
@@ -99,7 +100,7 @@ export async function createIssue(token: string, fullName: string, title: string
   const res = await api(token, `/repos/${fullName}/issues`, { method: "POST", body: JSON.stringify({ title, body, labels }) });
   if (!res.ok) return null;
   const issue = (await res.json()) as { html_url: string; number: number };
-  return { url: issue.html_url, number: issue.number };
+  return { url: issue.html_url, number: issue.number, title };
 }
 
 /** Chunked so a 10 MB image doesn't overflow String.fromCharCode's argument limit. */
