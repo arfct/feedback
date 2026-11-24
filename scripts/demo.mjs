@@ -18,7 +18,7 @@ const port = Number(values.port);
 if (!Number.isInteger(port) || port < 2 || port > 65535) throw new Error("Choose a port between 2 and 65535.");
 const app = `http://127.0.0.1:${port}`;
 const directory = await mkdtemp(path.join(os.tmpdir(), "feedback-demo-"));
-const relay = await startLocal({ directory, port: port - 1, origins: [app] });
+const relay = await startLocal({ directory, port: port - 1, origins: [app], product: "demo", iteration: "demo-1" });
 const relayOrigin = `http://127.0.0.1:${relay.address().port}`;
 
 const page = `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -39,6 +39,9 @@ h1 { margin: 0 0 .25rem; font-size: 1.8rem; letter-spacing: -.02em } .sub { marg
 .cta { padding: .6rem 1rem; border: 0; border-radius: 8px; background: #4f46e5; color: #fff; font: inherit; font-weight: 600 }
 .feedback { position: fixed; right: 1rem; bottom: 1rem; padding: .7rem 1rem; border: 0; border-radius: 99px; background: #111827; color: #fff; font: inherit; box-shadow: 0 4px 16px #0003 }
 @media (max-width: 600px) { nav a { display: none } main { padding: 1rem } }
+html[data-theme="dark"] { color-scheme: dark; background:#191a1d; color:#eee }
+html[data-theme="dark"] .card { background:#282a30 } html[data-theme="dark"] .card p,html[data-theme="dark"] .sub {color:#bbb}
+html[data-device="phone"] main {max-width:390px}
 </style></head><body>
 <nav><b>Orbit</b><a href="#">Projects</a><a href="#">Team</a><a href="#">Settings</a></nav>
 <main>
@@ -54,9 +57,23 @@ h1 { margin: 0 0 .25rem; font-size: 1.8rem; letter-spacing: -.02em } .sub { marg
 <feedback-widget local relay="${relayOrigin}"></feedback-widget>
 <script type="module">
 import "${relayOrigin}/v1/feedback.js";
-const sheet = document.querySelector("feedback-widget");
+let sheet = document.querySelector("feedback-widget");
 document.querySelector(".feedback").onclick = () => sheet.open();
 const params = new URLSearchParams(location.search);
+if (params.has("workspace") || params.has("feedback-note")) {
+  sheet.remove();
+  await import("${relayOrigin}/v1/studio.js");
+  sheet = document.createElement("feedback-studio");
+  sheet.setAttribute("relay", "${relayOrigin}");
+  sheet.setAttribute("product", "demo");
+  sheet.setAttribute("local", "");
+  sheet.getView = () => ({ route: location.pathname, device: document.documentElement.dataset.device || "desktop", theme: document.documentElement.dataset.theme || "light" });
+  sheet.setView = ({ device, theme }) => {
+    if (device) document.documentElement.dataset.device = device;
+    if (theme) document.documentElement.dataset.theme = theme;
+  };
+  document.body.append(sheet);
+}
 if (params.has("markup")) sheet.setAttribute("mode", "markup");
 if (params.has("open")) await sheet.open();
 </script></body></html>`;
@@ -66,4 +83,4 @@ const server = createServer((req, res) => {
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }).end(page);
 });
 await new Promise((resolve, reject) => server.once("error", reject).listen(port, "127.0.0.1", resolve));
-console.log(`Sample app with the sheet open: ${app}/?open\nThe same, opening on the drawing tools: ${app}/?open&markup\nLocal relay and saved reviews: ${relayOrigin}/reviews\nStorage (temporary): ${directory}`);
+console.log(`Sample app with the sheet open: ${app}/?open\nThe same, opening on the drawing tools: ${app}/?open&markup\nPersistent workspace on the same app: ${app}/?workspace&open\nLocal relay and saved reviews: ${relayOrigin}/reviews\nStorage (temporary): ${directory}`);

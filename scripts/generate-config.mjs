@@ -16,6 +16,9 @@ export function generateConfig(manifest, outputPath) {
   if (!vars?.PRODUCTS || typeof vars.PRODUCTS !== "object" || Array.isArray(vars.PRODUCTS) || !Object.keys(vars.PRODUCTS).length)
     throw new Error("Set vars.PRODUCTS to the deployment's registered products.");
   for (const [id, product] of Object.entries(vars.PRODUCTS)) {
+    if (product?.workspaceIteration !== undefined && (typeof product.workspaceIteration !== "string" || !/^[\w.-]{1,80}$/.test(product.workspaceIteration)))
+      throw new Error("Use a short release ID for workspaceIteration.");
+    if (product?.autoCreateIssues !== undefined && typeof product.autoCreateIssues !== "boolean") throw new Error("autoCreateIssues must be a boolean.");
     if (!id || !/^[\w.-]+\/[\w.-]+$/.test(product?.repo) || !Array.isArray(product?.origins) ||
         !product.origins.every(origin => typeof origin === "string" && /^https?:\/\//.test(origin)))
       throw new Error(`Configure a GitHub repo and browser origins for product '${id}'.`);

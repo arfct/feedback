@@ -1,3 +1,4 @@
+import { pageTheme } from "./page-theme.js";
 // <feedback-widget product="…" relay="https://feedback.example.com">
 //
 // The feedback sheet for web pages. Two ways in:
@@ -16,8 +17,8 @@
 //
 // <feedback-widget> uses its relay attribute or the origin serving /v1/feedback.js.
 // On a screenshot, a tap places a numbered comment and a drag comments on an
-// area; tapping a comment revises or removes it. The message field below is for
-// the whole screen, and Draw holds the pen, box and redaction tools. One send is
+// area; placing another pin moves the current draft. The same field starts as
+// a whole-screen message. Draw holds the pen, box and redaction tools. One send is
 // one report. The sheet opens on the product's reviewMode: the comment tool
 // unless the relay says markup, which opens on the pen. mode="pins" or
 // mode="markup" changes only that opening tool, never where a report goes.
@@ -93,9 +94,8 @@ function absorbSignIn() {
 
 const STYLE = `
 :host { --fb-bg: #fff; --fb-fg: #1d1d1f; --fb-muted: #6e6e73; --fb-line: #d2d2d7; --fb-accent: #1d1d1f; --fb-accent-fg: #fff; --fb-radius: 14px; --fb-note: ${NOTE_INK}; }
-@media (prefers-color-scheme: dark) {
-  :host { --fb-bg: #1c1c1e; --fb-fg: #f5f5f7; --fb-muted: #98989d; --fb-line: #3a3a3c; --fb-accent: #f5f5f7; --fb-accent-fg: #1c1c1e; }
-}
+:host([data-feedback-page-theme="light"]) { --fb-bg: #1c1c1e; --fb-fg: #f5f5f7; --fb-muted: #ababaf; --fb-line: #48484b; --fb-accent: #f5f5f7; --fb-accent-fg: #1c1c1e; --fb-stage: #27282b; color-scheme: dark; }
+:host([data-feedback-page-theme="dark"]) { --fb-stage: #e9e9ed; color-scheme: light; }
 dialog { box-sizing: border-box; width: min(560px, 100vw - 32px); max-height: calc(100svh - 32px); padding: 0; border: none; border-radius: var(--fb-radius);
   background: var(--fb-bg); color: var(--fb-fg); font: 15px/1.4 system-ui, -apple-system, sans-serif; overflow: hidden; }
 dialog::backdrop { background: rgb(0 0 0 / 0.45); }
@@ -124,6 +124,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .draw-tools { display: contents; }
 textarea { box-sizing: border-box; width: 100%; height: 88px; resize: none; font: inherit; color: inherit; background: transparent;
   border: 1px solid var(--fb-line); border-radius: 8px; padding: 8px 10px; }
+.composer { display: grid; gap: 8px; }
 .note-editor { display: grid; gap: 8px; padding: 10px; border: 2px solid var(--fb-note); border-radius: 10px; }
 .note-editor label { font-weight: 600; }
 .note-editor textarea { height: 72px; }
@@ -157,7 +158,7 @@ textarea { box-sizing: border-box; width: 100%; height: 88px; resize: none; font
 .surface form { height: 100%; padding: 0; overflow: hidden; }
 .surface .compose { height: 100%; gap: 0; grid-template-columns: minmax(0, 1fr) min(24rem, 40vw); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "stage header" "stage panel"; }
 .surface .compose > header { padding: max(12px, env(safe-area-inset-top)) 16px 4px; background: var(--fb-bg); }
-.surface .stage { display: grid; place-items: center; min-height: 0; border: 0; border-radius: 0; background: #27282b; container-type: size; }
+.surface .stage { display: grid; place-items: center; min-height: 0; border: 0; border-radius: 0; background: var(--fb-stage, #27282b); container-type: size; }
 .surface .frame { width: min(calc(100cqw - 32px), calc((100cqh - 32px) * var(--frame-ratio))); aspect-ratio: var(--frame-ratio); }
 .surface .panel { overflow-y: auto; padding: 8px 16px max(16px, env(safe-area-inset-bottom)); }
 @media (max-width: 720px) {
@@ -204,17 +205,15 @@ const TEMPLATE = `
             <button type="button" data-action="undo" disabled>Undo</button>
           </span>
         </div>
-        <div class="note-editor" hidden>
-          <label for="fb-point">Comment 1</label>
-          <textarea id="fb-point" maxlength="${MAX_NOTE_CHARS}" enterkeyhint="done"></textarea>
-          <div class="editor-actions">
+        <div class="composer">
+          <label for="fb-message" class="visually-hidden">Message about the whole screen</label>
+          <textarea id="fb-message" placeholder="What happened?" maxlength="5000" enterkeyhint="done"></textarea>
+          <div class="editor-actions" hidden>
             <button type="button" data-action="save-note">Save</button>
             <button type="button" data-action="remove-note">Remove</button>
           </div>
         </div>
         <ol class="note-list" aria-label="Comments on the screenshot" hidden></ol>
-        <label class="visually-hidden" for="fb-message">Message about the whole screen</label>
-        <textarea id="fb-message" placeholder="What happened?" maxlength="5000"></textarea>
         <p class="status" role="status"></p>
         <button type="submit" class="primary">Save review</button>
         <div class="sender"></div>
@@ -255,6 +254,7 @@ class FeedbackWidget extends HTMLElement {
   #editing = -1;
   /** Whether the note in the editor was placed just now, so cancelling discards it. */
   #fresh = false;
+  #wholeMessage = "";
   /** The keyboard cursor, normalized. */
   #cursor = { x: 0.5, y: 0.5 };
   #showCursor = false;
@@ -327,6 +327,7 @@ class FeedbackWidget extends HTMLElement {
     submit.disabled = !this.#relay;
     if (!this.#relay) this.#status(this.#local ? "Set the relay to your local feedback server’s loopback URL." : "Set the widget’s relay attribute to the feedback server’s URL.");
     this.#renderSender();
+    this.dataset.feedbackPageTheme = pageTheme();
     dialog.showModal();
     this.#redraw();
     // On touch screens, focusing the field would raise the keyboard before the tester has looked at the screenshot.
@@ -398,6 +399,7 @@ class FeedbackWidget extends HTMLElement {
     this.#press = null;
     this.#showCursor = false;
     this.#cursor = { x: 0.5, y: 0.5 };
+    if (this.#editing < 0) this.#wholeMessage = this.#$("#fb-message").value;
     this.#hideEditor();
     const image = this.#image;
     const canvas = this.#$("canvas");
@@ -421,6 +423,8 @@ class FeedbackWidget extends HTMLElement {
     this.#$("dialog").removeAttribute("aria-label");
     this.#$(".compose").hidden = false;
     this.#$(".done").hidden = true;
+    this.#editing = -1;
+    this.#wholeMessage = "";
     this.#$("#fb-message").value = "";
     this.#status("");
     this.#sending = false;
@@ -455,7 +459,8 @@ class FeedbackWidget extends HTMLElement {
       e.preventDefault();
       this.#cancelEditor();
     });
-    this.#$("#fb-point").addEventListener("keydown", /** @param {KeyboardEvent} e */ (e) => {
+    this.#$("#fb-message").addEventListener("keydown", /** @param {KeyboardEvent} e */ (e) => {
+      if (this.#editing < 0) return;
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         if (this.#commitEditor()) this.#focusCanvas();
@@ -513,7 +518,7 @@ class FeedbackWidget extends HTMLElement {
     this.#$('[data-action="draw"]').setAttribute("aria-expanded", String(drawing));
     this.#$("#fb-hint").textContent = drawing
       ? "Drag on the screenshot to draw. Redactions hide that part of the image. Choose Comment to go back."
-      : "Tap a spot to comment on it, or drag across an area. Tap a comment to change or remove it.";
+      : "Comment on the whole screen, or tap a spot or drag across an area to pin your comment.";
     for (const b of this.#shadow.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", String(b.getAttribute("data-tool") === tool));
     this.#redraw();
   }
@@ -524,7 +529,7 @@ class FeedbackWidget extends HTMLElement {
 
   /** A tap, or Enter at the keyboard cursor: revise the area under it, or place a new point. @param {Point} at */
   #tapAt(at) {
-    const area = this.#areaAt(at);
+    const area = this.#fresh ? -1 : this.#areaAt(at);
     if (area >= 0) this.#edit(area);
     else this.#addNote({ x: at.x, y: at.y, text: "" });
   }
@@ -546,24 +551,36 @@ class FeedbackWidget extends HTMLElement {
 
   /** @param {Note} note */
   #addNote(note) {
-    if (!this.#commitEditor()) return;
-    if (this.#notes.length >= MAX_NOTES) {
-      this.#status(`Use up to ${MAX_NOTES} comments. Add anything else to the message below.`);
+    const input = this.#$("#fb-message");
+    if (this.#fresh) {
+      this.#notes[this.#editing] = { ...note, text: input.value };
+      this.#openEditor(this.#editing, true);
       return;
     }
-    this.#notes.push(note);
+    if (this.#editing >= 0) {
+      this.#status("Save this edit or press Escape before placing another comment.");
+      return;
+    }
+    if (this.#notes.length >= MAX_NOTES) {
+      this.#status(`Use up to ${MAX_NOTES} comments.`);
+      return;
+    }
+    // The current whole-screen draft becomes this pin. It must not also be sent as a message.
+    this.#wholeMessage = "";
+    this.#notes.push({ ...note, text: input.value });
     this.#openEditor(this.#notes.length - 1, true);
   }
 
   /** @param {number} index */
   #edit(index) {
     if (index === this.#editing) {
-      this.#$("#fb-point").focus();
+      this.#$("#fb-message").focus();
       return;
     }
     // Saving the open comment may drop an empty one and shift the numbers.
     const note = this.#notes[index];
     if (!note || !this.#commitEditor()) return;
+    this.#wholeMessage = this.#$("#fb-message").value;
     this.#openEditor(this.#notes.indexOf(note), false);
   }
 
@@ -573,10 +590,14 @@ class FeedbackWidget extends HTMLElement {
     this.#editing = index;
     this.#fresh = fresh;
     const note = this.#notes[index];
-    const editor = this.#$(".note-editor");
-    editor.hidden = false;
-    editor.querySelector("label").textContent = `${note.w === undefined ? "Comment" : "Area comment"} ${index + 1}`;
-    const input = this.#$("#fb-point");
+    const editor = this.#$(".composer");
+    editor.classList.add("note-editor");
+    this.#$(".editor-actions").hidden = false;
+    const label = editor.querySelector("label");
+    label.classList.remove("visually-hidden");
+    label.textContent = `${note.w === undefined ? "Comment" : "Area comment"} ${index + 1}`;
+    const input = this.#$("#fb-message");
+    input.maxLength = MAX_NOTE_CHARS;
     input.value = note.text;
     input.placeholder = note.w === undefined ? "What about this spot?" : "What about this area?";
     this.#$("dialog").classList.add("editing");
@@ -591,7 +612,7 @@ class FeedbackWidget extends HTMLElement {
   #commitEditor() {
     const index = this.#editing;
     if (index < 0) return true;
-    const input = this.#$("#fb-point");
+    const input = this.#$("#fb-message");
     const text = input.value.trim();
     if (!text) {
       this.#notes.splice(index, 1);
@@ -600,7 +621,7 @@ class FeedbackWidget extends HTMLElement {
     }
     const others = this.#notes.reduce((sum, note, i) => sum + (i === index ? 0 : note.text.length), 0);
     if (others + text.length > MAX_NOTE_CHARS) {
-      this.#status(`Comments can total ${MAX_NOTE_CHARS.toLocaleString()} characters. Shorten this one, or move the rest to the message below.`);
+      this.#status(`Comments can total ${MAX_NOTE_CHARS.toLocaleString()} characters. Shorten this comment before saving it.`);
       input.focus();
       return false;
     }
@@ -630,7 +651,16 @@ class FeedbackWidget extends HTMLElement {
   #hideEditor() {
     this.#editing = -1;
     this.#fresh = false;
-    this.#$(".note-editor").hidden = true;
+    const editor = this.#$(".composer");
+    editor.classList.remove("note-editor");
+    const label = editor.querySelector("label");
+    label.classList.add("visually-hidden");
+    label.textContent = "Message about the whole screen";
+    this.#$(".editor-actions").hidden = true;
+    const input = this.#$("#fb-message");
+    input.maxLength = 5000;
+    input.value = this.#wholeMessage;
+    input.placeholder = this.#image ? "Anything about the whole screen?" : "What happened?";
     this.#$("dialog").classList.remove("editing");
     this.#renderNotes();
     this.#redraw();
@@ -642,7 +672,7 @@ class FeedbackWidget extends HTMLElement {
     const list = this.#$(".note-list");
     marks.replaceChildren();
     list.replaceChildren();
-    list.hidden = !this.#notes.length;
+    list.hidden = this.#notes.length === (this.#fresh ? 1 : 0);
     this.#notes.forEach((note, index) => {
       const number = String(index + 1);
       const area = note.w !== undefined && note.h !== undefined;
@@ -667,6 +697,7 @@ class FeedbackWidget extends HTMLElement {
       mark.appendChild(dot);
       marks.append(mark);
 
+      if (active && this.#fresh) return;
       const item = document.createElement("li");
       item.className = active ? "active" : "";
       const badge = document.createElement("span");
@@ -675,7 +706,7 @@ class FeedbackWidget extends HTMLElement {
       badge.setAttribute("aria-hidden", "true");
       const text = document.createElement("span");
       text.className = "note-text";
-      text.textContent = note.text || (active ? "Writing…" : "");
+      text.textContent = note.text;
       const edit = document.createElement("button");
       edit.type = "button";
       edit.dataset.note = String(index);

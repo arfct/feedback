@@ -99,3 +99,16 @@ export async function promoteThread(token: string, repo: string, product: string
   }
   return { issue: issue.url, review: url.href };
 }
+
+/** Reconcile an explicitly filed Page review draft before creating a new issue.
+ * The frozen body links each selection to its original app and saved capture. */
+export async function publishWorkspaceIssue(token: string, repo: string, draft: { id: string; title: string; body: string; created_at: string }): Promise<string> {
+  if (!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/.test(draft.id)) throw new Error("Invalid issue draft ID.");
+  const marker = `<!-- feedback-workspace:v1 ${draft.id} -->`;
+  const existing = await existingIssue(token, repo, marker, draft.created_at);
+  if (existing) return existing.url;
+  await ensureLabel(token, repo, "feedback", "5319e7");
+  const issue = await createIssue(token, repo, defuseMentions(draft.title), defuseMentions(draft.body) + "\n\n" + marker, ["feedback"]);
+  if (!issue) throw new Error("GitHub could not create the issue. Check Issues write access and retry.");
+  return issue.url;
+}

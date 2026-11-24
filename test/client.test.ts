@@ -14,6 +14,13 @@ describe("GET /v1/feedback.js", () => {
     expect(code).not.toMatch(/import\(\s*["']modern-screenshot["']\s*\)/);
   });
 
+  it("serves one editor for both whole-screen and pinned feedback", async () => {
+    const code = await (await SELF.fetch("https://relay.example.test/v1/feedback.js")).text();
+    // Source strings such as a library's escaped HTML aren't editor elements.
+    const editors = [...code.matchAll(/<textarea\s+id="([^"]+)"/g)].map((match) => match[1]);
+    expect(editors).toEqual(["fb-message"]);
+  });
+
   it("points the sheet at the relay it was loaded from", async () => {
     const code = await (await SELF.fetch("https://relay.example.org/v1/feedback.js")).text();
     const other = await (await SELF.fetch("https://another-relay.example/v1/feedback.js")).text();

@@ -25,8 +25,8 @@ export function preflight(env: Env, request: Request): Response {
     status: 204,
     headers: {
       "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Methods": "GET, POST",
-      "Access-Control-Allow-Headers": "Authorization, Content-Type",
+      "Access-Control-Allow-Methods": new URL(request.url).pathname.startsWith("/v1/studio") ? "GET, POST, PUT" : "GET, POST",
+      "Access-Control-Allow-Headers": new URL(request.url).pathname.startsWith("/v1/studio") ? "Authorization, Content-Type, X-Feedback-Session" : "Authorization, Content-Type",
       "Access-Control-Max-Age": "86400",
       Vary: "Origin",
     },

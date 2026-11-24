@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import { FetchRouter } from "./fetch-router";
 import { apiCall, REPO, tokenOf, uploads } from "./helpers";
-import { promoteThread } from "../src/promotion";
+import { promoteThread, publishWorkspaceIssue } from "../src/promotion";
 import { sha256Hex } from "../src/review";
 
 function recordIn(body: string): Record<string, unknown> {
@@ -100,4 +100,23 @@ it("stores a promoted screenshot as an attachment without writing repository con
   expect(recordIn(body)).toMatchObject({ url: asset, sha256: await sha256Hex(image.slice().buffer), pins: [{ x: .5, y: .5, w: .25, h: .125, text: "Fix title" }] });
   expect(body).toContain("1. **p1** (region 50%, 50%, 25% × 12.5%): Fix title");
   expect(router.calls.some(c => c.method === "PUT" || c.url.pathname.includes("/git/") || c.url.pathname.includes("/contents/"))).toBe(false);
+});
+
+it("resumes a Page review publication after GitHub accepts the issue and its response is lost", async () => {
+  const issues: { number: number; body: string; html_url: string }[] = [];
+  const draft = { id: key, title: "Follow up", body: "Review @tester\n\n[Reopen this feedback](<https://app.example/news?feedback-note=n1>)", created_at: "2026-11-22T01:00:00Z" };
+  const router = new FetchRouter()
+    .on("list", apiCall("GET", repoPath + "/issues"), () => Response.json(issues), -1)
+    .json("label", apiCall("POST", repoPath + "/labels"), {})
+    .on("create once", apiCall("POST", repoPath + "/issues"), c => {
+      issues.push({ number: 31, body: JSON.parse(c.body!).body, html_url: issueUrl });
+      throw new Error("response lost");
+    });
+  const publish = () => publishWorkspaceIssue(token, REPO, draft);
+  await expect(publish()).rejects.toThrow("response lost");
+  expect(await publish()).toBe(issueUrl);
+  expect(issues).toHaveLength(1);
+  expect(issues[0].body).toContain("https://app.example/news?feedback-note=n1");
+  expect(issues[0].body).not.toContain("@tester");
+  router.assertAllUsed();
 });

@@ -3,6 +3,7 @@ import { link, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createLocalWorkspace } from "./workspace-local.mjs";
 import { parseArgs } from "node:util";
 
 const generated = new URL("../src/generated/", import.meta.url);
@@ -282,9 +283,12 @@ function json(res, status, value) {
   send(res, status, "application/json; charset=utf-8", JSON.stringify(value));
 }
 
-export async function startLocal({ directory = ".feedback/reviews", port = 5184, origins = [], github, product = github?.split("/")[1], adapter } = {}) {
+export async function startLocal({ directory = ".feedback/reviews", port = 5184, origins = [], github, product = github?.split("/")[1] ?? "local", iteration = "current", adapter } = {}) {
   const root = path.resolve(directory);
   const githubRequest = github ? adapter ?? (await import("./github-local.mjs")).createGitHubLocal(github, product) : null;
+  if (!/^[a-z0-9_.-]{1,128}$/i.test(iteration) || !/^[a-z0-9_.-]{1,128}$/i.test(product))
+    throw new Error("Choose a product and iteration using letters, numbers, periods, underscores or hyphens.");
+  const workspace = createLocalWorkspace({ directory: root, iteration, product, repository: github, publish: githubRequest?.publishWorkspace });
   const inFlight = new Map();
   const allowed = new Set(origins.map((value) => {
     const url = new URL(value);
@@ -309,17 +313,19 @@ export async function startLocal({ directory = ".feedback/reviews", port = 5184,
       if (url.origin !== origin) fail(403, "Invalid request target.");
       const pathname = url.pathname;
       const originHeader = req.headers.origin;
-      const sheetRoute = pathname === "/v1/feedback.js" || pathname === "/v1/reports";
+      const workspaceRoute = pathname === "/v1/studio" || pathname.startsWith("/v1/studio/");
+      const script = pathname === "/v1/feedback.js" || pathname === "/v1/studio.js";
+      const sheetRoute = script || workspaceRoute || pathname === "/v1/reports";
       if (originHeader && originHeader !== origin && !(sheetRoute && allowed.has(originHeader))) fail(403, "Origin is not allowed.");
-      if (req.method === "POST" && !originHeader) fail(403, "An allowed Origin header is required.");
-      if (!sheetRoute) res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+      if ((req.method === "POST" || req.method === "PUT") && !originHeader) fail(403, "An allowed Origin header is required.");
+      if (!sheetRoute || (workspaceRoute && !originHeader)) res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
       if (sheetRoute && originHeader) {
         res.setHeader("Access-Control-Allow-Origin", originHeader);
         res.setHeader("Vary", "Origin");
       }
       if (req.method === "OPTIONS" && sheetRoute && originHeader) {
-        res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-        res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+        res.setHeader("Access-Control-Allow-Methods", workspaceRoute ? "GET, POST, PUT, OPTIONS" : "GET, POST, OPTIONS");
+        res.setHeader("Access-Control-Allow-Headers", workspaceRoute ? "Content-Type, X-Feedback-Session" : "Content-Type");
         res.writeHead(204).end();
         return;
       }
@@ -329,9 +335,15 @@ export async function startLocal({ directory = ".feedback/reviews", port = 5184,
         return send(res, 200, "text/html; charset=utf-8", page.html);
       }
       if (req.method === "GET" && pathname === "/review") return send(res, 200, "text/html; charset=utf-8", await readFile(new URL("review.html", generated)));
-      if (req.method === "GET" && pathname === "/v1/feedback.js") {
-        const code = await readFile(new URL("feedback.js", generated), "utf8");
+      if (req.method === "GET" && script) {
+        const code = await readFile(new URL(pathname.slice(4), generated), "utf8");
         return send(res, 200, "text/javascript; charset=utf-8", code);
+      }
+      if (workspaceRoute) {
+        const response = await workspace.route({ method: req.method, pathname, origin: originHeader ?? origin,
+          requestedProduct: url.searchParams.get("product"), session: req.headers["x-feedback-session"],
+          contentType: req.headers["content-type"]?.split(";")[0], readBody: limit => body(req, limit) });
+        return send(res, response.status, response.headers.get("Content-Type"), Buffer.from(await response.arrayBuffer()));
       }
       if (req.method === "POST" && (pathname === "/new" || pathname === "/v1/reports")) {
         const { number, hasImage } = await newReview(req, root);
@@ -396,18 +408,18 @@ export async function startLocal({ directory = ".feedback/reviews", port = 5184,
     server.once("error", reject);
     server.listen(port, "127.0.0.1", resolve);
   });
+  server.once("close", workspace.close);
   return server;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const { values } = parseArgs({ options: {
     port: { type: "string", default: "5184" }, "data-dir": { type: "string", default: ".feedback/reviews" },
-    origin: { type: "string", multiple: true, default: [] }, github: { type: "string" }, product: { type: "string" },
+    origin: { type: "string", multiple: true, default: [] }, github: { type: "string" }, product: { type: "string" }, iteration: { type: "string" },
   } });
   const port = Number(values.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Choose a port between 1 and 65535.");
   if (values.github && !/^[\w.-]+\/[\w.-]+$/.test(values.github)) throw new Error("--github expects OWNER/REPO.");
-  if (values.product && !values.github) throw new Error("--product requires --github OWNER/REPO.");
-  const server = await startLocal({ port, directory: values["data-dir"], origins: values.origin, github: values.github, product: values.product });
+  const server = await startLocal({ port, directory: values["data-dir"], origins: values.origin, github: values.github, product: values.product, iteration: values.iteration });
   console.log(`Local screenshot reviews: http://127.0.0.1:${server.address().port}/\nStorage: ${path.resolve(values["data-dir"])}`);
 }

@@ -1,3 +1,4 @@
+import type { PageReviews } from "./studio";
 import type { RateLimiter } from "./ratelimit";
 import type { FeedbackSettings, ProductConfig } from "./products";
 
@@ -10,6 +11,7 @@ declare global {
       /** An object from wrangler.jsonc, or a JSON string from .dev.vars. */
       ORG_DEFAULTS?: string | Record<string, Partial<FeedbackSettings>>;
       PRODUCTS: string | Record<string, ProductConfig>;
+      PAGE_REVIEWS: DurableObjectNamespace<PageReviews>;
       RATE_LIMITER: DurableObjectNamespace<RateLimiter>;
       CF_VERSION_METADATA?: WorkerVersionMetadata;
       /** Canonical public origin for OAuth callbacks and issue review links, including local Wrangler runs. */

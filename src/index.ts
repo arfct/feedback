@@ -1,5 +1,7 @@
 import { callback, pollDevice, startDevice, startWeb, whoami } from "./auth";
 import { failure, json, preflight, withCors } from "./http";
+import studioClient from "./generated/studio-client";
+import { handleStudio } from "./studio";
 import client from "./generated/client";
 import reviewPage from "./generated/review-page";
 import { productSettings, findProduct } from "./products";
@@ -7,8 +9,8 @@ import { handleReview } from "./review";
 import { handleReport } from "./reports";
 
 /** The ES module reads import.meta.url so the browser uses the actual serving origin. */
-function serveClient(): Response {
-  return new Response(client, {
+function serveClient(bundle: string): Response {
+  return new Response(bundle, {
     headers: {
       "Content-Type": "text/javascript; charset=utf-8",
       "Access-Control-Allow-Origin": "*",
@@ -17,11 +19,13 @@ function serveClient(): Response {
   });
 }
 
+export { PageReviews } from "./studio";
 export { RateLimiter } from "./ratelimit";
 
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const key = `${request.method} ${url.pathname}`;
+  if (url.pathname === "/v1/studio" || url.pathname.startsWith("/v1/studio/")) return handleStudio(request, env);
   switch (key) {
     case "POST /v1/reports":
       return handleReport(request, env);
@@ -36,7 +40,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     case "GET /v1/whoami":
       return whoami(request, url, env);
     case "GET /v1/feedback.js":
-      return serveClient();
+      return serveClient(client);
+    case "GET /v1/studio.js":
+      return serveClient(studioClient);
     case "GET /v1/settings": {
       const product = findProduct(env, url.searchParams.get("product"));
       if (!product) return failure(404, "unknown_product", "Unknown product.");

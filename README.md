@@ -44,7 +44,7 @@ With a screenshot, the sheet opens on the comment tool:
 
 - **Tap or click** a spot to place a numbered dot and write its comment. **Drag** across an area to comment on that region instead. Enter saves; Shift+Enter starts a new line; Escape discards a comment you just placed.
 - **Tap a dot, badge or region** to revise its comment or **Remove** it. The rest renumber. An empty comment is dropped when its editor closes.
-- The **message** field below is for the whole screen. A message alone, comments alone, or both make a report, and one send files one issue.
+- The editor starts with a whole-screen message. Placing a point or region moves the draft text to that location. **Save** keeps the pin in the report. You can then add another pin or a separate whole-screen message before **Save review** sends the report.
 - **Draw** holds Pen, Box and Redact. Drawings and redactions are burned into the uploaded screenshot; comments are sent as data (up to 20, 3,000 characters in total) and appear in the issue and the viewer.
 - Keyboard: focus the screenshot, move the cursor with the arrow keys (Shift for bigger steps) and press Enter to comment there. The list of comments has an **Edit** button for each.
 
@@ -53,6 +53,46 @@ On narrow screens the sheet fills the viewport with the screenshot above the pan
 ### Try it on a sample page
 
 `npm run demo` serves a sample app page at <http://127.0.0.1:5185/?open> with the sheet open on it, backed by a local review server on port 5184 that keeps reports in a temporary directory. Add `&markup` to open on the drawing tools. Saving opens the review in the local viewer. Nothing in the demo is part of the Worker.
+
+## Persistent page review
+
+Use `<feedback-studio>` when reviewers should save comments as they go, leave review to use the app, and choose later which comments become GitHub issues. The existing `<feedback-widget>` sends a complete report with the delivery behavior described above.
+
+**Try both on the same page** with Node 22.13+ and `npm ci && npm run demo`. Open [the persistent workspace](http://127.0.0.1:5185/?workspace&open) and [the report sheet](http://127.0.0.1:5185/?open). The demo uses a temporary directory for this run.
+
+1. Type a whole-screen comment. Click a point, drag a region or draw to attach the draft to the page. Click **Save** once.
+2. Exit feedback, use the app, then open feedback again. Reopen the saved comment, or expand **All outstanding feedback** to find comments from other pages. Desktop/phone and light/dark switches are available when the host implements them.
+3. Choose **Turn feedback into issues**. Select comments, choose one issue or a separate issue for each, and save a draft. GitHub publication requires a configured repo. Converted comments leave the outstanding list. Each issue links to the original page and its saved capture.
+
+### Add it to your app
+
+For a local relay, run the following from this repo. Substitute the exact origin of your dev server. Omit `--github` for a review that saves to disk without GitHub publication.
+
+```sh
+npm run review:local -- --origin http://127.0.0.1:5173 --product web --iteration release-1 --github OWNER/REPO
+```
+
+Load the module in the app you want to review and use your own feedback button. The workspace captures the actual host page. It does not add a launcher to the app.
+
+```html
+<button id="review-page">Feedback</button>
+<feedback-studio local product="web" relay="http://127.0.0.1:5184"></feedback-studio>
+<script type="module">
+  import "http://127.0.0.1:5184/v1/studio.js";
+  const studio = document.querySelector("feedback-studio");
+  document.querySelector("#review-page").onclick = () => studio.open();
+</script>
+```
+
+The relay scopes notes, captures, and drafts by product and application origin. Keep the same data directory and iteration ID across restarts. Change the operator-configured iteration ID when the UI changes enough to start a fresh round. Links with `?feedback-note=…` replay previous iterations. An app that can switch its own device layout or theme can expose `studio.getView()` and `studio.setView(view)` before opening review. Return `{ route, device, theme }` with an app-relative route, `desktop` or `phone`, and `light` or `dark`. For routes selected by query parameters, also return an `entry` such as `/projects?tab=active` containing the app state needed to reopen the page. Resolve `setView` after the app has rendered. Canvas apps may supply `studio.capture()` returning a PNG or JPEG Blob. The [demo](scripts/demo.mjs) shows a host adapter.
+
+### Host a workspace on Cloudflare
+
+1. Add `"workspaceIteration": "release-1"` to the relevant `vars.PRODUCTS` entry alongside its repo and allowed origins. Generate and deploy the config using the [Worker setup guide](deploy/README.md). The release includes the SQLite Durable Object binding and migration.
+2. On the app, load `https://YOUR-RELAY/v1/studio.js`, set the element's `relay` to that HTTPS origin, and omit `local`. Reviewers sign in through the relay’s GitHub OAuth app. The Worker checks the viewer’s write access to the configured repository on each workspace request, including screenshot reads. Publication uses the signed-in reviewer's credentials.
+3. For immediate filing on save, set `"autoCreateIssues": true` in the product or its lowercase owner entry under `ORG_DEFAULTS`. A product value overrides the owner value. With automatic filing enabled, the button reads **Save and create GitHub issue**. If publication fails, the saved comment and draft can be recovered with **Retry filing**. With manual filing, reviewers explicitly group and publish their saved comments. The original report sheet keeps its existing delivery settings.
+
+Workspace issues link back to the captured page. Continue the conversation on the linked GitHub issue after publication. The hosted workspace retains original captures and previous iterations in the operator's Cloudflare account. Local workspaces retain them in the local data directory. Issue links reopen those captures through the configured app and relay, so both must be available for playback.
 
 ## Hosted relay settings
 
@@ -86,7 +126,7 @@ An operator can keep a non-secret deployment manifest in the consuming project o
 
 ## Pin reviews on GitHub
 
-A capture sent to a hosted relay becomes one issue: the general message, then every comment numbered with its position (`1. **p1** (25%, 70%): …` for a point, `2. **p2** (region 10%, 20%, 30% × 40%): …` for an area), the screenshot, and a review record that keeps each comment's normalized `x`, `y` and, for a region, `w` and `h`. Without a general message, the first comment titles the issue. `/review?product=…&issue=…` opens it in the viewer, and the issue gets a comment linking there and to the local equivalent. Every read and write in the viewer uses the viewer's own GitHub sign-in; the relay's filing token never grants access to a review or its image. To reply to a point from GitHub, start a comment with `@pin p1` on its own line, using the point's ID. Ordinary comments appear as general discussion.
+A capture sent from the standard sheet to a hosted relay becomes one issue: the general message, then every comment numbered with its position (`1. **p1** (25%, 70%): …` for a point, `2. **p2** (region 10%, 20%, 30% × 40%): …` for an area), the screenshot, and a review record that keeps each comment's normalized `x`, `y` and, for a region, `w` and `h`. Without a general message, the first comment titles the issue. `/review?product=…&issue=…` opens it in the viewer, and the issue gets a comment linking there and to the local equivalent. Every read and write in the viewer uses the viewer's own GitHub sign-in; the relay's filing token never grants access to a review or its image. To reply to a point from GitHub, start a comment with `@pin p1` on its own line, using the point's ID. Ordinary comments appear as general discussion.
 
 ## Who an issue is from
 
@@ -100,7 +140,7 @@ After a report is filed, the sheet links its issue by title, whoever sent it, an
 
 ## Screenshots
 
-Every screenshot, classic or pin, goes first to GitHub's attachment store, the one pasting into an issue uses; on a private repo only people who can read the repo can see it. That endpoint is undocumented. If it fails, the image is committed to a `feedback-assets` branch, which needs Contents write. If both fail, the issue is still filed and says "The screenshot couldn't be stored." Promotions from the local server use the same order; one whose screenshot can't be stored stops with an error and can be retried.
+Each screenshot from the standard capture sheet goes first to GitHub's attachment store, the one pasting into an issue uses; on a private repo only people who can read the repo can see it. That endpoint is undocumented. If it fails, the image is committed to a `feedback-assets` branch, which needs Contents write. If both fail, the issue is still filed and says "The screenshot couldn't be stored." Promotions from the local server use the same order; one whose screenshot can't be stored stops with an error and can be retried.
 
 A pin review's record names the attachment URL and the SHA-256 of the uploaded bytes, or the commit and path on `feedback-assets`. The viewer fetches an attachment with the viewer's token, follows GitHub's redirect to its signed asset host without the token, and refuses bytes that don't match the hash.
 
@@ -137,7 +177,7 @@ The web sheet's source is `client/feedback.js`, with types in `client/feedback.d
 
 `<artifact-feedback>` remains a compatibility alias for `<feedback-widget>`. A copied and bundled widget must set `relay` explicitly. Signed-in browser keys are scoped per relay, so existing users sign in again after upgrading. The older `review` attribute requests pins when `mode` is absent. For the disk server, use `<feedback-widget local relay="http://127.0.0.1:5184">` and start the server with `--origin` for the embedding app.
 
-The site's origin and repo have to be in the relay's `PRODUCTS` first. An app with a bundler can copy the two files from `client/` instead and add `modern-screenshot` itself.
+The site's origin and repo have to be in the relay's `PRODUCTS` first. An app with a bundler can copy `client/feedback.js`, `client/page-theme.js`, and `client/feedback.d.ts` together and install `modern-screenshot`.
 
 ## Adding a product
 

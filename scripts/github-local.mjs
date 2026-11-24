@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { handleReview } from "../src/generated/review-api.mjs";
-import { promoteThread } from "../src/generated/promotion.mjs";
+import { promoteThread, publishWorkspaceIssue } from "../src/generated/promotion.mjs";
 
 const run = promisify(execFile);
 
@@ -41,6 +41,11 @@ export function createGitHubLocal(repo, product, getToken = activeGitHubToken) {
     const local = new URL(link.review);
     local.searchParams.set("cli", "1");
     return { issue: link.issue, review: local.href };
+  };
+  handle.publishWorkspace = async (draft) => {
+    const token = await getToken();
+    if (!token) throw new Error("Sign into github.com with the GitHub CLI to create an issue.");
+    return publishWorkspaceIssue(token, repo, draft);
   };
   return handle;
 }

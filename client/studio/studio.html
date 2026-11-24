@@ -1,0 +1,105 @@
+<dialog id="sheet" aria-labelledby="heading">
+  <div class="workspace">
+    <section class="preview" aria-label="Page capture">
+      <div id="variants" hidden>
+        <div role="group" aria-label="Device">
+          <button data-device="desktop">Desktop</button
+          ><button data-device="phone">Phone</button>
+        </div>
+        <div role="group" aria-label="Theme">
+          <button data-theme="light">Light</button
+          ><button data-theme="dark">Dark</button>
+        </div>
+      </div>
+      <div class="stage">
+        <p id="no-image">
+          A whole-screen comment can be saved without an image.
+        </p>
+        <div id="frame" hidden>
+          <img id="screen" alt="Page at the start of this review" />
+          <div
+            id="surface"
+            tabindex="0"
+            role="button"
+            aria-label="Place a pin or drag across a region. Press Enter to pin the center."
+          ></div>
+          <div id="marks"></div>
+        </div>
+      </div>
+    </section>
+    <aside aria-label="Page review">
+      <div class="rail">
+        <h2 id="heading">Page review</h2>
+        <p id="hint">
+          Comment on the whole screen, tap a spot or drag across an area.
+        </p>
+        <div class="tools">
+          <button id="comment" aria-pressed="true">Comment</button
+          ><button id="draw" aria-pressed="false">Draw</button>
+        </div>
+        <form id="editor">
+          <label for="text" id="target">Whole screen</label>
+          <textarea
+            id="text"
+            rows="3"
+            maxlength="8000"
+            placeholder="Anything about the whole screen?"
+          ></textarea>
+          <div class="tools">
+            <button id="save" class="primary" disabled>Save</button>
+            <button type="button" id="remove" hidden>Remove</button>
+            <button type="button" id="cancel" hidden>Cancel</button>
+          </div>
+        </form>
+        <ol id="page-notes" aria-label="Saved comments on this page"></ol>
+        <button id="convert">Turn feedback into issues</button>
+        <details id="all">
+          <summary>
+            All outstanding feedback
+            <span id="count" aria-label="Outstanding comments">0</span>
+          </summary>
+          <div id="groups"></div>
+        </details>
+        <button id="signin" hidden>Sign in with GitHub</button>
+        <p id="status" role="status" aria-live="polite"></p>
+      </div>
+      <footer><button class="accent" id="exit">Exit feedback</button></footer>
+    </aside>
+  </div>
+</dialog>
+<dialog id="batch" class="small" aria-labelledby="batch-title">
+  <h2 id="batch-title">Turn feedback into issues</h2>
+  <form id="batch-form">
+    <fieldset id="choices"><legend>Select comments</legend></fieldset>
+    <fieldset>
+      <legend id="quantity">Group selected comments</legend>
+      <label
+        ><input type="radio" name="mode" value="combined" checked />One issue
+        for the selected comments</label
+      >
+      <label
+        ><input type="radio" name="mode" value="separate" />A separate issue for
+        each comment</label
+      >
+    </fieldset>
+    <div class="tools">
+      <button id="prepare">Save draft</button
+      ><button id="publish" class="accent">Create GitHub issues</button>
+    </div>
+  </form>
+  <div id="drafts"></div>
+  <p id="batch-status" role="status"></p>
+  <button id="close-batch">Close</button>
+</dialog>
+<dialog id="playback" class="small playback" aria-labelledby="playback-title">
+  <h2 id="playback-title">Saved feedback</h2>
+  <p id="where"></p>
+  <div id="record-frame" hidden>
+    <img id="record-image" alt="Original page capture" />
+    <div id="record-marks"></div>
+  </div>
+  <p id="record-text"></p>
+  <div id="discussion"></div>
+  <button id="edit-record" hidden>Edit comment</button>
+  <button id="close-playback">Close</button>
+</dialog>

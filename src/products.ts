@@ -1,8 +1,12 @@
 export interface FeedbackSettings {
   reviewMode: "pins" | "markup";
+  /** Applies only to the persistent workspace. */
+  autoCreateIssues?: boolean;
 }
 
 export interface ProductConfig extends Partial<FeedbackSettings> {
+  /** Setting an iteration enables a persistent workspace for this product. */
+  workspaceIteration?: string;
   repo: string;
   origins: string[];
 }
@@ -52,7 +56,9 @@ export function productSettings(env: Env, product: Product): FeedbackSettings {
   const owner = product.repo.split("/")[0].toLowerCase();
   const defaults = typeof env.ORG_DEFAULTS === "string" ? JSON.parse(env.ORG_DEFAULTS) : env.ORG_DEFAULTS;
   const org = defaults && Object.hasOwn(defaults, owner) ? defaults[owner] : undefined;
+  const autoCreateIssues = product.autoCreateIssues ?? org?.autoCreateIssues;
   return {
+    ...(autoCreateIssues === undefined ? {} : { autoCreateIssues }),
     reviewMode: (product.reviewMode ?? org?.reviewMode) === "markup" ? "markup" : "pins",
   };
 }
