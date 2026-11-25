@@ -15,8 +15,9 @@
     "PUBLIC_ORIGIN": "https://feedback.artifact.com",
     // Per-owner feedback defaults, keyed by lowercase GitHub owner. Every
     // product opens on review (pins) unless its owner or product opts into
-    // the drawing sheet with { "reviewMode": "markup" }.
-    "ORG_DEFAULTS": {},
+    // the drawing sheet with { "reviewMode": "markup" }. Artifact comments on
+    // and triages reviews on GitHub, so its repos skip the web viewer.
+    "ORG_DEFAULTS": { "arfct": { "webReview": false } },
     // Product ID -> the repo its reports go to and the browser origins allowed
     // to send them. A trailing ":*" matches any port.
     "PRODUCTS": {

@@ -124,9 +124,13 @@ An operator can keep a non-secret deployment manifest in the consuming project o
 
 `reviewMode` is `"pins"` or `"markup"`. It is resolved per product, then from `vars.ORG_DEFAULTS.<owner>` (the lowercase owner of the product's `owner/repo`), then the built-in default `"pins"`. `GET /v1/settings?product=web` returns the resolved value. A widget's `mode="pins"` or `mode="markup"` overrides only the tool it opens on.
 
+### Web review
+
+`webReview` is `true` or `false` and resolves the same way, with the built-in default `true`. With it off, a pin review is still one issue with its numbered comments, their positions and the screenshot, but the issue carries no viewer record and gets no link comment, the report's response has no `review` link, and `/review` and `/v1/review` answer `404 web_review_off` for that product. Comments and triage then happen on GitHub. Artifact's relay sets `ORG_DEFAULTS.arfct.webReview: false`.
+
 ## Pin reviews on GitHub
 
-A capture sent from the standard sheet to a hosted relay becomes one issue: the general message, then every comment numbered with its position (`1. **p1** (25%, 70%): …` for a point, `2. **p2** (region 10%, 20%, 30% × 40%): …` for an area), the screenshot, and a review record that keeps each comment's normalized `x`, `y` and, for a region, `w` and `h`. Without a general message, the first comment titles the issue. `/review?product=…&issue=…` opens it in the viewer, and the issue gets a comment linking there and to the local equivalent. Every read and write in the viewer uses the viewer's own GitHub sign-in; the relay's filing token never grants access to a review or its image. To reply to a point from GitHub, start a comment with `@pin p1` on its own line, using the point's ID. Ordinary comments appear as general discussion.
+A capture sent from the standard sheet to a hosted relay becomes one issue: the general message, then every comment numbered with its position (`1. **p1** (25%, 70%): …` for a point, `2. **p2** (region 10%, 20%, 30% × 40%): …` for an area), the screenshot, and a review record that keeps each comment's normalized `x`, `y` and, for a region, `w` and `h`. Without a general message, the first comment titles the issue. `/review?product=…&issue=…` opens it in the viewer, and the issue gets a comment linking there and to the local equivalent, unless the product has [web review](#web-review) off. Every read and write in the viewer uses the viewer's own GitHub sign-in; the relay's filing token never grants access to a review or its image. To reply to a point from GitHub, start a comment with `@pin p1` on its own line, using the point's ID. Ordinary comments appear as general discussion.
 
 ## Who an issue is from
 
@@ -148,7 +152,7 @@ A pin review's record names the attachment URL and the SHA-256 of the uploaded b
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /v1/settings?product=…` | Returns the resolved `reviewMode`. |
+| `GET /v1/settings?product=…` | Returns the resolved `reviewMode` and `webReview`. |
 | `POST /v1/reports` | Files an issue. Multipart `product`, `message` (up to 5000 characters), optional `image` (PNG/JPEG, up to 10 MB) and JSON `meta`. `review=1` with JSON `pins` files a pin review and requires an image: up to 20 comments, each `{x,y,text}` for a point or `{x,y,w,h,text}` for a region, normalized to 0–1 and inside the image, with 3,000 characters in total. The message may be empty only when there is at least one comment. An optional `Authorization: token <t>` identifies the sender. |
 | `GET /review` | Review viewer. `product` and `issue` for a GitHub review; `local` on the disk server. |
 | `GET /v1/review`, `GET /v1/review/image` | The discussion and original screenshot of a GitHub review. |

@@ -9,6 +9,8 @@ export default defineConfig({
         bindings: {
           FEEDBACK_GITHUB_TOKEN: "machine-token",
           GITHUB_OAUTH_CLIENT_SECRET: "oauth-secret",
+          // Tests cover the relay's defaults, not Artifact's deployment choices.
+          ORG_DEFAULTS: {},
         },
       },
     }),

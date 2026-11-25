@@ -1,7 +1,7 @@
 import { defuseMentions } from "./body";
 import { api, GITHUB_USER_AGENT } from "./github";
 import { failure, json, senderToken } from "./http";
-import { findProduct, productAllowsOrigin } from "./products";
+import { findProduct, productAllowsOrigin, productSettings } from "./products";
 
 /** A comment on the screenshot: a point, or a region when it has a size. Coordinates are normalized 0..1. */
 export interface Point { x: number; y: number; w?: number; h?: number; text: string }
@@ -302,6 +302,7 @@ export async function handleReview(request: Request, env: Env): Promise<Response
   const product = findProduct(env, url.searchParams.get("product"));
   const number = url.searchParams.get("issue") ?? "";
   if (!product || !/^[1-9]\d{0,9}$/.test(number)) return failure(400, "bad_review", "Choose a configured product and an issue number.", privateHeaders);
+  if (!productSettings(env, product).webReview) return failure(404, "web_review_off", "This product keeps its reviews on GitHub. Open the issue there.", privateHeaders);
   const origin = request.headers.get("Origin");
   if (origin && origin !== new URL(env.PUBLIC_ORIGIN ?? url.origin).origin && !productAllowsOrigin(product, origin))
     return failure(403, "origin_not_allowed", "This site's origin cannot open this product.", privateHeaders);

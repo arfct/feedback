@@ -2,6 +2,8 @@ export interface FeedbackSettings {
   reviewMode: "pins" | "markup";
   /** Applies only to the persistent workspace. */
   autoCreateIssues?: boolean;
+  /** Whether pin reviews get the web viewer: its record in the issue, its link comment and the /review pages. */
+  webReview: boolean;
 }
 
 export interface ProductConfig extends Partial<FeedbackSettings> {
@@ -60,5 +62,6 @@ export function productSettings(env: Env, product: Product): FeedbackSettings {
   return {
     ...(autoCreateIssues === undefined ? {} : { autoCreateIssues }),
     reviewMode: (product.reviewMode ?? org?.reviewMode) === "markup" ? "markup" : "pins",
+    webReview: (product.webReview ?? org?.webReview) !== false,
   };
 }

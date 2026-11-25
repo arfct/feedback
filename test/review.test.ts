@@ -1,5 +1,6 @@
 import { SELF } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+import { env } from "cloudflare:workers";
+import { afterEach, describe, expect, it } from "vitest";
 import { FetchRouter } from "./fetch-router";
 import { api, apiCall, issueBody, nextAddress, PNG, REPO, repoJson, tokenOf, uploads } from "./helpers";
 import { parsePoints, reviewBody, sha256Hex, type ImageRef } from "../src/review";
@@ -75,6 +76,39 @@ describe("parsePoints", () => {
     expect(parsePoints(Array(21).fill(point))).toBeNull();
     expect(parsePoints(Array(20).fill(point))).toHaveLength(20);
     expect(parsePoints([{ ...point, text: "x".repeat(2000) }, { ...point, text: "x".repeat(1001) }])).toBeNull();
+  });
+});
+
+describe("with webReview off", () => {
+  afterEach(() => { (env as { ORG_DEFAULTS?: unknown }).ORG_DEFAULTS = {}; });
+
+  it("files the comments and screenshot on GitHub with no viewer record or link comment", async () => {
+    (env as { ORG_DEFAULTS?: unknown }).ORG_DEFAULTS = { arfct: { webReview: false } };
+    const router = new FetchRouter()
+      .json("repo", api(`/repos/${REPO}`), repoJson(true))
+      .on("upload", uploads, () => Response.json({ url: asset }, { status: 201 }))
+      .json("label", apiCall("POST", `/repos/${REPO}/labels`), {})
+      .json("issue", apiCall("POST", `/repos/${REPO}/issues`), { number: 42, html_url: record().html_url });
+    const result = await report();
+    expect(result.status).toBe(201);
+    const receipt = await result.json() as Record<string, unknown>;
+    expect(receipt).toMatchObject({ number: 42, screenshot: "attachment" });
+    expect(receipt).not.toHaveProperty("review");
+    const { body } = issueBody(router);
+    expect(body).toContain("1. **p1** (25%, 70%): Spacing?");
+    expect(body).toContain(`![Screenshot](${asset})`);
+    expect(body).not.toContain("feedback-review:v1");
+    expect(body).not.toContain("/review");
+    expect(router.calls.some(c => c.url.pathname.endsWith("/comments"))).toBe(false);
+    router.assertAllUsed();
+  });
+
+  it("closes the viewer for the product", async () => {
+    (env as { ORG_DEFAULTS?: unknown }).ORG_DEFAULTS = { arfct: { webReview: false } };
+    new FetchRouter();
+    const res = await request();
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: "web_review_off" });
   });
 });
 

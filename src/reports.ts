@@ -1,7 +1,7 @@
 import { body, defuseMentions, parseMeta, title } from "./body";
 import { commitAsset, createIssue, ensureLabel, InvalidToken, login, repo, uploadAttachment, type Repo } from "./github";
 import { failure, json, senderToken } from "./http";
-import { findProduct, productAllowsOrigin, type Product } from "./products";
+import { findProduct, productAllowsOrigin, productSettings, type Product } from "./products";
 import { attachmentUrl, commentList, parsePoints, postReviewLinks, reviewBody, reviewUrl, sha256Hex, type ImageRef, type Point } from "./review";
 import { limitReports } from "./ratelimit";
 
@@ -62,14 +62,14 @@ export async function handleReport(request: Request, env: Env): Promise<Response
     }
   }
 
-  let review: { origin: string; pins: Point[] } | null = null;
+  let review: Review | null = null;
   if (form.get("review") === "1") {
     let fields: unknown;
     try { fields = JSON.parse(stringField(form, "pins") ?? "[]"); } catch { fields = null; }
     const pins = parsePoints(fields);
     if (!pins) return failure(400, "bad_pins", "Submit up to 20 screenshot points with 3,000 characters of discussion in total.");
     if (!imageResult) return failure(400, "review_image_required", "A screenshot is required for an interactive review.");
-    review = { origin: env.PUBLIC_ORIGIN ?? new URL(request.url).origin, pins };
+    review = { origin: env.PUBLIC_ORIGIN ?? new URL(request.url).origin, pins, web: productSettings(env, product).webReview };
   }
   // A general message alone, comments alone, or both: one of them must say something.
   if (!message && !review?.pins.length) return failure(400, "bad_message", `Write a message of 1 to ${MAX_MESSAGE} characters or comment on the screenshot.`);
@@ -77,7 +77,10 @@ export async function handleReport(request: Request, env: Env): Promise<Response
   return file(env, product, message, imageResult, parseMeta(stringField(form, "meta")), sender, review);
 }
 
-async function file(env: Env, product: Product, message: string, image: Image | null, meta: ReturnType<typeof parseMeta>, sender: Sender | null, review: { origin: string; pins: Point[] } | null): Promise<Response> {
+/** `web` is false when the product keeps its pin reviews on GitHub only: no viewer record and no link comment. */
+interface Review { origin: string; pins: Point[]; web: boolean }
+
+async function file(env: Env, product: Product, message: string, image: Image | null, meta: ReturnType<typeof parseMeta>, sender: Sender | null, review: Review | null): Promise<Response> {
   const senderRepo = sender ? await repo(sender.token, product.repo).catch(() => null) : null;
   const plans: { token: string; as: "sender" | "relay" }[] = [];
   if (sender && senderRepo?.canPush) plans.push({ token: sender.token, as: "sender" });
@@ -89,14 +92,14 @@ async function file(env: Env, product: Product, message: string, image: Image | 
   for (const plan of plans) {
     const target = plan.as === "sender" ? senderRepo : await repo(plan.token, product.repo);
     if (!target) continue;
-    if (image && !stored?.url) stored = await store(plan.token, target, image, review !== null);
+    if (image && !stored?.url) stored = await store(plan.token, target, image, review?.web === true);
     const imageUrl = stored?.url ?? null;
     await ensureLabel(plan.token, target.fullName, LABEL.name, LABEL.color);
     const bot = plan.as !== "sender";
     const text = bot ? defuseMentions(message) : message;
     const comments = review?.pins.length ? commentList(review.pins, bot) : undefined;
     let description = body({ message: text, comments, imageUrl, imageFailed: image !== null && !imageUrl, from: sender?.login ?? null, meta });
-    if (review) {
+    if (review?.web) {
       description += "\n" + reviewBody({ image: stored?.ref ?? null, message, pins: review.pins }, product.id, review.origin);
     }
     const issue = await createIssue(
@@ -112,7 +115,7 @@ async function file(env: Env, product: Product, message: string, image: Image | 
     log({ product: product.id, outcome: "filed", issue: issue.number, upload, as: plan.as });
     const screenshot = upload === "skipped" ? "none" : upload === "none" ? "missing" : upload;
     const receipt = { issue: issue.url, number: issue.number, title: issue.title, as: plan.as, screenshot };
-    if (review) {
+    if (review?.web) {
       // A link comment needs the assigned issue number. Failure must not create a duplicate issue.
       const url = reviewUrl(product.id, issue.number, review.origin);
       const linked = await postReviewLinks(plan.token, target.fullName, issue.number, product.id, url).catch(() => false);
