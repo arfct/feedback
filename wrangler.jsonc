@@ -24,6 +24,11 @@
       "menagerie": {
         "repo": "arfct/menagerie",
         "origins": ["https://menagerie.fyi", "http://localhost:*"]
+      },
+      // The activity board, served on the tailnet; test copies run on loopback ports.
+      "multiplexer": {
+        "repo": "arfct/multiplexer",
+        "origins": ["http://127.0.0.1:*", "http://localhost:*"]
       }
     }
   }
