@@ -14,6 +14,11 @@ describe("GET /v1/feedback.js", () => {
     expect(code).not.toMatch(/import\(\s*["']modern-screenshot["']\s*\)/);
   });
 
+  it("starts lazy images before capturing, so the capture doesn't wait out their timeout", async () => {
+    const code = await (await SELF.fetch("https://relay.example.test/v1/feedback.js")).text();
+    expect(code).toMatch(/(\w+)\.loading==="lazy"&&!\1\.complete&&\(\1\.loading="eager"\)/);
+  });
+
   it("serves one editor for both whole-screen and pinned feedback", async () => {
     const code = await (await SELF.fetch("https://relay.example.test/v1/feedback.js")).text();
     // Source strings such as a library's escaped HTML aren't editor elements.

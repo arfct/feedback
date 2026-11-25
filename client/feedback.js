@@ -357,6 +357,12 @@ class FeedbackWidget extends HTMLElement {
   async #captureDefault() {
     if (this.capture) return await this.capture();
     const { domToBlob } = await import("modern-screenshot");
+    // modern-screenshot waits for every image on the page to load, and a lazy
+    // image below the fold never starts, so each would hold the capture for
+    // the library's 30-second timeout. Its clones load eagerly anyway.
+    for (const img of document.querySelectorAll("img")) {
+      if (img.loading === "lazy" && !img.complete) img.loading = "eager";
+    }
     // A viewport-sized render with the page shifted up by the scroll offset:
     // content lands where the tester saw it, and fixed elements (a rail, a
     // header) stay at their viewport positions instead of the page's top.
