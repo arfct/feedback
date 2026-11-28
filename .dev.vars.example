@@ -4,6 +4,9 @@ GITHUB_OAUTH_CLIENT_SECRET=
 # Optional: replaces the whole PRODUCTS map, e.g. to file reports into a test repository.
 # PRODUCTS={"feedback":{"repo":"example-owner/test-project","origins":["http://localhost:*"]}}
 
+# Optional: more allowed origins per product, kept out of the checked-in config.
+# EXTRA_ORIGINS={"feedback":["https://private.example.net"]}
+
 # Optional organization policy override, keyed by lowercase GitHub owner.
 # ORG_DEFAULTS={"example-owner":{"reviewMode":"markup"}}
 
