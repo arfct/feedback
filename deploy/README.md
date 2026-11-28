@@ -88,7 +88,7 @@ esac
 
 ## 4. Deploy and verify
 
-For the first production deployment, have the secret store materialize a mode-0600 JSON or dotenv file outside the repository containing the two Worker secrets. Export its absolute path as `RELAY_SECRETS_FILE`. Disable shell tracing while accessing credentials. Upload code and secrets in one deployment. Cloudflare retains existing secrets on subsequent code-only deployments with `npm run deploy`. [Upload secrets alongside code](https://developers.cloudflare.com/workers/configuration/secrets/#upload-secrets-alongside-code)
+For the first production deployment, have the secret store materialize a mode-0600 JSON or dotenv file outside the repository containing the two Worker secrets. Add `EXTRA_ORIGINS` to the same file if a product has origins that shouldn't appear in the manifest; see [Private origins](../README.md#private-origins). Export its absolute path as `RELAY_SECRETS_FILE`. Disable shell tracing while accessing credentials. Upload code and secrets in one deployment. Cloudflare retains existing secrets on subsequent code-only deployments with `npm run deploy`. [Upload secrets alongside code](https://developers.cloudflare.com/workers/configuration/secrets/#upload-secrets-alongside-code)
 
 ```sh
 npm run deploy -- --secrets-file "$RELAY_SECRETS_FILE"
