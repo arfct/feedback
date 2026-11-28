@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="32 32 192 192">
+  <title>Feedback</title>
+  <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M64 56H192a8 8 0 0 1 8 8V192a8 8 0 0 1-8 8H64a8 8 0 0 1-8-8V64a8 8 0 0 1 8-8Z"/>
+    <path d="M104 152V124a28 28 0 1 1 28 28Z"/>
+  </g>
+</svg>
