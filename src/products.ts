@@ -18,7 +18,34 @@ export interface Product extends ProductConfig {
 }
 
 export function configuredProducts(env: Env): Record<string, ProductConfig> {
-  return typeof env.PRODUCTS === "string" ? JSON.parse(env.PRODUCTS) : env.PRODUCTS;
+  const products: Record<string, ProductConfig> = typeof env.PRODUCTS === "string" ? JSON.parse(env.PRODUCTS) : env.PRODUCTS;
+  const extra = extraOrigins(env);
+  if (Object.keys(extra).length === 0) return products;
+  const merged: Record<string, ProductConfig> = { ...products };
+  for (const [id, origins] of Object.entries(extra)) {
+    if (Object.hasOwn(merged, id)) merged[id] = { ...merged[id], origins: [...merged[id].origins, ...origins] };
+  }
+  return merged;
+}
+
+/**
+ * Origins kept out of the public config, from the optional EXTRA_ORIGINS secret: JSON
+ * mapping a configured product ID to more allowed origins. Unknown products are
+ * ignored, and a malformed value adds no origins.
+ */
+export function extraOrigins(env: Env): Record<string, string[]> {
+  if (!env.EXTRA_ORIGINS) return {};
+  try {
+    const parsed: unknown = JSON.parse(env.EXTRA_ORIGINS);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const result: Record<string, string[]> = {};
+    for (const [id, origins] of Object.entries(parsed)) {
+      if (Array.isArray(origins)) result[id] = origins.filter((o): o is string => typeof o === "string");
+    }
+    return result;
+  } catch {
+    return {};
+  }
 }
 
 export function findProduct(env: Env, id: string | null | undefined): Product | undefined {

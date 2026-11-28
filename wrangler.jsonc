@@ -26,6 +26,7 @@
         "origins": ["https://menagerie.fyi", "http://localhost:*"]
       },
       // The activity board, served on the tailnet; test copies run on loopback ports.
+      // Its tailnet origin is in the EXTRA_ORIGINS secret, not in this public file.
       "multiplexer": {
         "repo": "arfct/multiplexer",
         "origins": ["http://127.0.0.1:*", "http://localhost:*"]
@@ -38,5 +39,6 @@
     }
   }
   // Secrets, set with `wrangler secret put` piped from 1Password (README):
-  // FEEDBACK_GITHUB_TOKEN, GITHUB_OAUTH_CLIENT_SECRET.
+  // FEEDBACK_GITHUB_TOKEN, GITHUB_OAUTH_CLIENT_SECRET, and optionally EXTRA_ORIGINS,
+  // e.g. {"multiplexer":["https://board.example.net"]}, for origins kept private.
 }
