@@ -29,6 +29,11 @@
       "multiplexer": {
         "repo": "arfct/multiplexer",
         "origins": ["http://127.0.0.1:*", "http://localhost:*"]
+      },
+      // Quicksilver for iOS, through FeedbackKit; native apps send no Origin.
+      "quicksilver": {
+        "repo": "arfct/alchemy",
+        "origins": []
       }
     }
   }

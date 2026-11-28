@@ -1,0 +1,254 @@
+#if canImport(UIKit)
+import SwiftUI
+import UIKit
+
+/// The confirmation step: a summary of the screenshot with its markers and
+/// drawing, the numbered comments, the optional whole-screen message, the
+/// sender row and the final Send.
+struct FeedbackConfirmView: View {
+    @Bindable var model: FeedbackSheetModel
+    @FocusState private var messageFocused: Bool
+    @Environment(\.openURL) private var openURL
+
+    var draft: FeedbackDraft { model.draft }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    summary
+                    if !draft.comments.isEmpty { commentList }
+                    message
+                    sender
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                // Send stays in reach on small phones, above the keyboard when it's up.
+                VStack(spacing: 8) {
+                    if let error = model.error {
+                        Text(error)
+                            .font(.callout)
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    sendButton
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 8)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+                .background(Color(uiColor: .systemGroupedBackground).opacity(0.92))
+            }
+        }
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+    }
+
+    var header: some View {
+        ZStack {
+            Text("Send feedback").font(.headline)
+            HStack {
+                Button {
+                    model.backToEdit()
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
+                        .labelStyle(.titleAndIcon)
+                }
+                .disabled(model.sending)
+                Spacer()
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 48)
+    }
+
+    var summary: some View {
+        let image = model.screenshot
+        return AnnotatedScreenshot(image: image, draft: draft, badge: 18, showFocus: false)
+            .aspectRatio(image.size, contentMode: .fit)
+            .modifier(DeviceCorners(model: model))   // on the image itself, not the row
+            .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
+            .frame(maxHeight: 230)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 4)
+            .accessibilityLabel("Screenshot with \(draft.comments.count) comments and \(draft.markup.count) drawings")
+    }
+
+    var commentList: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(draft.comments.enumerated()), id: \.offset) { index, comment in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    CommentBadge(number: index + 1, size: 22)
+                        .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+                    Text(comment.text)
+                        .font(.body)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 10)
+                .padding(.horizontal, 14)
+                if index < draft.comments.count - 1 { Divider().padding(.leading, 46) }
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+    }
+
+    var message: some View {
+        TextField(draft.comments.isEmpty ? "What happened?" : "Anything about the whole screen?", text: $model.draft.message, axis: .vertical)
+            .lineLimit(3...8)
+            .focused($messageFocused)
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+    }
+
+    @ViewBuilder
+    var sender: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            switch model.signIn {
+            case .code(let code):
+                deviceCode(code)
+            case .starting:
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Asking GitHub for a code…").foregroundStyle(.secondary)
+                }
+            case .idle, .failed:
+                if let login = model.login {
+                    HStack {
+                        Text("Sending as **@\(login)**")
+                        Spacer()
+                        Button("Sign out") { model.signOut() }
+                    }
+                } else {
+                    Button {
+                        model.startSignIn()
+                    } label: {
+                        Label("Sign in with GitHub", systemImage: "person.crop.circle")
+                    }
+                    .buttonStyle(.bordered)
+                    Text("Replies reach you through GitHub only when you're signed in.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if case .failed(let message) = model.signIn {
+                    Text(message).font(.footnote).foregroundStyle(.red)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    func deviceCode(_ code: FeedbackDeviceCode) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Enter this code on GitHub to sign in:")
+                .font(.subheadline)
+            Text(code.userCode)
+                .font(.system(.title, design: .monospaced).weight(.semibold))
+                .textSelection(.enabled)
+                .accessibilityLabel("Code \(code.userCode.map(String.init).joined(separator: " "))")
+            HStack {
+                Button {
+                    UIPasteboard.general.string = code.userCode
+                    if let url = URL(string: code.verificationURI) { openURL(url) }
+                } label: {
+                    Label("Copy code and open GitHub", systemImage: "arrow.up.forward.app")
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.feedbackPin)
+                Spacer()
+                Button("Cancel") { model.cancelSignIn() }
+            }
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text("Waiting for GitHub…").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+    }
+
+    var sendButton: some View {
+        Button {
+            messageFocused = false
+            Task { await model.send() }
+        } label: {
+            HStack {
+                if model.sending { ProgressView().tint(.white) }
+                Text(model.sending ? "Sending…" : "Send")
+                    .font(.body.weight(.semibold))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .tint(.feedbackPin)
+        .disabled(!model.canSend)
+    }
+}
+
+/// Rounds the summary with the display's corners at the size it's drawn.
+private struct DeviceCorners: ViewModifier {
+    let model: FeedbackSheetModel
+    @State private var width: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: model.corner(drawnWidth: width), style: .continuous)
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Color.secondary.opacity(0.3), lineWidth: 1))
+    }
+}
+
+/// After sending: "Sent." and the issue link.
+struct FeedbackSentView: View {
+    let model: FeedbackSheetModel
+    let receipt: FeedbackReceipt
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Spacer()
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 56))
+                .foregroundStyle(Color.feedbackPin)
+            Text("Sent.")
+                .font(.title.weight(.semibold))
+            if let url = URL(string: receipt.issue) {
+                Link(destination: url) {
+                    Label(receipt.isLocal ? "Review #\(receipt.number) (local)" : "Issue #\(receipt.number)", systemImage: "arrow.up.right.square")
+                }
+                .font(.body.weight(.medium))
+            }
+            if let title = receipt.title {
+                Text(title)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+            Spacer()
+            Button {
+                model.close()
+            } label: {
+                Text("Done").font(.body.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(.feedbackPin)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 12)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+    }
+}
+#endif

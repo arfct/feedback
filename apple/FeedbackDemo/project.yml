@@ -1,0 +1,62 @@
+name: FeedbackDemo
+options:
+  bundleIdPrefix: com.artifact
+  deploymentTarget:
+    iOS: "26.0"
+  xcodeVersion: "27.2"
+settings:
+  base:
+    DEVELOPMENT_TEAM: TVA9Z8LD95
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "6.0"
+packages:
+  FeedbackKit:
+    path: ../FeedbackKit
+schemes:
+  FeedbackDemo:
+    build:
+      targets:
+        FeedbackDemo: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - package: FeedbackKit/FeedbackKitTests
+    archive:
+      config: Release
+targets:
+  # A small app with real-looking screens and a Settings "Send feedback" row,
+  # used to try FeedbackKit and to drive it from scripts (Sources/DebugHooks.swift).
+  FeedbackDemo:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.artifact.feedback
+        PRODUCT_NAME: FeedbackDemo
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - package: FeedbackKit
+        product: FeedbackKit
+    info:
+      path: Info.plist
+      properties:
+        CFBundleName: FeedbackDemo
+        CFBundleDisplayName: Feedback Demo
+        CFBundleDevelopmentRegion: en
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        # FEEDBACK_RELAY may point a Debug build at the local relay
+        # (npm run review:local), which is plain http on the loopback.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait

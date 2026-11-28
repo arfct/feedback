@@ -317,7 +317,10 @@ export async function startLocal({ directory = ".feedback/reviews", port = 5184,
       const script = pathname === "/v1/feedback.js" || pathname === "/v1/studio.js";
       const sheetRoute = script || workspaceRoute || pathname === "/v1/reports";
       if (originHeader && originHeader !== origin && !(sheetRoute && allowed.has(originHeader))) fail(403, "Origin is not allowed.");
-      if ((req.method === "POST" || req.method === "PUT") && !originHeader) fail(403, "An allowed Origin header is required.");
+      // Browsers send Origin with every POST, so a report without one comes from a
+      // native app (apple/FeedbackKit), which the Worker accepts the same way.
+      const nativeReport = req.method === "POST" && pathname === "/v1/reports" && !originHeader;
+      if ((req.method === "POST" || req.method === "PUT") && !originHeader && !nativeReport) fail(403, "An allowed Origin header is required.");
       if (!sheetRoute || (workspaceRoute && !originHeader)) res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
       if (sheetRoute && originHeader) {
         res.setHeader("Access-Control-Allow-Origin", originHeader);

@@ -187,6 +187,21 @@ The site's origin and repo have to be in the relay's `PRODUCTS` first. An app wi
 
 Register the GitHub repository and its browser origins in the relay's `vars.PRODUCTS`. A trailing `:*` matches any port on a development origin. Give the relay's filing token access to the repo. Sharing an existing relay also shares its Cloudflare account and GitHub OAuth app; web sign-in requests GitHub's `repo` scope.
 
+## iOS apps
+
+`apple/FeedbackKit` is the native iOS version of the sheet, as a Swift package. It captures the app's window, lets testers comment and draw on it, and files the report through the same relay. `apple/FeedbackDemo` is a sample app. See [apple/README.md](apple/README.md) for how to add it to an app, its API, the demo's debug hooks and its tests.
+
+## Layout
+
+- `src/`: the Cloudflare Worker relay.
+- `client/`: the web widget, bundled into `src/generated/` by `npm run build`.
+- `test/`: Vitest, run in the Workers runtime.
+- `scripts/`: tooling, including `review-local.mjs`, the local review server.
+- `fixtures/`: golden JSON vectors for the relay's rules (meta, pins, titles, reports). The Worker's tests (`test/fixtures.test.ts`) and FeedbackKit's tests both assert them, so the web relay and native clients stay in step.
+- `apple/FeedbackKit/`: the iOS Swift package. `swift test` runs its tests.
+- `Package.swift`: exposes FeedbackKit at the repo root so apps can depend on this repo by git URL.
+- `apple/FeedbackDemo/`: the iOS sample app. XcodeGen generates its project from `project.yml`; the `.xcodeproj` isn't committed.
+
 ## Develop
 
 ```bash
@@ -194,6 +209,7 @@ npm ci
 npm test
 npm run typecheck
 npm run lint
+(cd apple/FeedbackKit && swift test)   # on a Mac with Xcode 27
 ```
 
 The tests run in the Workers runtime through `@cloudflare/vitest-pool-workers`, with all outbound network stubbed (`test/setup.ts` and `test/fetch-router.ts`). `npm run build` bundles `client/` into `src/generated/`, which git ignores; `dev`, `test`, `typecheck` and `deploy` run it first.

@@ -1,0 +1,88 @@
+#if DEBUG
+@_spi(Debug) import FeedbackKit
+import Foundation
+import SwiftUI
+
+/// Launch-time hooks for scripts and screenshots, read from the environment
+/// (`SIMCTL_CHILD_<NAME>=… xcrun simctl launch …`). Debug builds only.
+///
+/// - FEEDBACK_RELAY: the relay's base URL, e.g. http://127.0.0.1:5184 for `npm run review:local`.
+/// - FEEDBACK_TAB: today, trips or settings.
+/// - FEEDBACK_OPEN=1: opens the sheet once the app is on screen.
+/// - FEEDBACK_SIMULATE_SCREENSHOT=1: posts the screenshot notification instead (the default trigger).
+/// - FEEDBACK_SAMPLE: preloads comments and drawings. `pins` (a point and an area, the
+///   area's bubble open with the keyboard up), `pins-collapsed`, `markup` (a box, a pen
+///   stroke and a redaction), or `all`.
+/// - FEEDBACK_MODE: pins or markup, overriding the relay's settings.
+/// - FEEDBACK_STEP=confirm: opens on the confirmation step.
+/// - FEEDBACK_MESSAGE: the whole-screen message.
+/// - FEEDBACK_SAMPLE_SIGNIN=1: the device-code sign-in state with a made-up code (no request).
+/// - FEEDBACK_AUTOSEND=1: goes to the confirmation step and sends.
+/// - FEEDBACK_DARK=1: dark mode.
+@MainActor
+enum DebugHooks {
+    static let env = ProcessInfo.processInfo.environment
+
+    static var relay: URL? {
+        env["FEEDBACK_RELAY"].flatMap(URL.init(string:))
+    }
+
+    static func flag(_ name: String) -> Bool {
+        ["1", "true", "yes"].contains(env[name]?.lowercased() ?? "")
+    }
+
+    static func run(tab: Binding<DemoTab>) {
+        if let name = env["FEEDBACK_TAB"], let value = DemoTab(rawValue: name) {
+            tab.wrappedValue = value
+        }
+        if flag("FEEDBACK_DARK") {
+            for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+                scene.windows.forEach { $0.overrideUserInterfaceStyle = .dark }
+            }
+        }
+        let open = flag("FEEDBACK_OPEN"), simulate = flag("FEEDBACK_SIMULATE_SCREENSHOT")
+        guard open || simulate else { return }
+        Feedback.nextDebugScript = script()
+        demoLog.info("hooks open=\(open, privacy: .public) simulateScreenshot=\(simulate, privacy: .public) sample=\(env["FEEDBACK_SAMPLE"] ?? "-", privacy: .public)")
+        Task {
+            // Let the first screen settle so the capture shows it.
+            try? await Task.sleep(for: .seconds(1.2))
+            if simulate { Feedback.simulateScreenshot() } else { Feedback.present() }
+        }
+    }
+
+    static func script() -> FeedbackDebugScript {
+        var script = FeedbackDebugScript()
+        let sample = env["FEEDBACK_SAMPLE"] ?? ""
+        if !sample.isEmpty { script.draft = draft(sample) }
+        script.mode = env["FEEDBACK_MODE"].flatMap(FeedbackReviewMode.init(rawValue:))
+        if env["FEEDBACK_STEP"] == "confirm" { script.step = .confirm }
+        script.message = env["FEEDBACK_MESSAGE"]
+        script.sampleSignIn = flag("FEEDBACK_SAMPLE_SIGNIN")
+        script.autoSend = flag("FEEDBACK_AUTOSEND")
+        return script
+    }
+
+    static func draft(_ sample: String) -> FeedbackDraft {
+        var draft = FeedbackDraft()
+        let pins = ["pins", "pins-collapsed", "all"].contains(sample)
+        let markup = ["markup", "all"].contains(sample)
+        if pins {
+            draft.tap(x: 0.78, y: 0.30)
+            draft.focusedText = "The forecast says clearing, but the icon still shows clouds."
+            draft.collapse()
+            draft.drag(from: CGPoint(x: 0.06, y: 0.47), to: CGPoint(x: 0.94, y: 0.58))
+            draft.focusedText = "These two rows should be swapped: lunch is before the review."
+            if sample != "pins" { draft.collapse() }
+        }
+        if markup {
+            draft.addMarkup(FeedbackMarkup(tool: .box, points: [CGPoint(x: 0.05, y: 0.62), CGPoint(x: 0.95, y: 0.70)]))
+            draft.addMarkup(FeedbackMarkup(tool: .pen, points: stride(from: 0.0, through: 1.0, by: 0.05).map {
+                CGPoint(x: 0.12 + 0.7 * $0, y: 0.80 + 0.015 * sin($0 * 12))
+            }))
+            draft.addMarkup(FeedbackMarkup(tool: .redact, points: [CGPoint(x: 0.27, y: 0.245), CGPoint(x: 0.84, y: 0.275)]))
+        }
+        return draft
+    }
+}
+#endif

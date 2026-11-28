@@ -124,6 +124,29 @@ test("only explicit app origins can submit reports; only the loopback viewer can
   assert.equal(badHost, 403);
 });
 
+test("a native app's report, sent with no Origin, is saved; other writes still need one", async (t) => {
+  const local = await fixture(t);
+  const fields = new FormData();
+  fields.set("product", "demo");
+  fields.set("message", "From the iOS sheet");
+  fields.set("meta", JSON.stringify({ platform: "iOS" }));
+  fields.set("review", "1");
+  fields.set("pins", JSON.stringify([{ x: 0.1, y: 0.2, w: 0.3, h: 0.4, text: "This area" }]));
+  fields.set("image", new Blob([png], { type: "image/png" }), "screenshot.png");
+  const res = await fetch(local.origin + "/v1/reports", { method: "POST", body: fields });
+  assert.equal(res.status, 201);
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), null);
+  const { number } = await res.json();
+  const saved = await (await fetch(local.origin + "/local/reviews/" + number)).json();
+  assert.equal(saved.message, "From the iOS sheet");
+  assert.equal(saved.pins[0].text, "This area");
+  assert.equal(saved.meta.platform, "iOS");
+  assert.equal((await fetch(local.origin + "/new", { method: "POST", body: fields })).status, 403);
+  assert.equal((await fetch(local.origin + "/local/reviews/" + number + "/events", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "comment", text: "No origin" }),
+  })).status, 403);
+});
+
 test("each promotion transfers exactly one thread, freezes its local copy and reuses its GitHub issue across retries", async (t) => {
   const uploads = [];
   let resume;

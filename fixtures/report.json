@@ -1,0 +1,24 @@
+{
+  "description": "A native report as FeedbackKit sends it: no Origin header, a screenshot, review=1 with pins, and meta. The Worker's tests file it and check the issue; FeedbackKit's tests encode it and check the form fields.",
+  "product": "menagerie",
+  "message": "The sort menu doesn't open",
+  "review": true,
+  "pins": [
+    { "x": 0.25, "y": 0.7, "text": "This label is cut off" },
+    { "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4, "text": "Too much space here" }
+  ],
+  "meta": { "version": "1.4.0", "build": "212", "platform": "iOS", "osVersion": "26.1", "device": "iPhone18,1", "locale": "en_US", "route": "/settings", "uptime": 184 },
+  "expect": {
+    "title": "The sort menu doesn't open",
+    "lines": [
+      "1. **p1** (25%, 70%): This label is cut off",
+      "2. **p2** (region 10%, 20%, 30% × 40%): Too much space here",
+      "| App | `1.4.0 (212)` |",
+      "| Platform | `iOS 26.1` |",
+      "| Device | `iPhone18,1` |",
+      "| Route | `/settings` |",
+      "| Uptime | `184 s` |",
+      "From an anonymous sender"
+    ]
+  }
+}

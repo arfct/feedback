@@ -17,6 +17,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+  # FeedbackKit's tests, on the self-hosted Mac runner (never GitHub-hosted macOS).
   # release-prod is `admin` (arfct/ops primer/deployment.md). The primer's
   # enforcement, an environment with admins as required reviewers, isn't on
   # this org's plan for private repos, so an admin dispatches the deploy by

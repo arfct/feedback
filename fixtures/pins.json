@@ -1,0 +1,70 @@
+{
+  "description": "Screenshot comments the relay's parsePoints (src/review.ts) accepts or rejects. Coordinates are normalized 0..1; a region adds w and h. A text written as {\"repeat\": s, \"count\": n} means s repeated n times. `count` in a set repeats its one comment that many times.",
+  "accept": [
+    {
+      "name": "a point",
+      "pins": [{ "x": 0.25, "y": 0.7, "text": "This label is cut off" }],
+      "parsed": [{ "x": 0.25, "y": 0.7, "text": "This label is cut off" }]
+    },
+    {
+      "name": "a region",
+      "pins": [{ "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4, "text": "Too much space here" }],
+      "parsed": [{ "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4, "text": "Too much space here" }]
+    },
+    {
+      "name": "text is trimmed",
+      "pins": [{ "x": 0, "y": 1, "text": "  corner \n" }],
+      "parsed": [{ "x": 0, "y": 1, "text": "corner" }]
+    },
+    {
+      "name": "no comments",
+      "pins": [],
+      "parsed": []
+    },
+    {
+      "name": "a region to the far edge",
+      "pins": [{ "x": 0, "y": 0, "w": 1, "h": 1, "text": "Everything" }],
+      "parsed": [{ "x": 0, "y": 0, "w": 1, "h": 1, "text": "Everything" }]
+    },
+    {
+      "name": "a rounding error past the edge",
+      "pins": [{ "x": 0.3, "y": 0.5, "w": 0.70000000001, "h": 0.5, "text": "Right side" }],
+      "parsed": [{ "x": 0.3, "y": 0.5, "w": 0.70000000001, "h": 0.5, "text": "Right side" }]
+    },
+    {
+      "name": "twenty comments",
+      "count": 20,
+      "pins": [{ "x": 0.5, "y": 0.5, "text": "Again" }]
+    },
+    {
+      "name": "3000 characters in total",
+      "pins": [
+        { "x": 0.1, "y": 0.1, "text": { "repeat": "a", "count": 1500 } },
+        { "x": 0.2, "y": 0.2, "text": { "repeat": "b", "count": 1500 } }
+      ]
+    }
+  ],
+  "reject": [
+    { "name": "twenty-one comments", "count": 21, "pins": [{ "x": 0.5, "y": 0.5, "text": "Again" }] },
+    {
+      "name": "more than 3000 characters in total",
+      "pins": [
+        { "x": 0.1, "y": 0.1, "text": { "repeat": "a", "count": 1500 } },
+        { "x": 0.2, "y": 0.2, "text": { "repeat": "b", "count": 1501 } }
+      ]
+    },
+    { "name": "empty text", "pins": [{ "x": 0.5, "y": 0.5, "text": "" }] },
+    { "name": "blank text", "pins": [{ "x": 0.5, "y": 0.5, "text": "   \n" }] },
+    { "name": "no text", "pins": [{ "x": 0.5, "y": 0.5 }] },
+    { "name": "text that is not a string", "pins": [{ "x": 0.5, "y": 0.5, "text": 7 }] },
+    { "name": "x past the right edge", "pins": [{ "x": 1.01, "y": 0.5, "text": "Off the image" }] },
+    { "name": "a negative y", "pins": [{ "x": 0.5, "y": -0.1, "text": "Off the image" }] },
+    { "name": "coordinates as strings", "pins": [{ "x": "0.5", "y": "0.5", "text": "Strings" }] },
+    { "name": "a width without a height", "pins": [{ "x": 0.1, "y": 0.1, "w": 0.2, "text": "Half a region" }] },
+    { "name": "a zero width", "pins": [{ "x": 0.1, "y": 0.1, "w": 0, "h": 0.2, "text": "Flat" }] },
+    { "name": "a region past the right edge", "pins": [{ "x": 0.5, "y": 0.1, "w": 0.6, "h": 0.2, "text": "Too wide" }] },
+    { "name": "a region past the bottom edge", "pins": [{ "x": 0.1, "y": 0.9, "w": 0.2, "h": 0.2, "text": "Too tall" }] },
+    { "name": "a comment that is not an object", "pins": ["This label is cut off"] },
+    { "name": "not a list", "pins": { "x": 0.5, "y": 0.5, "text": "One" } }
+  ]
+}

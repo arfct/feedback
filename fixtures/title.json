@@ -1,0 +1,13 @@
+{
+  "description": "The issue title the relay gives a report (src/body.ts title). `message` is the general message, or the first comment when there is none.",
+  "vectors": [
+    { "name": "one line", "message": "The sort menu doesn't open", "platform": "iOS", "product": "menagerie", "title": "The sort menu doesn't open" },
+    { "name": "the first non-blank line, trimmed", "message": "\n   \n  Crash on launch  \nIt happens every time.", "platform": "iOS", "product": "menagerie", "title": "Crash on launch" },
+    { "name": "exactly 80 characters stays whole", "message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "platform": "iOS", "product": "menagerie", "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+    { "name": "longer lines are cut to 79 characters and an ellipsis", "message": "The button on the settings screen that should open the guide does nothing when tapped twice", "platform": "iOS", "product": "menagerie", "title": "The button on the settings screen that should open the guide does nothing when…" },
+    { "name": "trailing spaces before the cut are dropped", "message": "The list jumps to the top when a row is edited and saved and then the keyboard closes again", "platform": "iOS", "product": "menagerie", "title": "The list jumps to the top when a row is edited and saved and then the keyboard…" },
+    { "name": "no message names the platform", "message": "", "platform": "iOS", "product": "menagerie", "title": "Feedback from iOS" },
+    { "name": "blank lines only", "message": "  \n\t\n", "platform": "iOS", "product": "menagerie", "title": "Feedback from iOS" },
+    { "name": "no message and no platform names the product", "message": "", "platform": null, "product": "menagerie", "title": "Feedback from menagerie" }
+  ]
+}

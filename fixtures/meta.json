@@ -1,0 +1,73 @@
+{
+  "description": "The relay's parseMeta (src/body.ts): `raw` is the meta form field as sent, `kept` is what the relay keeps. Clients use the same rules so what they send is what lands in the issue.",
+  "vectors": [
+    {
+      "name": "a native app's full meta",
+      "raw": "{\"version\":\"1.4.0\",\"build\":\"212\",\"platform\":\"iOS\",\"osVersion\":\"26.1\",\"device\":\"iPhone18,1\",\"locale\":\"en_US\",\"route\":\"/settings\",\"uptime\":184}",
+      "kept": {
+        "version": "1.4.0",
+        "build": "212",
+        "platform": "iOS",
+        "osVersion": "26.1",
+        "device": "iPhone18,1",
+        "locale": "en_US",
+        "route": "/settings",
+        "uptime": "184"
+      }
+    },
+    {
+      "name": "unknown keys are dropped",
+      "raw": "{\"platform\":\"iOS\",\"email\":\"someone@example.com\",\"token\":\"secret\",\"app\":\"Menagerie\"}",
+      "kept": {
+        "platform": "iOS"
+      }
+    },
+    {
+      "name": "numbers become strings, booleans, nulls, arrays and objects are dropped",
+      "raw": "{\"uptime\":12.5,\"build\":true,\"version\":null,\"device\":[\"iPhone\"],\"route\":{\"path\":\"/\"}}",
+      "kept": {
+        "uptime": "12.5"
+      }
+    },
+    {
+      "name": "control characters collapse to one space and the value is trimmed",
+      "raw": "{\"route\":\"  /a\\n\\n/b\\t \",\"device\":\"\\u0000iPad\\u007f\"}",
+      "kept": {
+        "route": "/a /b",
+        "device": "iPad"
+      }
+    },
+    {
+      "name": "blank values are dropped",
+      "raw": "{\"version\":\"   \",\"build\":\"\",\"locale\":\"\\n\"}",
+      "kept": {}
+    },
+    {
+      "name": "values are cut to 300 characters",
+      "raw": "{\"route\":\"/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbb\"}",
+      "kept": {
+        "route": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "name": "not JSON",
+      "raw": "platform=iOS",
+      "kept": {}
+    },
+    {
+      "name": "a JSON array",
+      "raw": "[{\"platform\":\"iOS\"}]",
+      "kept": {}
+    },
+    {
+      "name": "a JSON string",
+      "raw": "\"iOS\"",
+      "kept": {}
+    },
+    {
+      "name": "empty",
+      "raw": "",
+      "kept": {}
+    }
+  ]
+}
