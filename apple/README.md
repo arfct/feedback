@@ -48,7 +48,6 @@ The native iOS version of the feedback sheet. It talks to the same relay as the 
        var body: some Scene {
            WindowGroup {
                ContentView()
-                   .feedbackOnShake()   // optional: this view also opens the sheet on shake
            }
        }
    }
@@ -64,11 +63,10 @@ No permissions or Info.plist keys are needed. The capture draws the app's own ke
 | | |
 |---|---|
 | `Feedback.configure(product:relay:tokenStore:)` | Call once at launch. `relay` defaults to `FeedbackRelay.defaultURL` (https://feedback.artifact.com). The GitHub token goes in the Keychain, one per relay host. |
-| `Feedback.triggers` | What opens the sheet by itself. `[.screenshot]` by default: taking a screenshot in the app opens it. Add `.shake` to open it on shake anywhere. |
+| `Feedback.triggers` | What opens the sheet by itself. `[.screenshot]` by default: taking a screenshot in the app opens it. Set `[]` to open it only from your own UI. |
 | `Feedback.present()` / `dismiss()` / `isPresented` | Open the sheet from your own button or gesture. |
 | `Feedback.screenCornerRadius` | The screen's corner radius in points, used to round the screenshot on the sheet. `nil` (the default) reads it from the device. |
 | `Feedback.route` | A closure returning the current screen's route, sent as `meta.route`. |
-| `.feedbackOnShake()` | A view modifier: shaking while this view is on screen opens the sheet, whatever `triggers` says. |
 | `FeedbackButton(_ title:)` | A "Send feedback" button for a settings row. |
 | `FeedbackRelay` | The relay client on its own: `send(_:token:)`, `settings()`, `startDeviceFlow()`, `pollDeviceFlow(deviceCode:)`, `whoami(token:)`. Errors are `FeedbackError` (`.invalidToken`, `.rateLimited(retryAfter:)`, `.tooLarge`, …). |
 

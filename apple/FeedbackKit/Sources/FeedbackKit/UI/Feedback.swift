@@ -12,8 +12,6 @@ public struct FeedbackTriggers: OptionSet, Sendable {
     /// captures the app's own window right away; it never reads the system
     /// screenshot and needs no Photos access. On by default.
     public static let screenshot = FeedbackTriggers(rawValue: 1 << 0)
-    /// The tester shakes the device. Opt-in.
-    public static let shake = FeedbackTriggers(rawValue: 1 << 1)
 }
 
 let log = Logger(subsystem: "com.artifact.feedback", category: "FeedbackKit")
@@ -22,14 +20,10 @@ let log = Logger(subsystem: "com.artifact.feedback", category: "FeedbackKit")
 ///
 /// ```swift
 /// Feedback.configure(product: "menagerie")   // screenshots open the sheet from now on
-/// Feedback.triggers = [.screenshot, .shake]  // optional: shaking too
 /// Feedback.present()                         // from your own button
 /// ```
 @MainActor
 public enum Feedback {
-    /// Posted by FeedbackKit when the device is shaken.
-    public static let deviceDidShakeNotification = Notification.Name("FeedbackKitDeviceDidShake")
-
     struct Configuration {
         var relay: FeedbackRelay
         var tokens: any FeedbackTokenStore
@@ -41,7 +35,7 @@ public enum Feedback {
 
     /// What opens the sheet. Defaults to `[.screenshot]`; set `[]` to open it only from your own UI.
     public static var triggers: FeedbackTriggers = [.screenshot] {
-        didSet { log.info("triggers screenshot=\(triggers.contains(.screenshot), privacy: .public) shake=\(triggers.contains(.shake), privacy: .public)") }
+        didSet { log.info("triggers screenshot=\(triggers.contains(.screenshot), privacy: .public)") }
     }
 
     /// The app's current screen, sent as the report's `route`, such as `/settings`.
@@ -85,13 +79,10 @@ public enum Feedback {
         observers.append(center.addObserver(forName: UIApplication.userDidTakeScreenshotNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { trigger(.screenshot, reason: "screenshot") }
         })
-        observers.append(center.addObserver(forName: deviceDidShakeNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { trigger(.shake, reason: "shake") }
-        })
     }
 
-    static func trigger(_ kind: FeedbackTriggers, reason: String, force: Bool = false) {
-        guard force || triggers.contains(kind) else { return }
+    static func trigger(_ kind: FeedbackTriggers, reason: String) {
+        guard triggers.contains(kind) else { return }
         if presenter.isPresenting {
             log.info("\(reason, privacy: .public) ignored: the sheet is already open")
             return
@@ -134,35 +125,7 @@ extension Feedback {
     }
 }
 
-extension UIWindow {
-    /// Turns a shake into `Feedback.deviceDidShakeNotification`. The sheet opens on it only
-    /// when `Feedback.triggers` contains `.shake`.
-    override open func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
-        super.motionEnded(motion, with: event)
-        if motion == .motionShake {
-            NotificationCenter.default.post(name: Feedback.deviceDidShakeNotification, object: self)
-        }
-    }
-}
-
 // MARK: - SwiftUI
-
-extension View {
-    /// Opens the sheet when the device is shaken, while this view is on screen.
-    public func feedbackOnShake() -> some View {
-        modifier(FeedbackOnShake())
-    }
-}
-
-struct FeedbackOnShake: ViewModifier {
-    func body(content: Content) -> some View {
-        content.onReceive(NotificationCenter.default.publisher(for: Feedback.deviceDidShakeNotification)) { _ in
-            // The global shake trigger already handles it when it's on.
-            guard !Feedback.triggers.contains(.shake) else { return }
-            Feedback.trigger(.shake, reason: "shake (modifier)", force: true)
-        }
-    }
-}
 
 /// A "Send feedback" row for a settings screen.
 public struct FeedbackButton: View {
