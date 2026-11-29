@@ -2,10 +2,15 @@
 import SwiftUI
 import UIKit
 
-/// The sheet's ink and comment colour, the same in light and dark mode.
+/// The sheet's one colour: ink, pins, controls and the keyboard's return key,
+/// the same red in light and dark mode.
 extension Color {
-    static let feedbackInk = Color(red: 1, green: 0x3b / 255, blue: 0x30 / 255)
-    static let feedbackPin = Color(red: 0x53 / 255, green: 0x19 / 255, blue: 0xe7 / 255)
+    static let feedbackInk = Color(uiColor: .feedbackRed)
+    static let feedbackPin = feedbackInk
+}
+
+extension UIColor {
+    static let feedbackRed = UIColor(red: 1, green: 0x3b / 255, blue: 0x30 / 255, alpha: 1)
 }
 
 /// The drawings, in normalized coordinates, over an image of `size`.
@@ -164,6 +169,7 @@ struct FeedbackSheetView: View {
                     .transition(.opacity)
             }
         }
+        .tint(.feedbackPin)
         .opacity(appeared ? 1 : 0)
         .task {
             withAnimation(.easeOut(duration: 0.2)) { appeared = true }

@@ -79,6 +79,7 @@ No permissions or Info.plist keys are needed. The capture draws the app's own ke
    - With Comment selected, a tap places a numbered pin and a drag a numbered region.
    - Each comment is a numbered badge on its spot, kept on screen near the edges. Collapsed, it shows only its number. Tapping it opens it: a field with the placeholder "Comment N", and down its top-right a ⋯ menu with Delete comment above a checkmark that closes it. One comment is open at a time; tapping elsewhere closes it. When the keyboard would cover the open comment, the canvas moves up.
    - The draw tools are burned into the uploaded image. Redact is solid black.
+   - The sheet uses one colour, system red (`#ff3b30`), for ink, pins, Send, the selected tool, links and the keyboard's return key, set as both the SwiftUI and the overlay window's UIKit tint.
    - Apple Pencil draws with the pen while Comment is selected, and with the selected tool otherwise; a finger uses the selected tool. The pen shows the Apple Pencil symbol on iPad, when the system prefers Pencil-only drawing, and after the first Pencil touch.
    - Up to 20 comments and 3000 characters, like the web sheet.
 3. **Confirm.** Send opens a summary: the screenshot shrunk, with its markers and drawings; the numbered comments in order; an optional message about the whole screen; the sender row; and the final Send. Back returns to editing.
