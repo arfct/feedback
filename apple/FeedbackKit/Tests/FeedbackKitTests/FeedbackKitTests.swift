@@ -367,6 +367,16 @@ final class Clock: @unchecked Sendable {
         #expect(frame.width == 360)
         #expect(abs(frame.midY - (62 + 788) / 2) < 0.001)
     }
+
+    // iPhone Duo, closed: the system's bars run down the right side.
+    @Test func staysInTheSpaceBesideASideBar() {
+        let space = CGRect(x: 0, y: 30, width: 600, height: 960)
+        let frame = EditLayout.screenshot(image: CGSize(width: 1398, height: 2034), in: space)
+        #expect(frame.maxX <= space.maxX)
+        #expect(abs(frame.midX - space.midX) < 0.001)
+        #expect(frame.minY >= space.minY + 12 - 0.001)
+        #expect(frame.maxY <= space.maxY - 12 + 0.001)
+    }
 }
 
 @Suite struct DisplayCornerTests {
