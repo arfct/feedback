@@ -92,7 +92,7 @@ object DebugHooks {
             }
         }
         if (markup) {
-            draft.addMarkup(FeedbackMarkup(FeedbackMarkup.Tool.Box, listOf(Point(0.05, 0.62), Point(0.95, 0.70))))
+            draft.addMarkup(FeedbackMarkup(FeedbackMarkup.Tool.Box, listOf(Point(0.05, 0.595), Point(0.95, 0.668))))
             draft.addMarkup(FeedbackMarkup(FeedbackMarkup.Tool.Pen, (0..20).map { i ->
                 val t = i * 0.05
                 Point(0.12 + 0.7 * t, 0.80 + 0.015 * sin(t * 12))
