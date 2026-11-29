@@ -109,7 +109,6 @@ struct TripsView: View {
 }
 
 struct SettingsView: View {
-    @AppStorage("shake") private var shake = false
     @AppStorage("units") private var metric = false
 
     var body: some View {
@@ -120,10 +119,6 @@ struct SettingsView: View {
             }
             Section("Preferences") {
                 Toggle("Metric units", isOn: $metric)
-                Toggle("Shake to send feedback", isOn: $shake)
-                    .onChange(of: shake, initial: true) { _, on in
-                        Feedback.triggers = on ? [.screenshot, .shake] : [.screenshot]
-                    }
             }
             Section {
                 FeedbackButton()

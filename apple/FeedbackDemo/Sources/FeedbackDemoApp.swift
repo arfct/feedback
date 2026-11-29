@@ -22,7 +22,6 @@ struct FeedbackDemoApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(tab: $tab)
-                .feedbackOnShake()
                 .onAppear {
                     Feedback.route = { "/\(tab.rawValue)" }
                     #if DEBUG

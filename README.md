@@ -218,16 +218,21 @@ The first returns 204 and the second 403. Extra origins match like origins in `P
 
 `apple/FeedbackKit` is the native iOS version of the sheet, as a Swift package. It captures the app's window, lets testers comment and draw on it, and files the report through the same relay. `apple/FeedbackDemo` is a sample app. See [apple/README.md](apple/README.md) for how to add it to an app, its API, the demo's debug hooks and its tests.
 
+## Android apps
+
+`android/` is the native Android version: the same sheet in Compose and Material 3, the same relay calls and the same fixture rules. A screenshot opens it on Android 14 and up, and apps open it from their own controls with `Feedback.present()` or a `FeedbackButton` row. `android/demo` is a sample app. See [android/README.md](android/README.md) for how to add it to an app, its API, the demo's debug hooks and its tests.
+
 ## Layout
 
 - `src/`: the Cloudflare Worker relay.
 - `client/`: the web widget, bundled into `src/generated/` by `npm run build`.
 - `test/`: Vitest, run in the Workers runtime.
 - `scripts/`: tooling, including `review-local.mjs`, the local review server.
-- `fixtures/`: golden JSON vectors for the relay's rules (meta, pins, titles, reports). The Worker's tests (`test/fixtures.test.ts`) and FeedbackKit's tests both assert them, so the web relay and native clients stay in step.
+- `fixtures/`: golden JSON vectors for the relay's rules (meta, pins, titles, reports). The Worker's tests (`test/fixtures.test.ts`) and FeedbackKit's tests on iOS and Android assert them, so the web relay and native clients stay in step.
 - `apple/FeedbackKit/`: the iOS Swift package. `swift test` runs its tests.
 - `Package.swift`: exposes FeedbackKit at the repo root so apps can depend on this repo by git URL.
 - `apple/FeedbackDemo/`: the iOS sample app. XcodeGen generates its project from `project.yml`; the `.xcodeproj` isn't committed.
+- `android/`: the Android Gradle build: `core` (pure Kotlin, with the fixture tests), `feedbackkit` (the library) and `demo` (the sample app).
 
 ## Develop
 
@@ -237,6 +242,7 @@ npm test
 npm run typecheck
 npm run lint
 (cd apple/FeedbackKit && swift test)   # on a Mac with Xcode 27
+(cd android && ./gradlew :core:test)   # with JDK 21 and the Android SDK
 ```
 
 The tests run in the Workers runtime through `@cloudflare/vitest-pool-workers`, with all outbound network stubbed (`test/setup.ts` and `test/fetch-router.ts`). `npm run build` bundles `client/` into `src/generated/`, which git ignores; `dev`, `test`, `typecheck` and `deploy` run it first.

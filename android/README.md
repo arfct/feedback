@@ -1,0 +1,135 @@
+# Android
+
+The native Android version of the feedback sheet. It talks to the same relay as the web widget and the iOS sheet (`POST /v1/reports`), so a report from an Android phone becomes the same GitHub issue.
+
+- `core/`: pure Kotlin/JVM. Multipart encoding, the draft rules, bubble and pin placement, the edit layout, meta and titles, image encoding, the relay client and the device-flow polling. No Android dependencies, so its tests run on the JVM.
+- `feedbackkit/`: the Android library (namespace `com.artifact.feedbackkit`). The screenshot trigger, the window capture, the Compose sheet and the token store. minSdk 26, compileSdk and targetSdk 36.
+- `demo/`: a small sample app that uses FeedbackKit, like `apple/FeedbackDemo`.
+
+It's one Gradle build (AGP 9 with its built-in Kotlin) with a wrapper; it needs JDK 21 and the Android SDK.
+
+## Add FeedbackKit to an app
+
+1. Include the library. Until it's published, use this repo's Gradle build from a checkout, as a composite build:
+
+   ```kotlin
+   // settings.gradle.kts
+   includeBuild("../feedback/android")
+   ```
+
+   ```kotlin
+   // app/build.gradle.kts
+   dependencies {
+       implementation("com.artifact.feedbackkit:feedbackkit")
+   }
+   ```
+
+   Or copy `core/` and `feedbackkit/` into the app's build as modules and depend on `project(":feedbackkit")`. FeedbackKit uses Compose and Material 3; the app doesn't have to.
+
+2. Register the app's product in the relay's `vars.PRODUCTS`, the same as for a website (see the root README). A native app sends no `Origin` header, and the relay accepts that.
+
+3. Configure it at launch, and add a way in:
+
+   ```kotlin
+   import com.artifact.feedbackkit.Feedback
+   import com.artifact.feedbackkit.FeedbackButton
+
+   class MyApp : Application() {
+       override fun onCreate() {
+           super.onCreate()
+           Feedback.configure(this, product = "myapp")   // relay defaults to https://feedback.artifact.com
+           Feedback.route = { Router.currentPath }         // optional: shows up in the issue's meta
+       }
+   }
+
+   // In Settings, in Compose:
+   FeedbackButton()   // a "Send Feedback" row
+   ```
+
+The library's manifest adds `INTERNET` and `DETECT_SCREEN_CAPTURE`. Both are normal permissions granted at install, so there's no prompt. The capture copies the app's own window with `PixelCopy`; it never reads the system screenshot, and needs no photo or screen-recording access.
+
+## The API
+
+| | |
+|---|---|
+| `Feedback.configure(context, product, relay, tokenStore)` | Call once, from `Application.onCreate`. `relay` defaults to `FeedbackRelay.DEFAULT_URL` (https://feedback.artifact.com). It registers activity lifecycle callbacks to follow the resumed activity. The GitHub token is kept encrypted with an Android Keystore key, one per relay host, unless you pass your own `FeedbackTokenStore`. |
+| `Feedback.triggers` | What opens the sheet by itself. `setOf(FeedbackTrigger.Screenshot)` by default: taking a screenshot in the app opens it, on Android 14 (API 34) and up. Set `emptySet()` to open it only from your own UI. |
+| `Feedback.screenshotTriggerAvailable` | Whether this device can report screenshots (API 34+). Below that, offer `FeedbackButton` or `present()`. |
+| `Feedback.present()` / `dismiss()` / `isPresented` | Open the sheet from your own button or gesture. It captures the resumed activity's window first. |
+| `Feedback.screenCornerRadius` | The screen's corner radius in dp, used to round the screenshot on the sheet. `null` (the default) reads it from the display (`Display.getRoundedCorner`, API 31+); older devices get square corners. |
+| `Feedback.route` | A function returning the current screen's route, sent as `meta.route`. |
+| `FeedbackButton(modifier, content)` | A "Send Feedback" row for a settings screen. |
+| `FeedbackRelay` (in `core`) | The relay client on its own: `send(report, token)`, `settings()`, `startDeviceFlow()`, `pollDeviceFlow(deviceCode)`, `whoami(token)`. Errors are `FeedbackError` (`InvalidToken`, `RateLimited`, `Rejected`, `Network`, …). |
+
+## What the sheet does
+
+The sheet is the iOS sheet in Material 3 terms. See [apple/README.md](../apple/README.md) for the full behaviour; the differences are below.
+
+1. **Capture.** On a screenshot (`Activity.registerScreenCaptureCallback`), or on `present()`, the resumed activity's window is copied with `PixelCopy` before anything of the sheet is drawn. The sheet opens in a full-screen dialog window above the activity. Below API 34 there is no screenshot trigger: the only signal there is a MediaStore observer, which needs a photo-access prompt.
+2. **Edit.** The screenshot fills the space the system bars and the sheet's bars leave free, keeping its aspect, over a blurred, dimmed copy of the app, with the display's corner radius scaled to the size it's drawn at. The uploaded image is never rounded. The top app bar holds Close and Send (a paper plane); the bottom bar holds Comment, pen, box, redact and Undo. The bars hide while the keyboard is up, and the keyboard never resizes the sheet: when it would cover the open comment, the canvas moves up.
+   - With Comment selected, a tap places a numbered pin and a drag a numbered region. A closed comment shows only its number, as a pin with one square corner on its spot, kept inside the screenshot near the edges. Tapping it opens it, with a ⋮ menu holding Delete comment, and a check that closes it. Back closes an open comment, then asks before discarding.
+   - The draw tools are burned into the uploaded image. Redact is solid black. Undo removes the last drawing.
+   - One colour, system red (`#ff3b30`), for ink, pins, Send, the selected tool and links.
+   - Up to 20 comments and 3000 characters, like the web sheet.
+3. **Confirm.** The summary, the numbered comments, the message, the sender row and Send, with the same GitHub device-flow sign-in as iOS: "Copy code and open GitHub" copies the code and opens github.com/login/device.
+4. **Sent.** "Sent." and the issue link.
+
+The relay's `GET /v1/settings` decides the mode (pins or markup), as on iOS. The image is a PNG, or a JPEG when the PNG would pass about 9.5 MB. `meta` carries version, build (the versionCode), `platform: "Android"`, osVersion (`Build.VERSION.RELEASE`), the device (`Build.MANUFACTURER` and `Build.MODEL`, e.g. `Google Pixel 9`), locale, uptime and `route`.
+
+## Tests
+
+```bash
+cd android
+export JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=~/Library/Android/sdk
+./gradlew :core:test
+```
+
+`core` runs the same golden vectors in `../fixtures/` as the Worker's `test/fixtures.test.ts` and the iOS `FixtureTests`, read in place (Gradle passes the directory as the `feedback.fixtures` system property), so all three keep the same rules for meta, pins, titles and reports. The rest covers multipart encoding, the draft rules, bubble and pin placement, the edit layout, the display corner, image encoding, the device-flow polling and the relay's error mapping.
+
+## Run the demo
+
+```bash
+cd android
+./gradlew :demo:assembleDebug
+$ANDROID_HOME/emulator/emulator -avd <avd> -no-window -no-audio -no-boot-anim -no-snapshot-save &
+adb wait-for-device
+adb install -r demo/build/outputs/apk/debug/demo-debug.apk
+adb shell am start -n com.artifact.feedback/.MainActivity
+```
+
+The demo files under the product `feedback`. On an emulator, `adb shell input keyevent KEYCODE_SYSRQ` (or `adb shell input keycombination KEYCODE_POWER KEYCODE_VOLUME_DOWN`) takes a real screenshot and opens the sheet. `adb exec-out screencap` doesn't: it isn't a screenshot the system reports to apps.
+
+To try it without GitHub, point it at the local review server, which stores reports on disk:
+
+```bash
+npm run review:local &                 # from the repo root; port 5184, reports in .feedback/reviews
+adb reverse tcp:5184 tcp:5184          # the server only answers to a loopback Host
+adb shell am start -S -n com.artifact.feedback/.MainActivity \
+  --es feedback_relay http://127.0.0.1:5184 \
+  --es feedback_open 1 --es feedback_sample all --es feedback_autosend 1
+ls .feedback/reviews/1                 # review.json and image
+```
+
+### Debug launch hooks
+
+Debug builds read these intent extras at launch (`--es <name> <value>`), the same names as the iOS demo's environment variables. Debug builds allow plain http to the loopback and the emulator's host (`10.0.2.2`). Outcomes are logged under the tags `FeedbackKit` and `FeedbackDemo`:
+
+```bash
+adb logcat -s FeedbackKit FeedbackDemo
+```
+
+| Name | Effect |
+|---|---|
+| `feedback_relay` | The relay's base URL, e.g. `http://127.0.0.1:5184`. |
+| `feedback_tab` | `today`, `trips` or `settings`. |
+| `feedback_open=1` | Opens the sheet once the first screen is up. |
+| `feedback_simulate_screenshot=1` | Opens it through the screenshot trigger's path instead. |
+| `feedback_sample` | Preloads comments and drawings. `pins` is a point plus a region, with the region's bubble open and the keyboard up; `pins-collapsed` is the same with both closed; `markup` is a box, a pen stroke and a redaction; `all` is both; `edges` puts a pin in each anchoring case. |
+| `feedback_mode` | `pins` or `markup`, instead of asking the relay. |
+| `feedback_step=confirm` | Opens on the confirmation step. |
+| `feedback_message` | The whole-screen message. Quote the whole `am start` command so spaces survive `adb shell`. |
+| `feedback_sample_signin=1` | Shows the device-code sign-in state with a made-up code. No request is made. |
+| `feedback_autosend=1` | Goes to the confirmation step and sends. |
+| `feedback_corner` | The screen's corner radius in dp, overriding the display's. |
+
+`adb shell cmd uimode night yes` shows the sheet in dark mode.

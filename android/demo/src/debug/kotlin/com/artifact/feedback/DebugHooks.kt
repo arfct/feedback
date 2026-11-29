@@ -1,0 +1,104 @@
+@file:OptIn(FeedbackDebugApi::class)
+
+package com.artifact.feedback
+
+import android.app.Activity
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import com.artifact.feedbackkit.Feedback
+import com.artifact.feedbackkit.FeedbackDebugApi
+import com.artifact.feedbackkit.FeedbackDebugScript
+import com.artifact.feedbackkit.FeedbackDraft
+import com.artifact.feedbackkit.FeedbackMarkup
+import com.artifact.feedbackkit.FeedbackReviewMode
+import com.artifact.feedbackkit.Point
+import kotlin.math.sin
+
+/**
+ * Launch-time hooks for scripts and screenshots, read from intent extras
+ * (`adb shell am start -n com.artifact.feedback/.MainActivity --es feedback_open 1 …`).
+ * Debug builds only; the same names as the iOS demo's environment variables.
+ *
+ * - feedback_relay: the relay's base URL, e.g. http://10.0.2.2:5184 for `npm run review:local`.
+ * - feedback_tab: today, trips or settings.
+ * - feedback_open=1: opens the sheet once the app is on screen.
+ * - feedback_simulate_screenshot=1: runs the screenshot trigger instead (the default trigger).
+ * - feedback_sample: preloads comments and drawings. `pins` (a point and an area, the
+ *   area's bubble open with the keyboard up), `pins-collapsed`, `markup` (a box, a pen
+ *   stroke and a redaction), `all`, or `edges`.
+ * - feedback_mode: pins or markup, overriding the relay's settings.
+ * - feedback_step=confirm: opens on the confirmation step.
+ * - feedback_message: the whole-screen message.
+ * - feedback_sample_signin=1: the device-code sign-in state with a made-up code (no request).
+ * - feedback_autosend=1: goes to the confirmation step and sends.
+ * - feedback_corner: the screen's corner radius in dp, where the emulator reports none.
+ */
+object DebugHooks {
+    private const val TAG = "FeedbackDemo"
+
+    fun run(activity: Activity, intent: Intent, selectTab: (DemoTab) -> Unit) {
+        fun extra(name: String): String? = intent.getStringExtra(name)
+        fun flag(name: String) = extra(name)?.lowercase() in setOf("1", "true", "yes")
+
+        extra("feedback_relay")?.let { relay ->
+            Feedback.configure(activity, product = "feedback", relay = relay)
+            Log.i(TAG, "relay=$relay")
+        }
+        extra("feedback_corner")?.toFloatOrNull()?.let { Feedback.screenCornerRadius = it }
+        extra("feedback_tab")?.let { name -> DemoTab.entries.firstOrNull { it.route == name }?.let(selectTab) }
+        val open = flag("feedback_open")
+        val simulate = flag("feedback_simulate_screenshot")
+        if (!open && !simulate) return
+        Feedback.nextDebugScript = script(::extra, ::flag)
+        Log.i(TAG, "hooks open=$open simulateScreenshot=$simulate sample=${extra("feedback_sample") ?: "-"}")
+        // Let the first screen settle so the capture shows it.
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (simulate) Feedback.simulateScreenshot() else Feedback.present()
+        }, 1500)
+    }
+
+    private fun script(extra: (String) -> String?, flag: (String) -> Boolean): FeedbackDebugScript {
+        val sample = extra("feedback_sample").orEmpty()
+        return FeedbackDebugScript(
+            draft = if (sample.isEmpty()) null else draft(sample),
+            message = extra("feedback_message"),
+            step = if (extra("feedback_step") == "confirm") FeedbackDebugScript.Step.Confirm else FeedbackDebugScript.Step.Edit,
+            mode = FeedbackReviewMode.entries.firstOrNull { it.raw == extra("feedback_mode") },
+            sampleSignIn = flag("feedback_sample_signin"),
+            autoSend = flag("feedback_autosend"),
+        )
+    }
+
+    fun draft(sample: String): FeedbackDraft {
+        val draft = FeedbackDraft()
+        val pins = sample in setOf("pins", "pins-collapsed", "all")
+        val markup = sample in setOf("markup", "all")
+        if (pins) {
+            draft.tap(0.78, 0.30)
+            draft.focusedText = "The forecast says clearing, but the icon still shows clouds."
+            draft.collapse()
+            draft.drag(Point(0.06, 0.47), Point(0.94, 0.58))
+            draft.focusedText = "These two rows should be swapped: lunch is before the review."
+            if (sample != "pins") draft.collapse()
+        }
+        if (sample == "edges") {
+            // One pin per anchored corner: open space, right edge, top edge, top-right.
+            for ((x, y) in listOf(0.40 to 0.45, 0.99 to 0.60, 0.20 to 0.01, 0.99 to 0.01)) {
+                draft.tap(x, y)
+                draft.focusedText = "Edge"
+                draft.collapse()
+            }
+        }
+        if (markup) {
+            draft.addMarkup(FeedbackMarkup(FeedbackMarkup.Tool.Box, listOf(Point(0.05, 0.595), Point(0.95, 0.668))))
+            draft.addMarkup(FeedbackMarkup(FeedbackMarkup.Tool.Pen, (0..20).map { i ->
+                val t = i * 0.05
+                Point(0.12 + 0.7 * t, 0.80 + 0.015 * sin(t * 12))
+            }))
+            draft.addMarkup(FeedbackMarkup(FeedbackMarkup.Tool.Redact, listOf(Point(0.27, 0.245), Point(0.84, 0.275))))
+        }
+        return draft
+    }
+}
