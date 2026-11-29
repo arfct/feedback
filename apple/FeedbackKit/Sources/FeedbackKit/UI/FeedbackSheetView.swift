@@ -39,11 +39,12 @@ struct MarkupLayer: View {
     }
 }
 
-/// A comment's number in a circle.
+/// A comment's number: a circle, or a pin with one square corner on its point.
 struct CommentBadge: View {
     let number: Int
     var size: CGFloat = 26
     var focused = false
+    var corner: BubbleLayout.Corner?
 
     var body: some View {
         Text("\(number)")
@@ -51,10 +52,31 @@ struct CommentBadge: View {
             .monospacedDigit()
             .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(Circle().fill(Color.feedbackPin))
-            .overlay(Circle().strokeBorder(.white, lineWidth: max(1.5, size / 12)))
+            .background(shape.fill(Color.feedbackPin))
+            .overlay(shape.strokeBorder(.white, lineWidth: max(1.5, size / 12)))
             .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
-            .scaleEffect(focused ? 1.15 : 1)
+            .scaleEffect(focused ? 1.15 : 1, anchor: scaleAnchor)
+    }
+
+    var shape: UnevenRoundedRectangle {
+        let r = size / 2, point: CGFloat = 2
+        return UnevenRoundedRectangle(
+            topLeadingRadius: corner == .topLeft ? point : r,
+            bottomLeadingRadius: corner == .bottomLeft ? point : r,
+            bottomTrailingRadius: corner == .bottomRight ? point : r,
+            topTrailingRadius: corner == .topRight ? point : r,
+            style: .continuous)
+    }
+
+    /// Grows from its point, so the point stays put.
+    var scaleAnchor: UnitPoint {
+        switch corner {
+        case .bottomLeft: .bottomLeading
+        case .bottomRight: .bottomTrailing
+        case .topLeft: .topLeading
+        case .topRight: .topTrailing
+        case nil: .center
+        }
     }
 }
 
@@ -81,12 +103,10 @@ struct CommentMarkers: View {
                             .frame(width: rect.width, height: rect.height)
                             .offset(x: rect.minX, y: rect.minY)
                         if badges == .all || index == focused {
-                            CommentBadge(number: index + 1, size: badge, focused: index == focused)
-                                .offset(x: rect.minX - badge / 2, y: rect.minY - badge / 2)
+                            pin(index, at: rect.origin, in: size)
                         }
                     } else if badges == .all || index == focused {
-                        CommentBadge(number: index + 1, size: badge, focused: index == focused)
-                            .offset(x: comment.x * size.width - badge / 2, y: comment.y * size.height - badge / 2)
+                        pin(index, at: CGPoint(x: comment.x * size.width, y: comment.y * size.height), in: size)
                     }
                 }
                 if let live {
@@ -98,6 +118,12 @@ struct CommentMarkers: View {
             }
         }
         .allowsHitTesting(false)
+    }
+
+    func pin(_ index: Int, at point: CGPoint, in size: CGSize) -> some View {
+        let placed = BubbleLayout.pin(anchor: point, size: CGSize(width: badge, height: badge), in: CGRect(origin: .zero, size: size))
+        return CommentBadge(number: index + 1, size: badge, focused: index == focused, corner: placed.corner)
+            .offset(x: placed.frame.minX, y: placed.frame.minY)
     }
 }
 

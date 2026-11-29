@@ -2,13 +2,12 @@ import CoreGraphics
 
 /// Where the edit screen puts the screenshot.
 public enum EditLayout {
-    /// The screenshot's frame: 90% of the space's width, or smaller when that
-    /// can't fit the space's height, centred in the space. The space is what the
-    /// system bars leave free; the screenshot keeps `gap` from its top and bottom.
+    /// The screenshot's frame: as large as fits the space less `gap` on every
+    /// side, keeping its aspect, centred. The space is what the system bars leave free.
     public static func screenshot(image: CGSize, in space: CGRect, gap: CGFloat = 12) -> CGRect {
-        let area = CGRect(x: space.minX, y: space.minY + gap, width: space.width, height: max(0, space.height - 2 * gap))
+        let area = space.insetBy(dx: min(gap, space.width / 2), dy: min(gap, space.height / 2))
         let aspect = image.width / max(1, image.height)
-        var w = space.width * 0.9
+        var w = area.width
         var h = w / max(0.0001, aspect)
         if h > area.height {
             h = area.height

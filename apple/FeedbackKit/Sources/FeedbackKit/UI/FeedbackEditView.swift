@@ -218,8 +218,13 @@ struct FeedbackEditView: View {
             if let h = c.h { anchor.y += h * layout.image.height }
             return BubbleLayout.frame(anchor: anchor, size: size, in: layout.bubbles)
         }
-        let size = sizes[key(index)] ?? CGSize(width: Self.pinSize, height: Self.pinSize)
-        return BubbleLayout.pinned(anchor: spot(index, layout: layout), size: size, inset: CGPoint(x: Self.pinSize / 2, y: Self.pinSize / 2), in: layout.bubbles)
+        return pin(index, layout: layout).frame
+    }
+
+    /// A closed comment's pin: one corner on its spot, bottom-left unless an edge
+    /// of the screenshot is in the way.
+    func pin(_ index: Int, layout: Layout) -> (frame: CGRect, corner: BubbleLayout.Corner) {
+        BubbleLayout.pin(anchor: spot(index, layout: layout), size: CGSize(width: Self.pinSize, height: Self.pinSize), in: layout.image)
     }
 
     static let pinSize: CGFloat = 28
@@ -233,7 +238,7 @@ struct FeedbackEditView: View {
             if index == draft.focused {
                 expandedBubble(index).frame(width: expandedWidth(layout))
             } else {
-                collapsedBubble(index)
+                collapsedBubble(index, corner: pin(index, layout: layout).corner)
             }
         }
         .fixedSize(horizontal: index != draft.focused, vertical: true)
@@ -242,13 +247,13 @@ struct FeedbackEditView: View {
     }
 
     /// A closed comment shows only its number.
-    func collapsedBubble(_ index: Int) -> some View {
+    func collapsedBubble(_ index: Int, corner: BubbleLayout.Corner) -> some View {
         let text = draft.comments[index].text
         return Button {
             model.draft.focus(index)
             editing = model.draft.focused != nil
         } label: {
-            CommentBadge(number: index + 1, size: Self.pinSize)
+            CommentBadge(number: index + 1, size: Self.pinSize, corner: corner)
                 .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
         }
         .buttonStyle(.plain)

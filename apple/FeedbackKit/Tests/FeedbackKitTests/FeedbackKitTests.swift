@@ -336,24 +336,40 @@ final class Clock: @unchecked Sendable {
     }
 }
 
-@Suite struct PinnedBubbleTests {
+@Suite struct PinTests {
     let bounds = CGRect(x: 10, y: 50, width: 380, height: 700)
+    let size = CGSize(width: 28, height: 28)
 
-    @Test func sitsOnItsSpot() {
-        let frame = BubbleLayout.pinned(anchor: CGPoint(x: 200, y: 300), size: CGSize(width: 120, height: 30), inset: CGPoint(x: 15, y: 15), in: bounds)
-        #expect(frame.origin == CGPoint(x: 185, y: 285))
+    @Test func bottomLeftCornerOnItsPoint() {
+        let pin = BubbleLayout.pin(anchor: CGPoint(x: 200, y: 300), size: size, in: bounds)
+        #expect(pin.corner == .bottomLeft)
+        #expect(pin.frame.origin == CGPoint(x: 200, y: 272))
     }
 
-    @Test func staysOnScreenNearEdges() {
-        let frame = BubbleLayout.pinned(anchor: CGPoint(x: 385, y: 52), size: CGSize(width: 120, height: 30), inset: CGPoint(x: 15, y: 15), in: bounds)
-        #expect(frame.maxX == bounds.maxX)
-        #expect(frame.minY == bounds.minY)
+    @Test func rightEdgeUsesTheBottomRightCorner() {
+        let pin = BubbleLayout.pin(anchor: CGPoint(x: 380, y: 300), size: size, in: bounds)
+        #expect(pin.corner == .bottomRight)
+        #expect(pin.frame.maxX == 380)
+        #expect(pin.frame.maxY == 300)
+    }
+
+    @Test func topEdgeUsesTheTopLeftCorner() {
+        let pin = BubbleLayout.pin(anchor: CGPoint(x: 100, y: 60), size: size, in: bounds)
+        #expect(pin.corner == .topLeft)
+        #expect(pin.frame.origin == CGPoint(x: 100, y: 60))
+    }
+
+    @Test func topRightCorner() {
+        let pin = BubbleLayout.pin(anchor: CGPoint(x: 385, y: 52), size: size, in: bounds)
+        #expect(pin.corner == .topRight)
+        #expect(pin.frame.maxX == 385)
+        #expect(pin.frame.minY == 52)
     }
 }
 
 @Suite struct EditLayoutTests {
     // iPhone 18 Pro: 402×874 pt, safe area 62 top, toolbar top at 784.
-    @Test func fitsAboveTheToolbarWhenNinetyPercentDoesNot() {
+    @Test func fillsTheHeightOfATallSpace() {
         let frame = EditLayout.screenshot(image: CGSize(width: 1206, height: 2622), in: CGSize(width: 402, height: 874), top: 62, toolbarTop: 784)
         #expect(frame.maxY <= 784 - 12 + 0.001)
         #expect(frame.minY >= 62 + 12 - 0.001)
@@ -362,10 +378,11 @@ final class Clock: @unchecked Sendable {
         #expect(abs(frame.width / frame.height - 1206 / 2622) < 0.001)
     }
 
-    @Test func keepsNinetyPercentWhenItFits() {
+    @Test func fillsTheWidthOfAWideSpace() {
         let frame = EditLayout.screenshot(image: CGSize(width: 1000, height: 1000), in: CGSize(width: 400, height: 900), top: 50, toolbarTop: 800)
-        #expect(frame.width == 360)
-        #expect(abs(frame.midY - (62 + 788) / 2) < 0.001)
+        #expect(frame.width == 376)
+        #expect(frame.minX == 12)
+        #expect(abs(frame.midY - 425) < 0.001)
     }
 
     // iPhone Duo, closed: the system's bars run down the right side.
@@ -376,6 +393,8 @@ final class Clock: @unchecked Sendable {
         #expect(abs(frame.midX - space.midX) < 0.001)
         #expect(frame.minY >= space.minY + 12 - 0.001)
         #expect(frame.maxY <= space.maxY - 12 + 0.001)
+        // Fills one dimension of the space.
+        #expect(abs(frame.width - 576) < 0.001 || abs(frame.height - 936) < 0.001)
     }
 }
 
