@@ -75,6 +75,14 @@ enum DebugHooks {
             draft.focusedText = "These two rows should be swapped: lunch is before the review."
             if sample != "pins" { draft.collapse() }
         }
+        if sample == "edges" {
+            // One pin per anchored corner: open space, right edge, top edge, top-right.
+            for (x, y) in [(0.40, 0.45), (0.99, 0.60), (0.20, 0.01), (0.99, 0.01)] {
+                draft.tap(x: x, y: y)
+                draft.focusedText = "Edge"
+                draft.collapse()
+            }
+        }
         if markup {
             draft.addMarkup(FeedbackMarkup(tool: .box, points: [CGPoint(x: 0.05, y: 0.62), CGPoint(x: 0.95, y: 0.70)]))
             draft.addMarkup(FeedbackMarkup(tool: .pen, points: stride(from: 0.0, through: 1.0, by: 0.05).map {

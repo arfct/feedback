@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// Where a comment's bubble floats: collapsed on its spot, expanded beside its
+/// Where a comment sits: its pin on its spot, expanded beside its
 /// pin (or below its region), flipped and clamped so it stays inside the visible area.
 public enum BubbleLayout {
     public static let gap: CGFloat = 10
@@ -21,12 +21,28 @@ public enum BubbleLayout {
         return CGRect(origin: CGPoint(x: x, y: y), size: size)
     }
 
-    /// A collapsed bubble sits on its spot: `inset` is where, inside the bubble,
-    /// its number's centre is, and it lands on `anchor` unless that would leave `bounds`.
-    public static func pinned(anchor: CGPoint, size: CGSize, inset: CGPoint, in bounds: CGRect) -> CGRect {
-        let x = min(max(anchor.x - inset.x, bounds.minX), max(bounds.minX, bounds.maxX - size.width))
-        let y = min(max(anchor.y - inset.y, bounds.minY), max(bounds.minY, bounds.maxY - size.height))
-        return CGRect(origin: CGPoint(x: x, y: y), size: size)
+    /// The corner of a pin that sits on its point.
+    public enum Corner: Sendable, Equatable {
+        case bottomLeft, bottomRight, topLeft, topRight
+    }
+
+    /// A pin with one corner on `anchor`: bottom-left, so the pin sits above and
+    /// to the right of its point, unless that would cross an edge of `bounds`;
+    /// then the right or top corner takes its place.
+    public static func pin(anchor: CGPoint, size: CGSize, in bounds: CGRect) -> (frame: CGRect, corner: Corner) {
+        let right = anchor.x + size.width > bounds.maxX
+        let top = anchor.y - size.height < bounds.minY
+        let corner: Corner = switch (top, right) {
+        case (false, false): .bottomLeft
+        case (false, true): .bottomRight
+        case (true, false): .topLeft
+        case (true, true): .topRight
+        }
+        var x = right ? anchor.x - size.width : anchor.x
+        var y = top ? anchor.y : anchor.y - size.height
+        x = min(max(x, bounds.minX), max(bounds.minX, bounds.maxX - size.width))
+        y = min(max(y, bounds.minY), max(bounds.minY, bounds.maxY - size.height))
+        return (CGRect(x: x, y: y, width: size.width, height: size.height), corner)
     }
 
     /// How far to raise the canvas so a frame clears the keyboard; zero when it already does.

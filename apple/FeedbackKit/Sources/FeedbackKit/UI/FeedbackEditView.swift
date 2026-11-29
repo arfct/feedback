@@ -27,7 +27,8 @@ final class KeyboardTracker {
 }
 
 /// The edit screen: the screenshot at 90% over the dimmed app, comments as
-/// floating bubbles, and one toolbar.
+/// numbered pins, and the system's bars: Close and Send in the navigation bar,
+/// the tools in the bottom bar (down the side where the system puts it there).
 struct FeedbackEditView: View {
     @Bindable var model: FeedbackSheetModel
     @State private var keyboard = KeyboardTracker()
@@ -35,50 +36,33 @@ struct FeedbackEditView: View {
     @State private var liveRegion: CGRect?
     @State private var liveMarkup: FeedbackMarkup?
     @State private var confirmDiscard = false
+    /// The part of the screen the bars leave free, in window coordinates.
+    @State private var free: CGRect?
+    @State private var pencilSeen = false
     @FocusState private var editing: Bool
 
-    nonisolated static let toolbarHeight: CGFloat = 56
     static let dragThreshold: CGFloat = 8
 
     var draft: FeedbackDraft { model.draft }
+    var pencil: Bool { pencilSeen || ApplePencil.likely }
 
     var body: some View {
-        GeometryReader { geo in
-            let layout = Layout(size: geo.size, insets: model.insets, image: model.screenshot.size)
-            let focusedFrame = draft.focused.map { bubbleFrame($0, layout: layout) }
-            let lift = zip2(focusedFrame, keyboard.top).map { BubbleLayout.lift(for: $0, keyboardTop: $1) } ?? 0
-            ZStack(alignment: .topLeading) {
-                Image(uiImage: model.screenshot)
-                    .resizable()
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .blur(radius: 24, opaque: true)
-                    .overlay(Color.black.opacity(0.6))
-                    .contentShape(Rectangle())
-                    .onTapGesture { collapse() }
-                    .accessibilityHidden(true)
-                Group {
-                    canvas(layout)
-                    ForEach(Array(draft.comments.enumerated()), id: \.offset) { index, _ in
-                        bubble(index, layout: layout)
+        NavigationStack {
+            ZStack {
+                // Measures the space inside the bars; frozen while the keyboard is up.
+                Color.clear
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rect in
+                        if keyboard.top == nil { free = rect }
                     }
+                GeometryReader { geo in
+                    screen(Layout(size: geo.size, free: free ?? fallbackFree(geo.size), image: model.screenshot.size))
                 }
-                .offset(y: -lift)
-                toolbar
-                    .frame(width: layout.toolbar.width, height: layout.toolbar.height)
-                    .offset(x: layout.toolbar.minX, y: layout.toolbar.minY)
-                    .opacity(keyboard.top == nil ? 1 : 0)
-                if let status = draft.status, draft.focused == nil {
-                    Text(status)
-                        .font(.footnote)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(.regularMaterial, in: Capsule())
-                        .frame(width: layout.size.width)
-                        .offset(y: layout.toolbar.minY - 40)
-                        .allowsHitTesting(false)
-                }
+                .ignoresSafeArea()
             }
+            .ignoresSafeArea(.keyboard)
+            .toolbar { toolbar }
+            .toolbarVisibility(keyboard.top == nil ? .automatic : .hidden, for: .navigationBar, .bottomBar)
         }
-        .ignoresSafeArea()
         // When the canvas lifts above the keyboard it passes under the status bar.
         .statusBarHidden(keyboard.top != nil)
         .onChange(of: model.draft.focused) { _, focused in editing = focused != nil }
@@ -89,22 +73,56 @@ struct FeedbackEditView: View {
         }
     }
 
+    func screen(_ layout: Layout) -> some View {
+        let focusedFrame = draft.focused.map { bubbleFrame($0, layout: layout) }
+        let lift = zip2(focusedFrame, keyboard.top).map { BubbleLayout.lift(for: $0, keyboardTop: $1) } ?? 0
+        return ZStack(alignment: .topLeading) {
+            Image(uiImage: model.screenshot)
+                .resizable()
+                .frame(width: layout.size.width, height: layout.size.height)
+                .blur(radius: 24, opaque: true)
+                .overlay(Color.black.opacity(0.6))
+                .contentShape(Rectangle())
+                .onTapGesture { collapse() }
+                .accessibilityHidden(true)
+            Group {
+                canvas(layout)
+                ForEach(Array(draft.comments.enumerated()), id: \.offset) { index, _ in
+                    bubble(index, layout: layout)
+                }
+            }
+            .offset(y: -lift)
+            if let status = draft.status, draft.focused == nil {
+                Text(status)
+                    .font(.footnote)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(.regularMaterial, in: Capsule())
+                    .frame(width: layout.free.width)
+                    .offset(x: layout.free.minX, y: layout.free.maxY - 40)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    /// Before the first measurement: the window's safe area less a bar at each end.
+    func fallbackFree(_ size: CGSize) -> CGRect {
+        let i = model.insets
+        return CGRect(x: i.left, y: i.top + 44, width: size.width - i.left - i.right, height: max(0, size.height - i.top - 44 - max(i.bottom, 12) - 50))
+    }
+
     // MARK: Layout
 
     struct Layout {
         let size: CGSize
+        let free: CGRect
         let image: CGRect
-        let toolbar: CGRect
         let bubbles: CGRect
 
-        init(size: CGSize, insets: UIEdgeInsets, image: CGSize) {
+        init(size: CGSize, free: CGRect, image: CGSize) {
             self.size = size
-            let toolbarWidth = min(size.width - 24, 440)
-            let toolbarY = size.height - max(insets.bottom, 12) - FeedbackEditView.toolbarHeight
-            toolbar = CGRect(x: (size.width - toolbarWidth) / 2, y: toolbarY, width: toolbarWidth, height: FeedbackEditView.toolbarHeight)
-            let top = max(insets.top, 20)
-            self.image = EditLayout.screenshot(image: image, in: size, top: top, toolbarTop: toolbarY)
-            bubbles = CGRect(x: 10, y: top, width: size.width - 20, height: toolbarY - 8 - top)
+            self.free = free
+            self.image = EditLayout.screenshot(image: image, in: free)
+            bubbles = free.insetBy(dx: 10, dy: 0)
         }
     }
 
@@ -128,37 +146,45 @@ struct FeedbackEditView: View {
             .offset(x: layout.image.minX, y: layout.image.minY)
     }
 
-    func canvasGesture(size: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { value in
-                let a = normalized(value.startLocation, size), b = normalized(value.location, size)
-                let moved = hypot(value.translation.width, value.translation.height) > Self.dragThreshold
-                switch draft.tool {
-                case .comment:
-                    liveRegion = moved && draft.focused == nil ? rect(a, b) : nil
-                case .draw(let tool):
-                    guard moved || liveMarkup != nil else { return }
-                    if tool == .pen {
-                        var shape = liveMarkup ?? FeedbackMarkup(tool: .pen, points: [a])
-                        shape.points.append(b)
-                        liveMarkup = shape
-                    } else {
-                        liveMarkup = FeedbackMarkup(tool: tool, points: [a, b])
-                    }
+    /// Apple Pencil draws with the selected drawing tool, or the pen while
+    /// commenting; a finger uses the selected tool.
+    func canvasGesture(size: CGSize) -> CanvasTouches {
+        CanvasTouches { touch in
+            if touch.isPencil, !pencilSeen { pencilSeen = true }
+            let a = normalized(touch.start, size), b = normalized(touch.location, size)
+            let moved = touch.distance > Self.dragThreshold
+            switch tool(for: touch) {
+            case .comment:
+                liveRegion = moved && draft.focused == nil ? rect(a, b) : nil
+            case .draw(let tool):
+                guard moved || liveMarkup != nil else { return }
+                if tool == .pen {
+                    var shape = liveMarkup ?? FeedbackMarkup(tool: .pen, points: [a])
+                    shape.points.append(b)
+                    liveMarkup = shape
+                } else {
+                    liveMarkup = FeedbackMarkup(tool: tool, points: [a, b])
                 }
             }
-            .onEnded { value in
-                let a = normalized(value.startLocation, size), b = normalized(value.location, size)
-                let moved = hypot(value.translation.width, value.translation.height) > Self.dragThreshold
-                switch draft.tool {
-                case .comment:
-                    if moved { model.draft.drag(from: a, to: b) } else { model.draft.tap(x: a.x, y: a.y) }
-                case .draw:
-                    if let shape = liveMarkup { model.draft.addMarkup(shape) } else { collapse() }
-                }
-                liveRegion = nil
-                liveMarkup = nil
+        } onEnded: { touch in
+            let a = normalized(touch.start, size), b = normalized(touch.location, size)
+            let moved = touch.distance > Self.dragThreshold
+            switch tool(for: touch) {
+            case .comment:
+                if moved { model.draft.drag(from: a, to: b) } else { model.draft.tap(x: a.x, y: a.y) }
+            case .draw:
+                if let shape = liveMarkup { model.draft.addMarkup(shape) } else { collapse() }
             }
+            liveRegion = nil
+            liveMarkup = nil
+        } onCancelled: {
+            liveRegion = nil
+            liveMarkup = nil
+        }
+    }
+
+    func tool(for touch: CanvasTouches.Touch) -> FeedbackDraft.Tool {
+        touch.isPencil && draft.tool == .comment ? .draw(.pen) : draft.tool
     }
 
     func normalized(_ p: CGPoint, _ size: CGSize) -> CGPoint {
@@ -187,14 +213,21 @@ struct FeedbackEditView: View {
     func bubbleFrame(_ index: Int, layout: Layout) -> CGRect {
         let c = draft.comments[index]
         if index == draft.focused {
-            let size = sizes[key(index)] ?? CGSize(width: expandedWidth(layout), height: 132)
+            let size = sizes[key(index)] ?? CGSize(width: expandedWidth(layout), height: 84)
             var anchor = spot(index, layout: layout)
             if let h = c.h { anchor.y += h * layout.image.height }
             return BubbleLayout.frame(anchor: anchor, size: size, in: layout.bubbles)
         }
-        let size = sizes[key(index)] ?? CGSize(width: 30, height: 30)
-        return BubbleLayout.pinned(anchor: spot(index, layout: layout), size: size, inset: CGPoint(x: 15, y: 15), in: layout.bubbles)
+        return pin(index, layout: layout).frame
     }
+
+    /// A closed comment's pin: one corner on its spot, bottom-left unless an edge
+    /// of the screenshot is in the way.
+    func pin(_ index: Int, layout: Layout) -> (frame: CGRect, corner: BubbleLayout.Corner) {
+        BubbleLayout.pin(anchor: spot(index, layout: layout), size: CGSize(width: Self.pinSize, height: Self.pinSize), in: layout.image)
+    }
+
+    static let pinSize: CGFloat = 28
 
     func expandedWidth(_ layout: Layout) -> CGFloat { min(300, layout.bubbles.width) }
 
@@ -205,7 +238,7 @@ struct FeedbackEditView: View {
             if index == draft.focused {
                 expandedBubble(index).frame(width: expandedWidth(layout))
             } else {
-                collapsedBubble(index)
+                collapsedBubble(index, corner: pin(index, layout: layout).corner)
             }
         }
         .fixedSize(horizontal: index != draft.focused, vertical: true)
@@ -213,64 +246,61 @@ struct FeedbackEditView: View {
         .offset(x: frame.minX, y: frame.minY)
     }
 
-    func collapsedBubble(_ index: Int) -> some View {
+    /// A closed comment shows only its number.
+    func collapsedBubble(_ index: Int, corner: BubbleLayout.Corner) -> some View {
         let text = draft.comments[index].text
         return Button {
             model.draft.focus(index)
             editing = model.draft.focused != nil
         } label: {
-            HStack(spacing: 6) {
-                CommentBadge(number: index + 1, size: 20)
-                if !text.isEmpty {
-                    Text(text.replacingOccurrences(of: "\n", with: " "))
-                        .font(.footnote)
-                        .lineLimit(1)
-                        .frame(maxWidth: 150, alignment: .leading)
-                        .foregroundStyle(.primary)
-                }
-            }
-            .padding(.leading, 5)
-            .padding(.trailing, text.isEmpty ? 5 : 10)
-            .padding(.vertical, 5)
-            .background(.regularMaterial, in: Capsule())
-            .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
+            CommentBadge(number: index + 1, size: Self.pinSize, corner: corner)
+                .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Comment \(index + 1)\(text.isEmpty ? "" : ": \(text)")")
         .accessibilityHint("Edit")
     }
 
+    /// The open comment: its text, and down the top-right a menu with Delete
+    /// comment above a checkmark that closes it. Its number shows on the
+    /// screenshot, so the bubble doesn't repeat it.
     func expandedBubble(_ index: Int) -> some View {
-        let region = draft.comments[index].isRegion
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                CommentBadge(number: index + 1, size: 22)
-                Text(region ? "Area" : "Point")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button(role: .destructive) {
-                    model.draft.deleteFocused()
-                } label: {
-                    Image(systemName: "trash")
-                        .frame(width: 32, height: 32)
-                }
-                .accessibilityLabel("Delete comment \(index + 1)")
-            }
-            TextField("What's wrong here?", text: $model.draft.focusedText, axis: .vertical)
-                .lineLimit(1...5)
-                .focused($editing)
-                .submitLabel(.done)
-            HStack {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("Comment \(index + 1)", text: $model.draft.focusedText, axis: .vertical)
+                    .lineLimit(2...5)
+                    .focused($editing)
+                    .submitLabel(.done)
                 if let status = draft.status {
                     Text(status).font(.caption).foregroundStyle(.red)
                 }
-                Spacer()
-                Button("Done") { collapse() }
-                    .font(.subheadline.weight(.semibold))
+            }
+            .padding(.top, 5)
+            VStack(spacing: 4) {
+                Menu {
+                    Button("Delete comment", systemImage: "trash", role: .destructive) {
+                        model.draft.deleteFocused()
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.body.weight(.medium))
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("More for comment \(index + 1)")
+                Button { collapse() } label: {
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 32, height: 32)
+                        .background(Circle().fill(Color.feedbackPin))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Done")
             }
         }
-        .padding(12)
+        .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 16).fill(Color(uiColor: .systemBackground)))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.feedbackPin.opacity(0.5), lineWidth: 1))
         .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
@@ -278,44 +308,32 @@ struct FeedbackEditView: View {
 
     // MARK: Toolbar
 
-    var toolbar: some View {
-        HStack(spacing: 2) {
-            toolbarButton("xmark", label: "Cancel") {
+    @ToolbarContentBuilder
+    var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button(role: .close) {
                 if draft.hasContent || draft.canUndo { confirmDiscard = true } else { model.close() }
             }
-            Divider().frame(height: 26).padding(.horizontal, 2)
-            toolButton(.comment, symbol: "text.bubble", label: "Comment")
-            toolButton(.draw(.pen), symbol: "scribble", label: "Pen")
-            toolButton(.draw(.box), symbol: "rectangle", label: "Box")
-            toolButton(.draw(.redact), symbol: "rectangle.fill", label: "Redact")
-            toolbarButton("arrow.uturn.backward", label: "Undo") { model.draft.undo() }
-                .disabled(!draft.canUndo)
-            Spacer(minLength: 4)
-            Button {
+        }
+        ToolbarItem(placement: .confirmationAction) {
+            Button("Send", systemImage: "paperplane") {
                 collapse()
                 model.goToConfirm()
-            } label: {
-                Text("Send")
-                    .font(.body.weight(.semibold))
-                    .padding(.horizontal, 6)
             }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
+            .buttonStyle(.glassProminent)
             .tint(.feedbackPin)
         }
-        .padding(.horizontal, 8)
-        .glassEffect(.regular, in: Capsule())
-    }
-
-    func toolbarButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .medium))
-                .frame(width: 38, height: 38)
+        ToolbarItemGroup(placement: .bottomBar) {
+            toolButton(.comment, symbol: "text.bubble", label: "Comment")
+            toolButton(.draw(.pen), symbol: ApplePencil.penSymbol(pencil: pencil), label: pencil ? "Pen, or draw with Apple Pencil" : "Pen")
+            toolButton(.draw(.box), symbol: "rectangle", label: "Box")
+            toolButton(.draw(.redact), symbol: "rectangle.fill", label: "Redact")
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.primary)
-        .accessibilityLabel(label)
+        ToolbarSpacer(.fixed, placement: .bottomBar)
+        ToolbarItem(placement: .bottomBar) {
+            Button("Undo", systemImage: "arrow.uturn.backward") { model.draft.undo() }
+                .disabled(!draft.canUndo)
+        }
     }
 
     func toolButton(_ tool: FeedbackDraft.Tool, symbol: String, label: String) -> some View {
@@ -324,14 +342,10 @@ struct FeedbackEditView: View {
             model.draft.select(tool)
             editing = model.draft.focused != nil
         } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(selected ? Color.white : Color.primary)
-                .frame(width: 38, height: 38)
-                .background(Circle().fill(selected ? Color.feedbackPin : .clear))
+            Label(label, systemImage: symbol)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        .tint(selected ? Color.feedbackPin : nil)
+        .foregroundStyle(selected ? Color.feedbackPin : Color.primary)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
