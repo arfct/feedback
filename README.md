@@ -187,6 +187,31 @@ The site's origin and repo have to be in the relay's `PRODUCTS` first. An app wi
 
 Register the GitHub repository and its browser origins in the relay's `vars.PRODUCTS`. A trailing `:*` matches any port on a development origin. Give the relay's filing token access to the repo. Sharing an existing relay also shares its Cloudflare account and GitHub OAuth app; web sign-in requests GitHub's `repo` scope.
 
+### Private origins
+
+`vars.PRODUCTS` is part of the deployed config, so when the config lives in a public repo, every origin in it is public. Any product can keep some of its origins out of the config, such as a staging, VPN or tailnet hostname, by listing them in the optional Worker secret `EXTRA_ORIGINS`. Its value is a JSON object that maps product IDs to extra origins:
+
+```json
+{
+  "web": ["https://staging.internal.example"],
+  "board": ["https://board.tailnet.example"]
+}
+```
+
+1. Register the product in `vars.PRODUCTS` with its repo and any origins that can be public. The secret only adds origins to products that are already registered.
+2. Add the product's private origins to the JSON value in your secret store. One secret holds the private origins of every product, and Cloudflare can't read a secret back, so the secret store keeps the full value.
+3. Set the secret on the Worker with the whole value: `npx wrangler secret put EXTRA_ORIGINS --name <worker>`, then paste the JSON at the prompt. Wrangler deploys a new version with the secret. For a first deployment, include it in the secrets file instead (see the [deployment guide](deploy/README.md)).
+4. Check that a preflight from the new origin is allowed and one from an unlisted origin is refused:
+
+```sh
+for origin in https://board.tailnet.example https://unlisted.example; do
+  curl -s -o /dev/null -w "$origin %{http_code}\n" -X OPTIONS "https://<relay-host>/v1/health" \
+    -H "Origin: $origin" -H 'Access-Control-Request-Method: POST'
+done
+```
+
+The first returns 204 and the second 403. Extra origins match like origins in `PRODUCTS`, including a trailing `:*`. Origins listed for an unregistered product are ignored, and a value that isn't a JSON object adds no origins. Without the secret, the relay uses `PRODUCTS` alone.
+
 ## iOS apps
 
 `apple/FeedbackKit` is the native iOS version of the sheet, as a Swift package. It captures the app's window, lets testers comment and draw on it, and files the report through the same relay. `apple/FeedbackDemo` is a sample app. See [apple/README.md](apple/README.md) for how to add it to an app, its API, the demo's debug hooks and its tests.
