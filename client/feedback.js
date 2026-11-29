@@ -23,7 +23,10 @@ import { pageTheme } from "./page-theme.js";
 // unless the relay says markup, which opens on the pen. mode="pins" or
 // mode="markup" changes only that opening tool, never where a report goes.
 // The local attribute uses the disk-backed local server without GitHub sign-in.
-// Events: `feedback-sent` (detail: { issue, number, title, as, review? }).
+// With a signed-in sender who can push and a product assignee in the relay's
+// settings, holding Send (or right-clicking it) opens a menu: Send, or Send and
+// assign, which files the issue assigned to that login.
+// Events: `feedback-sent` (detail: { issue, number, title, as, review?, assignee?, assigned? }).
 //
 // Types for TypeScript apps are in feedback.d.ts beside this file. The file
 // itself passes `checkJs` with `strict`, so copying it into a TS app is clean.
@@ -52,6 +55,8 @@ const INK = "#ff3b30";
 const NOTE_INK = "#263eb5";
 // A press that moves less than this many CSS pixels is a tap, not a drag.
 const TAP_SLOP = 8;
+// Holding Send this long opens its menu instead of sending.
+const LONG_PRESS_MS = 500;
 const MAX_NOTES = 20;
 const MAX_NOTE_CHARS = 3000;
 
@@ -147,6 +152,12 @@ textarea { box-sizing: border-box; width: 100%; height: 88px; resize: none; font
 .sender { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--fb-muted); font-size: 13px; }
 .sender button { font-size: 13px; }
 .primary { background: var(--fb-accent); color: var(--fb-accent-fg); border-color: var(--fb-accent); padding: 10px; font-weight: 600; }
+/* Long-pressing Send opens its menu above the button. */
+.send { position: relative; display: grid; }
+.send .primary { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.send-menu { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 2; display: grid; gap: 4px; padding: 6px; border: 1px solid var(--fb-line); border-radius: 10px; background: var(--fb-bg); box-shadow: 0 6px 24px rgb(0 0 0 / 0.25); }
+.send-menu button { border: none; text-align: left; }
+.send-menu button:hover, .send-menu button:focus-visible { background: var(--fb-line); }
 .status { margin: 0; font-size: 13px; color: var(--fb-muted); }
 .status:empty { display: none; }
 .done p { margin: 0; }
@@ -215,7 +226,13 @@ const TEMPLATE = `
         </div>
         <ol class="note-list" aria-label="Comments on the screenshot" hidden></ol>
         <p class="status" role="status"></p>
-        <button type="submit" class="primary">Save review</button>
+        <div class="send">
+          <div class="send-menu" role="menu" aria-label="Send options" hidden>
+            <button type="button" role="menuitem" data-action="send"></button>
+            <button type="button" role="menuitem" data-action="send-assign"></button>
+          </div>
+          <button type="submit" class="primary">Save review</button>
+        </div>
         <div class="sender"></div>
       </div>
     </div>
@@ -261,6 +278,19 @@ class FeedbackWidget extends HTMLElement {
   /** A press with the comment tool: a tap until it moves past TAP_SLOP, then a region. @type {{ id: number, x: number, y: number, at: Point, region: Note | null } | null} */
   #press = null;
   #opening = false;
+  /** The login "Send and assign" assigns to, from the relay's settings. @type {string | null} */
+  #assignee = null;
+  /** Whether the signed-in sender can push to the product's repo, from whoami. */
+  #canWrite = false;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  #holdTimer = null;
+  /** Set when a long press opened the menu, so the click that ends the press doesn't send. */
+  #held = false;
+
+  /** Send and assign needs a signed-in sender who can push; the relay checks again. */
+  get #canAssign() {
+    return !this.#local && Boolean(this.#assignee) && this.#canWrite && Boolean(storage.get(this.#tokenKey));
+  }
 
   get #local() { return this.hasAttribute("local"); }
   get #review() {
@@ -323,7 +353,7 @@ class FeedbackWidget extends HTMLElement {
       session.set(this.#draftKey, null);
     }
     const submit = this.#$(".compose .primary");
-    submit.textContent = this.#review ? "Save review" : "Send";
+    submit.textContent = this.#sendLabel;
     submit.disabled = !this.#relay;
     if (!this.#relay) this.#status(this.#local ? "Set the relay to your local feedback server’s loopback URL." : "Set the widget’s relay attribute to the feedback server’s URL.");
     this.#renderSender();
@@ -338,11 +368,30 @@ class FeedbackWidget extends HTMLElement {
   }
 
   close() {
+    this.#closeMenu();
     this.#$("dialog").close();
+  }
+
+  get #sendLabel() { return this.#review ? "Save review" : "Send"; }
+
+  #openMenu() {
+    if (!this.#canAssign || this.#sending) return;
+    const menu = this.#$(".send-menu");
+    menu.querySelector('[data-action="send"]').textContent = this.#sendLabel;
+    menu.querySelector('[data-action="send-assign"]').textContent = `${this.#sendLabel} and assign to @${this.#assignee}`;
+    menu.hidden = false;
+    menu.querySelector('[data-action="send-assign"]').focus({ preventScroll: true });
+  }
+
+  #closeMenu() {
+    if (this.#holdTimer) clearTimeout(this.#holdTimer);
+    this.#holdTimer = null;
+    this.#$(".send-menu").hidden = true;
   }
 
   async #loadSettings() {
     this.#defaultMode = "pins";
+    this.#assignee = null;
     if (this.#local || !this.#relay) return;
     const query = new URLSearchParams({ product: this.getAttribute("product") || "" });
     try {
@@ -350,6 +399,7 @@ class FeedbackWidget extends HTMLElement {
       if (res.ok) {
         const settings = await res.json();
         this.#defaultMode = settings.reviewMode === "markup" ? "markup" : "pins";
+        this.#assignee = typeof settings.assignee === "string" && settings.assignee ? settings.assignee : null;
       }
     } catch { /* Without settings the sheet opens on pins. */ }
   }
@@ -436,6 +486,8 @@ class FeedbackWidget extends HTMLElement {
     this.#sending = false;
     this.#$(".compose .primary").disabled = false;
     this.#$('[data-action="undo"]').disabled = true;
+    this.#closeMenu();
+    this.#held = false;
   }
 
   #bind() {
@@ -453,14 +505,56 @@ class FeedbackWidget extends HTMLElement {
       if (action === "undo") this.#undo();
       if (action === "sign-in") this.#signIn();
       if (action === "sign-out") this.#signOut();
+      if (action === "send" || action === "send-assign") {
+        this.#closeMenu();
+        this.#send(action === "send-assign");
+      }
       if (action === "capture-screen") this.#captureScreen().then((b) => this.#setImage(b)).catch(() => this.#status("The screen wasn't captured."));
     });
     this.#$("form").addEventListener("submit", /** @param {SubmitEvent} e */ (e) => {
       e.preventDefault();
-      this.#send();
+      this.#send(false);
+    });
+    // A tap sends. A long press, a right-click or the context-menu key opens the menu with Send and assign.
+    const submit = this.#$(".compose .primary");
+    submit.addEventListener("pointerdown", /** @param {PointerEvent} e */ (e) => {
+      this.#held = false;
+      if (!this.#canAssign || e.button !== 0) return;
+      this.#holdTimer = setTimeout(() => {
+        this.#holdTimer = null;
+        this.#held = true;
+        this.#openMenu();
+      }, LONG_PRESS_MS);
+    });
+    for (const type of ["pointerup", "pointerleave", "pointercancel"]) {
+      submit.addEventListener(type, () => {
+        if (this.#holdTimer) clearTimeout(this.#holdTimer);
+        this.#holdTimer = null;
+      });
+    }
+    submit.addEventListener("click", /** @param {MouseEvent} e */ (e) => {
+      if (!this.#held) return;
+      this.#held = false;
+      e.preventDefault();
+    });
+    submit.addEventListener("contextmenu", /** @param {MouseEvent} e */ (e) => {
+      if (!this.#canAssign) return;
+      e.preventDefault();
+      this.#openMenu();
+    });
+    // A press anywhere outside the menu and the button closes it.
+    this.#$("dialog").addEventListener("pointerdown", /** @param {PointerEvent} e */ (e) => {
+      const target = /** @type {HTMLElement} */ (e.target);
+      if (!target.closest(".send")) this.#closeMenu();
     });
     // Escape closes an open comment before it closes the sheet.
     this.#$("dialog").addEventListener("cancel", /** @param {Event} e */ (e) => {
+      if (!this.#$(".send-menu").hidden) {
+        e.preventDefault();
+        this.#closeMenu();
+        submit.focus();
+        return;
+      }
       if (this.#editing < 0) return;
       e.preventDefault();
       this.#cancelEditor();
@@ -895,8 +989,10 @@ class FeedbackWidget extends HTMLElement {
     };
   }
 
-  async #send() {
+  /** @param {boolean} assign Send and assign: the relay assigns the issue to the product's assignee. */
+  async #send(assign) {
     if (this.#sending || !this.#relay) return;
+    if (assign && !this.#canAssign) return;
     if (!this.#commitEditor()) return;
     const message = this.#$("#fb-message").value.trim();
     const notes = this.#notes;
@@ -914,6 +1010,7 @@ class FeedbackWidget extends HTMLElement {
       form.set("product", this.getAttribute("product") || "");
       form.set("message", message);
       form.set("meta", JSON.stringify(this.#defaultMeta()));
+      if (assign) form.set("assign", "1");
       const image = await this.#flatten();
       if (!image && notes.length) {
         this.#status("The page image could not be saved. Retry to keep the comment locations.");
@@ -950,8 +1047,8 @@ class FeedbackWidget extends HTMLElement {
     }
   }
 
-  /** @param {{ issue: string, number: number, title?: string, as: string, review?: string, screenshot?: string }} result */
-  #showDone({ issue, number, title, as, review, screenshot }) {
+  /** @param {{ issue: string, number: number, title?: string, as: string, review?: string, screenshot?: string, assignee?: string, assigned?: boolean }} result */
+  #showDone({ issue, number, title, as, review, screenshot, assignee, assigned }) {
     this.#$("dialog").classList.remove("surface", "editing");
     this.#$("dialog").setAttribute("aria-label", "Review saved");
     this.#$(".compose").hidden = true;
@@ -961,7 +1058,11 @@ class FeedbackWidget extends HTMLElement {
       : screenshot === "attachment" ? " Screenshot attached."
       : screenshot === "branch" ? " Screenshot saved in the repository."
       : screenshot === "none" ? " No screenshot was submitted." : "";
-    this.#$(".done-text").textContent = (isLocal ? "Saved for review." : "Sent.") + receipt;
+    const sent = isLocal ? "Saved for review."
+      : assignee && assigned ? `Sent and assigned to @${assignee}.`
+      : assignee ? `Sent. GitHub didn't assign @${assignee}.`
+      : "Sent.";
+    this.#$(".done-text").textContent = sent + receipt;
     const reviewLink = this.#$(".review-link");
     reviewLink.hidden = !review;
     if (review) {
@@ -992,7 +1093,8 @@ class FeedbackWidget extends HTMLElement {
     const login = storage.get(this.#loginKey);
     if (storage.get(this.#tokenKey)) {
       row.innerHTML = `<span></span><button type="button" data-action="sign-out">Sign out</button>`;
-      row.querySelector("span").textContent = login ? `Sending as @${login}` : "Signed in with GitHub";
+      const who = login ? `Sending as @${login}` : "Signed in with GitHub";
+      row.querySelector("span").textContent = this.#canAssign ? `${who}. Hold ${this.#sendLabel} to assign it.` : who;
     } else {
       row.innerHTML = `<span></span><button type="button" data-action="sign-in">Sign in with GitHub</button>`;
       row.querySelector("span").textContent = "Replies reach you through GitHub only when you're signed in.";
@@ -1013,8 +1115,9 @@ class FeedbackWidget extends HTMLElement {
       return;
     }
     if (!res.ok) return;
-    const { login } = await res.json();
+    const { login, canWrite } = await res.json();
     storage.set(this.#loginKey, login);
+    this.#canWrite = canWrite === true;
     this.#renderSender();
   }
 
@@ -1042,6 +1145,8 @@ class FeedbackWidget extends HTMLElement {
   #signOut() {
     storage.set(this.#tokenKey, null);
     storage.set(this.#loginKey, null);
+    this.#canWrite = false;
+    this.#closeMenu();
     this.#renderSender();
   }
 

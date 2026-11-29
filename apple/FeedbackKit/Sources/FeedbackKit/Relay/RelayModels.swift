@@ -12,13 +12,16 @@ public struct FeedbackSettings: Decodable, Equatable, Sendable {
     public var reviewMode: FeedbackReviewMode
     public var webReview: Bool
     public var autoCreateIssues: Bool?
+    /// The login "Send and assign" assigns to; nil when the product offers only Send.
+    public var assignee: String?
 
     public static let `default` = FeedbackSettings(reviewMode: .pins, webReview: true, autoCreateIssues: nil)
 
-    public init(reviewMode: FeedbackReviewMode, webReview: Bool, autoCreateIssues: Bool?) {
+    public init(reviewMode: FeedbackReviewMode, webReview: Bool, autoCreateIssues: Bool?, assignee: String? = nil) {
         self.reviewMode = reviewMode
         self.webReview = webReview
         self.autoCreateIssues = autoCreateIssues
+        self.assignee = assignee
     }
 
     public init(from decoder: any Decoder) throws {
@@ -26,9 +29,10 @@ public struct FeedbackSettings: Decodable, Equatable, Sendable {
         reviewMode = (try? c.decode(FeedbackReviewMode.self, forKey: .reviewMode)) ?? .pins
         webReview = (try? c.decode(Bool.self, forKey: .webReview)) ?? true
         autoCreateIssues = try? c.decode(Bool.self, forKey: .autoCreateIssues)
+        assignee = (try? c.decode(String.self, forKey: .assignee)).flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    enum CodingKeys: String, CodingKey { case reviewMode, webReview, autoCreateIssues }
+    enum CodingKeys: String, CodingKey { case reviewMode, webReview, autoCreateIssues, assignee }
 }
 
 /// What `POST /v1/reports` answers with `201`.
@@ -40,14 +44,20 @@ public struct FeedbackReceipt: Decodable, Equatable, Sendable {
     public var `as`: String
     public var screenshot: String?
     public var review: String?
+    /// Send and assign only: the login the relay asked GitHub to assign.
+    public var assignee: String?
+    /// Send and assign only: false when GitHub filed the issue without the assignee.
+    public var assigned: Bool?
 
-    public init(issue: String, number: Int, title: String? = nil, as filer: String, screenshot: String? = nil, review: String? = nil) {
+    public init(issue: String, number: Int, title: String? = nil, as filer: String, screenshot: String? = nil, review: String? = nil, assignee: String? = nil, assigned: Bool? = nil) {
         self.issue = issue
         self.number = number
         self.title = title
         self.as = filer
         self.screenshot = screenshot
         self.review = review
+        self.assignee = assignee
+        self.assigned = assigned
     }
 
     public var isLocal: Bool { self.as == "local" }

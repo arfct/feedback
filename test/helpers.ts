@@ -20,6 +20,7 @@ export interface ReportInput {
   token?: string;
   origin?: string | null;
   ip?: string;
+  assign?: boolean;
 }
 
 export function report(input: ReportInput = {}): Promise<Response> {
@@ -28,6 +29,7 @@ export function report(input: ReportInput = {}): Promise<Response> {
   form.set("message", input.message ?? "The sort menu doesn't open");
   if (input.image !== null) form.set("image", new File([input.image ?? PNG], "shot.png", { type: input.imageType ?? "image/png" }));
   if (input.meta !== undefined) form.set("meta", JSON.stringify(input.meta));
+  if (input.assign) form.set("assign", "1");
   const headers = new Headers({ "CF-Connecting-IP": input.ip ?? nextAddress() });
   if (input.origin !== null) headers.set("Origin", input.origin ?? MENAGERIE);
   if (input.token) headers.set("Authorization", `token ${input.token}`);

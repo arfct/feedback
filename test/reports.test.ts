@@ -166,7 +166,7 @@ describe("filing", () => {
 describe("settings", () => {
   it("resolves reviewMode from the product, then the owner's defaults, then pins", async () => {
     const res = await SELF.fetch("https://relay.example.test/v1/settings?product=menagerie");
-    expect(await res.json()).toEqual({ reviewMode: "pins", webReview: true });
+    expect(await res.json()).toEqual({ reviewMode: "pins", webReview: true, assignee: "triage-bot" });
     expect((await SELF.fetch("https://relay.example.test/v1/settings?product=nope")).status).toBe(404);
     const env = { ORG_DEFAULTS: JSON.stringify({ "example-owner": { reviewMode: "markup" } }) } as Env;
     const product = { id: "web", repo: "Example-Owner/app", origins: [] };
@@ -181,6 +181,74 @@ describe("settings", () => {
     expect(productSettings(env, product).webReview).toBe(false);
     expect(productSettings(env, { ...product, webReview: true }).webReview).toBe(true);
     expect(productSettings(env, { ...product, repo: "other/app" }).webReview).toBe(true);
+  });
+});
+
+describe("send and assign", () => {
+  const assignedIssue = (assignees: string[]) => () => Response.json({ html_url: `https://github.com/${REPO}/issues/7`, number: 7, assignees: assignees.map((login) => ({ login })) }, { status: 201 });
+
+  it("files and assigns with the sender's token when the sender can push", async () => {
+    const router = new FetchRouter()
+      .json("user", api("/user"), { login: "pusher" })
+      .json("repo", api(`/repos/${REPO}`), repoJson(true))
+      .on("upload", uploads, () => Response.json({ url: ATTACHMENT_URL }, { status: 201 }))
+      .on("label", apiCall("POST", `/repos/${REPO}/labels`), () => Response.json({}, { status: 422 }))
+      .on("issue", apiCall("POST", `/repos/${REPO}/issues`), assignedIssue(["triage-bot"]));
+    const res = await report({ token: "sender-token", assign: true });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ as: "sender", assignee: "triage-bot", assigned: true });
+    expect(router.calls.map(tokenOf).every((t) => t === "token sender-token")).toBe(true);
+    expect(issueBody(router)).toMatchObject({ assignees: ["triage-bot"] });
+  });
+
+  it("reports an assignee GitHub dropped", async () => {
+    const router = new FetchRouter()
+      .json("user", api("/user"), { login: "pusher" })
+      .json("repo", api(`/repos/${REPO}`), repoJson(true))
+      .on("upload", uploads, () => Response.json({ url: ATTACHMENT_URL }, { status: 201 }))
+      .on("label", apiCall("POST", `/repos/${REPO}/labels`), () => Response.json({}, { status: 422 }))
+      .on("issue", apiCall("POST", `/repos/${REPO}/issues`), assignedIssue([]));
+    expect(await (await report({ token: "sender-token", assign: true })).json()).toMatchObject({ assignee: "triage-bot", assigned: false });
+    router.assertAllUsed();
+  });
+
+  it("refuses to assign for an anonymous sender, before anything reaches GitHub", async () => {
+    const router = new FetchRouter();
+    const res = await report({ assign: true });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "assign_needs_sign_in" });
+    expect(router.calls).toHaveLength(0);
+  });
+
+  it("refuses to assign for a sender who can't push, and files nothing", async () => {
+    const router = new FetchRouter()
+      .json("user", api("/user"), { login: "reader" })
+      .json("repo", api(`/repos/${REPO}`), repoJson(false));
+    const res = await report({ token: "reader-token", assign: true });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "assign_needs_write" });
+    expect(router.calls.some((c) => c.url.pathname.endsWith("/issues"))).toBe(false);
+  });
+
+  it("doesn't fall back to the machine account when the sender's filing fails", async () => {
+    const router = new FetchRouter()
+      .json("user", api("/user"), { login: "pusher" })
+      .json("repo", api(`/repos/${REPO}`), repoJson(true))
+      .on("upload", uploads, () => Response.json({ url: ATTACHMENT_URL }, { status: 201 }))
+      .on("label", apiCall("POST", `/repos/${REPO}/labels`), () => Response.json({}, { status: 422 }))
+      .on("issue", apiCall("POST", `/repos/${REPO}/issues`), () => new Response("", { status: 500 }));
+    expect((await report({ token: "sender-token", assign: true })).status).toBe(502);
+    expect(router.calls.map(tokenOf).every((t) => t === "token sender-token")).toBe(true);
+  });
+
+  it("resolves assignee from the product, then the owner's defaults, and drops a value that isn't a login", () => {
+    const env = { ORG_DEFAULTS: { "example-owner": { assignee: "org-bot" } } } as unknown as Env;
+    const product = { id: "web", repo: "Example-Owner/app", origins: [] };
+    expect(productSettings(env, product).assignee).toBe("org-bot");
+    expect(productSettings(env, { ...product, assignee: "product-bot" }).assignee).toBe("product-bot");
+    expect(productSettings(env, { ...product, repo: "other/app" }).assignee).toBeUndefined();
+    expect(productSettings(env, { ...product, assignee: "a b" }).assignee).toBe(undefined);
+    expect(productSettings(env, { ...product, assignee: "-bad" }).assignee).toBe(undefined);
   });
 });
 

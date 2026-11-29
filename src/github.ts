@@ -15,6 +15,8 @@ export interface Issue {
   url: string;
   number: number;
   title: string;
+  /** The logins GitHub kept; it drops an assignee who can't be assigned in the repo. */
+  assignees: string[];
 }
 
 // The attachment upload answers 404 to `Bearer`; `token` works everywhere.
@@ -96,11 +98,12 @@ export async function ensureLabel(token: string, fullName: string, name: string,
   await api(token, `/repos/${fullName}/labels`, { method: "POST", body: JSON.stringify({ name, color }) });
 }
 
-export async function createIssue(token: string, fullName: string, title: string, body: string, labels: string[]): Promise<Issue | null> {
-  const res = await api(token, `/repos/${fullName}/issues`, { method: "POST", body: JSON.stringify({ title, body, labels }) });
+export async function createIssue(token: string, fullName: string, title: string, body: string, labels: string[], assignees: string[] = []): Promise<Issue | null> {
+  const fields = assignees.length ? { title, body, labels, assignees } : { title, body, labels };
+  const res = await api(token, `/repos/${fullName}/issues`, { method: "POST", body: JSON.stringify(fields) });
   if (!res.ok) return null;
-  const issue = (await res.json()) as { html_url: string; number: number };
-  return { url: issue.html_url, number: issue.number, title };
+  const issue = (await res.json()) as { html_url: string; number: number; assignees?: { login: string }[] };
+  return { url: issue.html_url, number: issue.number, title, assignees: (issue.assignees ?? []).map((a) => a.login) };
 }
 
 /** Chunked so a 10 MB image doesn't overflow String.fromCharCode's argument limit. */

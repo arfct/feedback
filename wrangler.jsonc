@@ -16,8 +16,10 @@
     // Per-owner feedback defaults, keyed by lowercase GitHub owner. Every
     // product opens on review (pins) unless its owner or product opts into
     // the drawing sheet with { "reviewMode": "markup" }. Artifact comments on
-    // and triages reviews on GitHub, so its repos skip the web viewer.
-    "ORG_DEFAULTS": { "arfct": { "webReview": false } },
+    // and triages reviews on GitHub, so its repos skip the web viewer. Long-pressing
+    // Send offers "Send and assign" to artifact-agent, whose issue-agent job fixes
+    // issues a member assigns to it.
+    "ORG_DEFAULTS": { "arfct": { "webReview": false, "assignee": "artifact-agent" } },
     // Product ID -> the repo its reports go to and the browser origins allowed
     // to send them. A trailing ":*" matches any port.
     "PRODUCTS": {

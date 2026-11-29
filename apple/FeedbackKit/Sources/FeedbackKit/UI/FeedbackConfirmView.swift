@@ -126,6 +126,11 @@ struct FeedbackConfirmView: View {
                         Spacer()
                         Button("Sign out") { model.signOut() }
                     }
+                    if let assignee = model.assignee, model.canAssign {
+                        Text("Hold Send to assign it to @\(assignee).")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 } else {
                     Button {
                         model.startSignIn()
@@ -192,6 +197,19 @@ struct FeedbackConfirmView: View {
         .buttonBorderShape(.capsule)
         .tint(.feedbackPin)
         .disabled(!model.canSend)
+        // A long press offers Send and assign to a sender who can push.
+        .contextMenu {
+            if let assignee = model.assignee, model.canAssign, model.canSend {
+                Button("Send", systemImage: "paperplane") {
+                    messageFocused = false
+                    Task { await model.send() }
+                }
+                Button("Send and assign to @\(assignee)", systemImage: "person.crop.circle.badge.checkmark") {
+                    messageFocused = false
+                    Task { await model.send(assign: true) }
+                }
+            }
+        }
     }
 }
 
@@ -222,6 +240,11 @@ struct FeedbackSentView: View {
                 .foregroundStyle(Color.feedbackPin)
             Text("Sent.")
                 .font(.title.weight(.semibold))
+            if let assignee = receipt.assignee {
+                Text(receipt.assigned == true ? "Assigned to @\(assignee)." : "GitHub didn't assign @\(assignee).")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
             if let url = URL(string: receipt.issue) {
                 Link(destination: url) {
                     Label(receipt.isLocal ? "Review #\(receipt.number) (local)" : "Issue #\(receipt.number)", systemImage: "arrow.up.right.square")

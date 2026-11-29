@@ -19,13 +19,16 @@ public struct FeedbackReport: Sendable, Equatable {
     public var review: Bool
     public var image: Image?
     public var meta: FeedbackMeta
+    /// Send and assign: sends `assign=1`, and the relay assigns the issue to the product's assignee.
+    public var assign: Bool
 
-    public init(message: String, comments: [FeedbackComment] = [], review: Bool = false, image: Image? = nil, meta: FeedbackMeta = FeedbackMeta()) {
+    public init(message: String, comments: [FeedbackComment] = [], review: Bool = false, image: Image? = nil, meta: FeedbackMeta = FeedbackMeta(), assign: Bool = false) {
         self.message = message
         self.comments = comments
         self.review = review
         self.image = image
         self.meta = meta
+        self.assign = assign
     }
 
     /// Checks the report against the relay's rules and builds its form.
@@ -49,6 +52,7 @@ public struct FeedbackReport: Sendable, Equatable {
         form.add("product", product)
         form.add("message", message)
         form.add("meta", meta.json)
+        if assign { form.add("assign", "1") }
         if pinReview {
             form.add("review", "1")
             form.add("pins", CommentRules.json(comments))

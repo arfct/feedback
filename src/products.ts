@@ -4,6 +4,12 @@ export interface FeedbackSettings {
   autoCreateIssues?: boolean;
   /** Whether pin reviews get the web viewer: its record in the issue, its link comment and the /review pages. */
   webReview: boolean;
+  /**
+   * The GitHub login that "Send and assign" assigns the issue to. Unset means the
+   * sheet offers only Send. Only a signed-in sender who can push gets the choice,
+   * and the assignment is made with that sender's token, never the relay's.
+   */
+  assignee?: string;
 }
 
 export interface ProductConfig extends Partial<FeedbackSettings> {
@@ -86,9 +92,16 @@ export function productSettings(env: Env, product: Product): FeedbackSettings {
   const defaults = typeof env.ORG_DEFAULTS === "string" ? JSON.parse(env.ORG_DEFAULTS) : env.ORG_DEFAULTS;
   const org = defaults && Object.hasOwn(defaults, owner) ? defaults[owner] : undefined;
   const autoCreateIssues = product.autoCreateIssues ?? org?.autoCreateIssues;
+  const assignee = validLogin(product.assignee ?? org?.assignee);
   return {
     ...(autoCreateIssues === undefined ? {} : { autoCreateIssues }),
+    ...(assignee ? { assignee } : {}),
     reviewMode: (product.reviewMode ?? org?.reviewMode) === "markup" ? "markup" : "pins",
     webReview: (product.webReview ?? org?.webReview) !== false,
   };
+}
+
+/** A GitHub login: letters, digits and single hyphens, 39 characters at most. */
+function validLogin(value: unknown): string | undefined {
+  return typeof value === "string" && /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(value) ? value : undefined;
 }
