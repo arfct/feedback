@@ -213,7 +213,7 @@ struct FeedbackEditView: View {
     func bubbleFrame(_ index: Int, layout: Layout) -> CGRect {
         let c = draft.comments[index]
         if index == draft.focused {
-            let size = sizes[key(index)] ?? CGSize(width: expandedWidth(layout), height: 132)
+            let size = sizes[key(index)] ?? CGSize(width: expandedWidth(layout), height: 84)
             var anchor = spot(index, layout: layout)
             if let h = c.h { anchor.y += h * layout.image.height }
             return BubbleLayout.frame(anchor: anchor, size: size, in: layout.bubbles)
@@ -261,15 +261,22 @@ struct FeedbackEditView: View {
         .accessibilityHint("Edit")
     }
 
-    /// The open comment: its text, a menu with Delete comment, and Done. Its
-    /// number shows on the screenshot, so the bubble doesn't repeat it.
+    /// The open comment: its text, and down the top-right a menu with Delete
+    /// comment above a checkmark that closes it. Its number shows on the
+    /// screenshot, so the bubble doesn't repeat it.
     func expandedBubble(_ index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField("Comment \(index + 1)", text: $model.draft.focusedText, axis: .vertical)
-                .lineLimit(1...5)
-                .focused($editing)
-                .submitLabel(.done)
-            HStack(spacing: 8) {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("Comment \(index + 1)", text: $model.draft.focusedText, axis: .vertical)
+                    .lineLimit(2...5)
+                    .focused($editing)
+                    .submitLabel(.done)
+                if let status = draft.status {
+                    Text(status).font(.caption).foregroundStyle(.red)
+                }
+            }
+            .padding(.top, 5)
+            VStack(spacing: 4) {
                 Menu {
                     Button("Delete comment", systemImage: "trash", role: .destructive) {
                         model.draft.deleteFocused()
@@ -277,20 +284,23 @@ struct FeedbackEditView: View {
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.body.weight(.medium))
-                        .frame(width: 32, height: 28)
+                        .frame(width: 32, height: 32)
                         .contentShape(Rectangle())
                 }
                 .foregroundStyle(.secondary)
                 .accessibilityLabel("More for comment \(index + 1)")
-                if let status = draft.status {
-                    Text(status).font(.caption).foregroundStyle(.red)
+                Button { collapse() } label: {
+                    Image(systemName: "checkmark")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 32, height: 32)
+                        .background(Circle().fill(Color.feedbackPin))
                 }
-                Spacer()
-                Button("Done") { collapse() }
-                    .font(.subheadline.weight(.semibold))
+                .buttonStyle(.plain)
+                .accessibilityLabel("Done")
             }
         }
-        .padding(12)
+        .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 16).fill(Color(uiColor: .systemBackground)))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.feedbackPin.opacity(0.5), lineWidth: 1))
         .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
