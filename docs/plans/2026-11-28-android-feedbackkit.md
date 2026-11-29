@@ -15,7 +15,7 @@ The Android counterpart of FeedbackKit (`apple/`): the same sheet, the same rela
 Following the org's iOS-to-Android ports (`android/` with a pure-JVM core and Compose modules):
 
 - `android/core`: pure Kotlin/JVM. Multipart encoding, the draft rules (limits, tap versus drag, focus, undo), bubble and pin placement, edit layout, meta and title building, the relay client and its error mapping, the device-flow polling. JUnit 5 tests, including the `fixtures/` vectors read in place, as `FixtureTests.swift` and `test/fixtures.test.ts` do.
-- `android/feedbackkit`: the Android library. `Feedback.configure(context, product, relay)`, `Feedback.triggers` (`Screenshot` by default, or none), `Feedback.present()` / `dismiss()` / `isPresented`, `Feedback.route`, `FeedbackButton`. The Compose sheet: edit (comment, pen, box, redact, undo; Close and Send), confirm (summary, message, GitHub sign-in through the device flow, Send) and sent. Token storage in `EncryptedSharedPreferences` or the Keystore, one per relay host.
+- `android/feedbackkit`: the Android library. `Feedback.configure(context, product, relay)`, `Feedback.triggers` (`Screenshot` by default, or none), `Feedback.present()` / `dismiss()` / `isPresented`, `Feedback.route`, `FeedbackButton`. The Compose sheet: edit (comment, pen, box, redact, undo; Close and Send), confirm (summary, message, GitHub sign-in through the device flow, Send) and sent. The GitHub token is encrypted with an AES key in the Android Keystore, one per relay host (`EncryptedSharedPreferences` is deprecated).
 - `android/demo`: a sample app like `apple/FeedbackDemo`, registered as product `feedback`, with a debug-only intent hook for scripted states and screenshots.
 
 `meta.platform` is `"Android"`; `meta` carries version, build (versionCode), osVersion, the device model (`Build.MANUFACTURER` and `Build.MODEL`), locale, uptime and route, matching the iOS keys.
@@ -27,6 +27,6 @@ The sheet follows the iOS sheet's structure and red (`#ff3b30`) throughout, in M
 ## Exit test
 
 - `./gradlew :core:test` passes, including every vector in `fixtures/`.
-- On the `magritte-phone` emulator (API 36), a screenshot taken with `adb shell input keyevent KEYCODE_SYSRQ` opens the sheet over the demo; `FeedbackButton` opens it from Settings.
-- A report sent from the emulator to a local relay (`npm run review:local`) arrives with the pins, image and `platform: "Android"` meta.
+- On the `magritte-phone` emulator (API 37), a screenshot taken with `adb shell input keyevent KEYCODE_SYSRQ` or `adb shell input keycombination KEYCODE_POWER KEYCODE_VOLUME_DOWN` fires the screen capture callback and opens the sheet over the demo; `FeedbackButton` opens it from Settings. `adb exec-out screencap` doesn't fire it.
+- A report sent from the emulator to a local relay (`npm run review:local`) arrives with the pins, image and `platform: "Android"` meta. The local server answers only to a loopback `Host`, so the emulator reaches it through `adb reverse tcp:5184 tcp:5184` and `127.0.0.1`, not `10.0.2.2`. It has no `GET /v1/settings`, so the sheet falls back to pins mode there.
 - Screenshots of edit, confirm and sent beside the iOS demo's same states.
