@@ -22,6 +22,10 @@ export type FeedbackSent =
       review?: string;
       screenshot?: "attachment" | "branch" | "missing" | "none";
       reviewLinked?: boolean;
+      /** Send and assign only: the login the relay asked GitHub to assign. */
+      assignee?: string;
+      /** Send and assign only: false when GitHub filed the issue without the assignee. */
+      assigned?: boolean;
     }
   | {
       as: "local";

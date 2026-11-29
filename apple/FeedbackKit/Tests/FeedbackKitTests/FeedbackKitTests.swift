@@ -45,6 +45,19 @@ let relayURL = URL(string: "http://127.0.0.1:5184")!
         #expect(parts.map(\.name) == ["product", "message", "meta"])
     }
 
+    @Test func sendAndAssignAddsAssignAndReadsTheReceipt() async throws {
+        let stub = StubTransport([.init(status: 201, body: #"{"issue":"https://github.com/arfct/menagerie/issues/9","number":9,"as":"sender","assignee":"artifact-agent","assigned":true}"#)])
+        let relay = FeedbackRelay(product: "menagerie", baseURL: relayURL, transport: stub)
+        let receipt = try await relay.send(FeedbackReport(message: "Hi", assign: true), token: "t0ken")
+        #expect(receipt.assignee == "artifact-agent")
+        #expect(receipt.assigned == true)
+        let request = try #require(stub.sent.first)
+        let type = try #require(request.value(forHTTPHeaderField: "Content-Type"))
+        let boundary = String(try #require(type.split(separator: "=").last))
+        let parts = MultipartForm.decode(try #require(request.httpBody), boundary: boundary)
+        #expect(parts.map(\.name) == ["product", "message", "meta", "assign"])
+    }
+
     @Test func mapsAnInvalidToken() async {
         let stub = StubTransport([.init(status: 401, body: #"{"error":"invalid_token","message":"GitHub rejected the token."}"#)])
         let relay = FeedbackRelay(product: "menagerie", baseURL: relayURL, transport: stub)
@@ -83,10 +96,14 @@ let relayURL = URL(string: "http://127.0.0.1:5184")!
         let stub = StubTransport([
             .init(status: 200, body: #"{"reviewMode":"markup","webReview":false}"#),
             .init(status: 200, body: #"{"reviewMode":"something-new"}"#),
+            .init(status: 200, body: #"{"reviewMode":"pins","webReview":false,"assignee":"artifact-agent"}"#),
         ])
         let relay = FeedbackRelay(product: "menagerie", baseURL: relayURL, transport: stub)
         #expect(try await relay.settings() == FeedbackSettings(reviewMode: .markup, webReview: false, autoCreateIssues: nil))
-        #expect(try await relay.settings().reviewMode == .pins)
+        let unknown = try await relay.settings()
+        #expect(unknown.reviewMode == .pins)
+        #expect(unknown.assignee == nil)
+        #expect(try await relay.settings().assignee == "artifact-agent")
         #expect(stub.sent.first?.url?.absoluteString == "http://127.0.0.1:5184/v1/settings?product=menagerie")
     }
 

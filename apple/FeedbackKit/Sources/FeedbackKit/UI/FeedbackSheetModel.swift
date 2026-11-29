@@ -23,6 +23,10 @@ final class FeedbackSheetModel {
     var sending = false
     var error: String?
     var login: String?
+    /// The login Send and assign assigns to, from the relay's settings.
+    var assignee: String?
+    /// Whether the signed-in sender can push to the product's repo, from whoami.
+    var canWrite = false
     var signIn: SignIn = .idle
     var onClose: () -> Void = {}
 
@@ -52,11 +56,13 @@ final class FeedbackSheetModel {
         guard script?.mode == nil else { return }
         if let settings = try? await relay.settings() {
             mode = settings.reviewMode
+            assignee = settings.assignee
             if mode == .markup, draft.comments.isEmpty, draft.markup.isEmpty { draft.tool = .draw(.pen) }
         }
-        if let token = tokens.token(), login == nil, let me = try? await relay.whoami(token: token) {
+        if let token = tokens.token(), let me = try? await relay.whoami(token: token) {
             tokens.save(token: token, login: me.login)
             login = me.login
+            canWrite = me.canWrite
         }
     }
 
@@ -106,8 +112,12 @@ final class FeedbackSheetModel {
 
     var canSend: Bool { draft.hasContent && !sending }
 
-    func send() async {
-        guard !sending else { return }
+    /// Send and assign needs a signed-in sender who can push; the relay checks again.
+    var canAssign: Bool { assignee != nil && signedIn && canWrite }
+
+    /// - Parameter assign: Send and assign: the relay assigns the issue to `assignee`.
+    func send(assign: Bool = false) async {
+        guard !sending, !assign || canAssign else { return }
         sending = true
         error = nil
         defer { sending = false }
@@ -122,15 +132,17 @@ final class FeedbackSheetModel {
             return
         }
         let meta = FeedbackMetaBuilder.current(platform: "iOS", route: route)
-        let report = draft.report(image: encoded, pinMode: mode == .pins, meta: meta)
+        var report = draft.report(image: encoded, pinMode: mode == .pins, meta: meta)
+        report.assign = assign
         let token = tokens.token()
         do {
             let receipt = try await relay.send(report, token: token)
-            log.info("sent number=\(receipt.number, privacy: .public) as=\(receipt.as, privacy: .public) issue=\(receipt.issue, privacy: .public) image=\(encoded.mimeType, privacy: .public) bytes=\(encoded.data.count, privacy: .public) comments=\(report.comments.count, privacy: .public) markup=\(markup.count, privacy: .public) review=\(report.review, privacy: .public)")
+            log.info("sent number=\(receipt.number, privacy: .public) as=\(receipt.as, privacy: .public) issue=\(receipt.issue, privacy: .public) image=\(encoded.mimeType, privacy: .public) bytes=\(encoded.data.count, privacy: .public) comments=\(report.comments.count, privacy: .public) markup=\(markup.count, privacy: .public) review=\(report.review, privacy: .public) assigned=\(receipt.assigned.map(String.init) ?? "-", privacy: .public)")
             withAnimation(.snappy) { step = .sent(receipt) }
         } catch .invalidToken {
             tokens.clear()
             login = nil
+            canWrite = false
             error = FeedbackError.invalidToken.errorDescription
             log.error("send refused: the GitHub sign-in expired; signed out")
         } catch {
@@ -153,6 +165,7 @@ final class FeedbackSheetModel {
                 let me = try? await relay.whoami(token: token)
                 tokens.save(token: token, login: me?.login)
                 login = me?.login ?? "GitHub user"
+                canWrite = me?.canWrite ?? false
                 signIn = .idle
                 log.info("signed in")
             } catch is CancellationError {
@@ -174,6 +187,7 @@ final class FeedbackSheetModel {
     func signOut() {
         tokens.clear()
         login = nil
+        canWrite = false
         log.info("signed out")
     }
 }

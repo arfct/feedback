@@ -10,7 +10,8 @@ export default defineConfig({
           FEEDBACK_GITHUB_TOKEN: "machine-token",
           GITHUB_OAUTH_CLIENT_SECRET: "oauth-secret",
           // Tests cover the relay's defaults, not Artifact's deployment choices.
-          ORG_DEFAULTS: {},
+          // The one owner default lets the tests send and assign.
+          ORG_DEFAULTS: { arfct: { assignee: "triage-bot" } },
         },
       },
     }),

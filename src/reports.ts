@@ -74,17 +74,28 @@ export async function handleReport(request: Request, env: Env): Promise<Response
   // A general message alone, comments alone, or both: one of them must say something.
   if (!message && !review?.pins.length) return failure(400, "bad_message", `Write a message of 1 to ${MAX_MESSAGE} characters or comment on the screenshot.`);
 
-  return file(env, product, message, imageResult, parseMeta(stringField(form, "meta")), sender, review);
+  // Send and assign: filed and assigned by the signed-in sender, so the assignment
+  // carries a person's name. The relay's machine account never assigns.
+  let assignee: string | null = null;
+  if (form.get("assign") === "1") {
+    assignee = productSettings(env, product).assignee ?? null;
+    if (!assignee) return failure(400, "assign_unavailable", "This product has no assignee for Send and assign.");
+    if (!sender) return failure(403, "assign_needs_sign_in", "Sign in with GitHub to send and assign.");
+  }
+
+  return file(env, product, message, imageResult, parseMeta(stringField(form, "meta")), sender, review, assignee);
 }
 
 /** `web` is false when the product keeps its pin reviews on GitHub only: no viewer record and no link comment. */
 interface Review { origin: string; pins: Point[]; web: boolean }
 
-async function file(env: Env, product: Product, message: string, image: Image | null, meta: ReturnType<typeof parseMeta>, sender: Sender | null, review: Review | null): Promise<Response> {
+async function file(env: Env, product: Product, message: string, image: Image | null, meta: ReturnType<typeof parseMeta>, sender: Sender | null, review: Review | null, assignee: string | null): Promise<Response> {
   const senderRepo = sender ? await repo(sender.token, product.repo).catch(() => null) : null;
+  if (assignee && !senderRepo?.canPush) return failure(403, "assign_needs_write", `Only someone who can push to the repository can send and assign. Send without assigning instead.`);
   const plans: { token: string; as: "sender" | "relay" }[] = [];
   if (sender && senderRepo?.canPush) plans.push({ token: sender.token, as: "sender" });
-  if (env.FEEDBACK_GITHUB_TOKEN) plans.push({ token: env.FEEDBACK_GITHUB_TOKEN, as: "relay" });
+  // An assignment is the sender's, so a refused filing doesn't fall back to the machine account.
+  if (env.FEEDBACK_GITHUB_TOKEN && !assignee) plans.push({ token: env.FEEDBACK_GITHUB_TOKEN, as: "relay" });
 
   let stored: Stored | null = null;
 
@@ -109,12 +120,18 @@ async function file(env: Env, product: Product, message: string, image: Image | 
       title(message || review?.pins[0]?.text || "", meta, product.id),
       description,
       [LABEL.name],
+      assignee && plan.as === "sender" ? [assignee] : [],
     );
     if (!issue) continue;
     const upload = stored?.upload ?? "skipped";
-    log({ product: product.id, outcome: "filed", issue: issue.number, upload, as: plan.as });
+    // GitHub files the issue and drops an assignee it can't assign, so the receipt says which happened.
+    const assigned = assignee ? issue.assignees.some((a) => a.toLowerCase() === assignee.toLowerCase()) : null;
+    log({ product: product.id, outcome: "filed", issue: issue.number, upload, as: plan.as, ...(assignee ? { assigned } : {}) });
     const screenshot = upload === "skipped" ? "none" : upload === "none" ? "missing" : upload;
-    const receipt = { issue: issue.url, number: issue.number, title: issue.title, as: plan.as, screenshot };
+    const receipt = {
+      issue: issue.url, number: issue.number, title: issue.title, as: plan.as, screenshot,
+      ...(assignee ? { assignee, assigned } : {}),
+    };
     if (review?.web) {
       // A link comment needs the assigned issue number. Failure must not create a duplicate issue.
       const url = reviewUrl(product.id, issue.number, review.origin);
