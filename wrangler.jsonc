@@ -37,6 +37,11 @@
       "quicksilver": {
         "repo": "arfct/alchemy",
         "origins": []
+      },
+      // Wildcard on the web, iOS and Android; the apps send no Origin.
+      "wildcard": {
+        "repo": "arfct/wildcard",
+        "origins": ["https://wildcard.fyi", "http://localhost:*", "http://127.0.0.1:*"]
       }
     }
   }
