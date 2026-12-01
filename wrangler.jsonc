@@ -33,10 +33,11 @@
         "repo": "arfct/multiplexer",
         "origins": ["http://127.0.0.1:*", "http://localhost:*"]
       },
-      // Quicksilver for iOS, through FeedbackKit; native apps send no Origin.
+      // Quicksilver: the apps send no Origin; the browser extension's options
+      // page sends its id, fixed by the manifest's key.
       "quicksilver": {
         "repo": "arfct/alchemy",
-        "origins": []
+        "origins": ["chrome-extension://nlifmmngdmlfnppamcagphcephbjbanp"]
       },
       // Wildcard on the web, iOS and Android; the apps send no Origin.
       "wildcard": {
