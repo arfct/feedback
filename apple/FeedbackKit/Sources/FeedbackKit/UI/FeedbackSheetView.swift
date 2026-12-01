@@ -1,16 +1,11 @@
-#if canImport(UIKit)
+#if os(iOS) || os(macOS)
 import SwiftUI
-import UIKit
 
 /// The sheet's one colour: ink, pins, controls and the keyboard's return key,
 /// the same red in light and dark mode.
 extension Color {
-    static let feedbackInk = Color(uiColor: .feedbackRed)
+    static let feedbackInk = Color(.sRGB, red: 1, green: 0x3b / 255, blue: 0x30 / 255)
     static let feedbackPin = feedbackInk
-}
-
-extension UIColor {
-    static let feedbackRed = UIColor(red: 1, green: 0x3b / 255, blue: 0x30 / 255, alpha: 1)
 }
 
 /// The drawings, in normalized coordinates, over an image of `size`.
@@ -134,7 +129,7 @@ struct CommentMarkers: View {
 
 /// The screenshot with its drawings and comment markers, at any size.
 struct AnnotatedScreenshot: View {
-    let image: UIImage
+    let image: PlatformImage
     let draft: FeedbackDraft
     var liveMarkup: FeedbackMarkup?
     var liveRegion: CGRect?
@@ -143,9 +138,9 @@ struct AnnotatedScreenshot: View {
     var badges: BadgeMode = .all
 
     var body: some View {
-        Image(uiImage: image)
+        Image(platformImage: image)
             .resizable()
-            .overlay { MarkupLayer(shapes: draft.markup + (liveMarkup.map { [$0] } ?? []), imageWidth: Int(image.size.width * image.scale)) }
+            .overlay { MarkupLayer(shapes: draft.markup + (liveMarkup.map { [$0] } ?? []), imageWidth: image.pixelWidth) }
             .overlay { CommentMarkers(comments: draft.comments, focused: showFocus ? draft.focused : nil, badges: badges, live: liveRegion, badge: badge) }
     }
 }

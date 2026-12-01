@@ -32,10 +32,20 @@ public enum FeedbackMetaBuilder {
         return v.patchVersion > 0 ? "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)" : "\(v.majorVersion).\(v.minorVersion)"
     }
 
-    /// The model identifier, such as `iPhone18,1`. The simulator reports the
+    /// The model identifier, such as `iPhone18,1` or `Mac16,10`. The simulator reports the
     /// model it simulates rather than the Mac's `arm64`.
     public static func deviceModel(environment: [String: String] = ProcessInfo.processInfo.environment) -> String {
         if let simulated = environment["SIMULATOR_MODEL_IDENTIFIER"], !simulated.isEmpty { return simulated }
+        #if os(macOS)
+        // A Mac's machine is only "arm64"; hw.model is the model, such as `Mac16,10`.
+        var size = 0
+        if sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 1 {
+            var model = [CChar](repeating: 0, count: size)
+            if sysctlbyname("hw.model", &model, &size, nil, 0) == 0 {
+                return String(decoding: model.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+            }
+        }
+        #endif
         var info = utsname()
         uname(&info)
         return withUnsafeBytes(of: &info.machine) { raw in

@@ -1,6 +1,5 @@
-#if canImport(UIKit)
+#if os(iOS) || os(macOS)
 import SwiftUI
-import UIKit
 
 /// The sheet's state across its steps: edit, confirm, sent.
 @MainActor @Observable
@@ -8,11 +7,11 @@ final class FeedbackSheetModel {
     enum Step: Equatable { case edit, confirm, sent(FeedbackReceipt) }
     enum SignIn: Equatable { case idle, starting, code(FeedbackDeviceCode), failed(String) }
 
-    let screenshot: UIImage
+    let screenshot: PlatformImage
     let relay: FeedbackRelay
     let tokens: any FeedbackTokenStore
     let route: String?
-    let insets: UIEdgeInsets
+    let insets: PlatformInsets
     /// The display's corner radius in points, at full size.
     let cornerRadius: CGFloat
     let script: FeedbackDebugScript?
@@ -28,11 +27,20 @@ final class FeedbackSheetModel {
     /// Whether the signed-in sender can push to the product's repo, from whoami.
     var canWrite = false
     var signIn: SignIn = .idle
+    /// Asks before closing a sheet that has comments or drawings.
+    var confirmDiscard = false
     var onClose: () -> Void = {}
+
+    /// The report's `meta.platform`.
+    #if os(iOS)
+    static let platform = "iOS"
+    #else
+    static let platform = "macOS"
+    #endif
 
     @ObservationIgnored private var signInTask: Task<Void, Never>?
 
-    init(screenshot: UIImage, relay: FeedbackRelay, tokens: any FeedbackTokenStore, route: String?, insets: UIEdgeInsets, cornerRadius: CGFloat = 0, script: FeedbackDebugScript?) {
+    init(screenshot: PlatformImage, relay: FeedbackRelay, tokens: any FeedbackTokenStore, route: String?, insets: PlatformInsets, cornerRadius: CGFloat = 0, script: FeedbackDebugScript?) {
         self.screenshot = screenshot
         self.relay = relay
         self.tokens = tokens
@@ -108,6 +116,18 @@ final class FeedbackSheetModel {
         onClose()
     }
 
+    /// Close, or Discard? first when there is something to lose. Returns
+    /// whether the sheet may close now.
+    @discardableResult
+    func requestClose() -> Bool {
+        if step == .edit, draft.hasContent || draft.canUndo {
+            confirmDiscard = true
+            return false
+        }
+        signInTask?.cancel()
+        return true
+    }
+
     // MARK: Sending
 
     var canSend: Bool { draft.hasContent && !sending }
@@ -121,7 +141,7 @@ final class FeedbackSheetModel {
         sending = true
         error = nil
         defer { sending = false }
-        let image = screenshot.cgImage
+        let image = screenshot.bitmap
         let markup = draft.markup
         let encoded: FeedbackReport.Image? = await Task.detached(priority: .userInitiated) {
             image.flatMap { FeedbackImageEncoder.encode($0, markup: markup) }
@@ -131,7 +151,7 @@ final class FeedbackSheetModel {
             log.error("send failed: the screenshot could not be encoded")
             return
         }
-        let meta = FeedbackMetaBuilder.current(platform: "iOS", route: route)
+        let meta = FeedbackMetaBuilder.current(platform: Self.platform, route: route)
         var report = draft.report(image: encoded, pinMode: mode == .pins, meta: meta)
         report.assign = assign
         let token = tokens.token()
