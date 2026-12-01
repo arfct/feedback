@@ -1,5 +1,6 @@
-#if canImport(UIKit)
+#if os(iOS) || os(macOS)
 import SwiftUI
+#if os(iOS)
 import UIKit
 
 /// Where the software keyboard's top edge is, in window coordinates; nil when it's down.
@@ -25,6 +26,13 @@ final class KeyboardTracker {
         withAnimation(.snappy) { self.top = top }
     }
 }
+#else
+/// The Mac has no software keyboard to lift the canvas above.
+@MainActor @Observable
+final class KeyboardTracker {
+    let top: CGFloat? = nil
+}
+#endif
 
 /// The edit screen: the screenshot at 90% over the dimmed app, comments as
 /// numbered pins, and the system's bars: Close and Send in the navigation bar,
@@ -35,7 +43,6 @@ struct FeedbackEditView: View {
     @State private var sizes: [String: CGSize] = [:]
     @State private var liveRegion: CGRect?
     @State private var liveMarkup: FeedbackMarkup?
-    @State private var confirmDiscard = false
     /// The part of the screen the bars leave free, in window coordinates.
     @State private var free: CGRect?
     @State private var pencilSeen = false
@@ -61,13 +68,17 @@ struct FeedbackEditView: View {
             }
             .ignoresSafeArea(.keyboard)
             .toolbar { toolbar }
+            #if os(iOS)
             .toolbarVisibility(keyboard.top == nil ? .automatic : .hidden, for: .navigationBar, .bottomBar)
+            #endif
         }
+        #if os(iOS)
         // When the canvas lifts above the keyboard it passes under the status bar.
         .statusBarHidden(keyboard.top != nil)
+        #endif
         .onChange(of: model.draft.focused) { _, focused in editing = focused != nil }
         .onAppear { if draft.focused != nil { editing = true } }
-        .confirmationDialog("Discard this feedback?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+        .confirmationDialog("Discard this feedback?", isPresented: $model.confirmDiscard, titleVisibility: .visible) {
             Button("Discard", role: .destructive) { model.close() }
             Button("Keep editing", role: .cancel) {}
         }
@@ -77,7 +88,7 @@ struct FeedbackEditView: View {
         let focusedFrame = draft.focused.map { bubbleFrame($0, layout: layout) }
         let lift = zip2(focusedFrame, keyboard.top).map { BubbleLayout.lift(for: $0, keyboardTop: $1) } ?? 0
         return ZStack(alignment: .topLeading) {
-            Image(uiImage: model.screenshot)
+            Image(platformImage: model.screenshot)
                 .resizable()
                 .frame(width: layout.size.width, height: layout.size.height)
                 .blur(radius: 24, opaque: true)
@@ -229,6 +240,13 @@ struct FeedbackEditView: View {
 
     static let pinSize: CGFloat = 28
 
+    /// The tools: the bottom bar on iOS, the middle of the window's toolbar on the Mac.
+    #if os(iOS)
+    static let toolsPlacement: ToolbarItemPlacement = .bottomBar
+    #else
+    static let toolsPlacement: ToolbarItemPlacement = .principal
+    #endif
+
     func expandedWidth(_ layout: Layout) -> CGFloat { min(300, layout.bubbles.width) }
 
     @ViewBuilder
@@ -301,7 +319,7 @@ struct FeedbackEditView: View {
             }
         }
         .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 16).fill(Color(uiColor: .systemBackground)))
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color.feedbackBackground))
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.feedbackPin.opacity(0.5), lineWidth: 1))
         .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
     }
@@ -310,11 +328,14 @@ struct FeedbackEditView: View {
 
     @ToolbarContentBuilder
     var toolbar: some ToolbarContent {
+        #if os(iOS)
+        // On the Mac the window's own close button does this.
         ToolbarItem(placement: .cancellationAction) {
             Button(role: .close) {
-                if draft.hasContent || draft.canUndo { confirmDiscard = true } else { model.close() }
+                if model.requestClose() { model.close() }
             }
         }
+        #endif
         ToolbarItem(placement: .confirmationAction) {
             Button("Send", systemImage: "paperplane") {
                 collapse()
@@ -323,14 +344,14 @@ struct FeedbackEditView: View {
             .buttonStyle(.glassProminent)
             .tint(.feedbackPin)
         }
-        ToolbarItemGroup(placement: .bottomBar) {
+        ToolbarItemGroup(placement: Self.toolsPlacement) {
             toolButton(.comment, symbol: "text.bubble", label: "Comment")
             toolButton(.draw(.pen), symbol: ApplePencil.penSymbol(pencil: pencil), label: pencil ? "Pen, or draw with Apple Pencil" : "Pen")
             toolButton(.draw(.box), symbol: "rectangle", label: "Box")
             toolButton(.draw(.redact), symbol: "rectangle.fill", label: "Redact")
         }
-        ToolbarSpacer(.fixed, placement: .bottomBar)
-        ToolbarItem(placement: .bottomBar) {
+        ToolbarSpacer(.fixed, placement: Self.toolsPlacement)
+        ToolbarItem(placement: Self.toolsPlacement) {
             Button("Undo", systemImage: "arrow.uturn.backward") { model.draft.undo() }
                 .disabled(!draft.canUndo)
         }

@@ -1,7 +1,9 @@
-#if canImport(UIKit)
+#if os(iOS) || os(macOS)
 import OSLog
 import SwiftUI
+#if os(iOS)
 import UIKit
+#endif
 
 /// What opens the sheet besides the app's own `Feedback.present()` calls.
 public struct FeedbackTriggers: OptionSet, Sendable {
@@ -10,7 +12,8 @@ public struct FeedbackTriggers: OptionSet, Sendable {
 
     /// The tester takes a screenshot (side button + volume up). The sheet
     /// captures the app's own window right away; it never reads the system
-    /// screenshot and needs no Photos access. On by default.
+    /// screenshot and needs no Photos access. On by default on iOS. macOS
+    /// doesn't tell an app about screenshots, so there it does nothing.
     public static let screenshot = FeedbackTriggers(rawValue: 1 << 0)
 }
 
@@ -34,6 +37,7 @@ public enum Feedback {
     static var observers: [NSObjectProtocol] = []
 
     /// What opens the sheet. Defaults to `[.screenshot]`; set `[]` to open it only from your own UI.
+    /// On macOS no trigger fires: open it with `present()`.
     public static var triggers: FeedbackTriggers = [.screenshot] {
         didSet { log.info("triggers screenshot=\(triggers.contains(.screenshot), privacy: .public)") }
     }
@@ -74,11 +78,13 @@ public enum Feedback {
     }
 
     static func startObserving() {
+        #if os(iOS)
         guard observers.isEmpty else { return }
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: UIApplication.userDidTakeScreenshotNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { trigger(.screenshot, reason: "screenshot") }
         })
+        #endif
     }
 
     static func trigger(_ kind: FeedbackTriggers, reason: String) {
@@ -118,11 +124,13 @@ extension Feedback {
         set { presenter.nextScript = newValue }
     }
 
+    #if os(iOS)
     /// Posts `userDidTakeScreenshotNotification`, which `simctl io screenshot` doesn't.
     public static func simulateScreenshot() {
         log.info("simulating a screenshot")
         NotificationCenter.default.post(name: UIApplication.userDidTakeScreenshotNotification, object: UIApplication.shared)
     }
+    #endif
 }
 
 // MARK: - SwiftUI

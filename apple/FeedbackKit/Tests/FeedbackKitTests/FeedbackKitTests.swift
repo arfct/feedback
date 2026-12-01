@@ -200,6 +200,14 @@ final class Clock: @unchecked Sendable {
         #expect(FeedbackMetaBuilder.deviceModel(environment: ["SIMULATOR_MODEL_IDENTIFIER": "iPhone18,1"]) == "iPhone18,1")
     }
 
+    #if os(macOS)
+    @Test func readsTheMacsModelNotItsArchitecture() {
+        let model = FeedbackMetaBuilder.deviceModel(environment: [:])
+        #expect(model.contains("Mac"))
+        #expect(model != "arm64")
+    }
+    #endif
+
     @Test func dropsUnknownKeysAndCleansValues() {
         let meta = FeedbackMeta(["email": "a@b.c", "route": " /a\n/b ", "build": ""])
         #expect(meta.values == ["route": "/a /b"])

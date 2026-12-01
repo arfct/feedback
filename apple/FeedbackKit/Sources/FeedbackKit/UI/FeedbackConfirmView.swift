@@ -1,6 +1,5 @@
-#if canImport(UIKit)
+#if os(iOS) || os(macOS)
 import SwiftUI
-import UIKit
 
 /// The confirmation step: a summary of the screenshot with its markers and
 /// drawing, the numbered comments, the optional whole-screen message, the
@@ -45,10 +44,10 @@ struct FeedbackConfirmView: View {
                 .padding(.bottom, 8)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
-                .background(Color(uiColor: .systemGroupedBackground).opacity(0.92))
+                .background(Color.feedbackGroupedBackground.opacity(0.92))
             }
         }
-        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .background(Color.feedbackGroupedBackground.ignoresSafeArea())
     }
 
     var header: some View {
@@ -97,7 +96,7 @@ struct FeedbackConfirmView: View {
                 if index < draft.comments.count - 1 { Divider().padding(.leading, 46) }
             }
         }
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.feedbackCellBackground))
     }
 
     var message: some View {
@@ -105,7 +104,7 @@ struct FeedbackConfirmView: View {
             .lineLimit(3...8)
             .focused($messageFocused)
             .padding(14)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color.feedbackCellBackground))
     }
 
     @ViewBuilder
@@ -161,7 +160,7 @@ struct FeedbackConfirmView: View {
                 .accessibilityLabel("Code \(code.userCode.map(String.init).joined(separator: " "))")
             HStack {
                 Button {
-                    UIPasteboard.general.string = code.userCode
+                    FeedbackPasteboard.copy(code.userCode)
                     if let url = URL(string: code.verificationURI) { openURL(url) }
                 } label: {
                     Label("Copy code and open GitHub", systemImage: "arrow.up.forward.app")
@@ -177,7 +176,7 @@ struct FeedbackConfirmView: View {
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.feedbackCellBackground))
     }
 
     var sendButton: some View {
@@ -271,7 +270,7 @@ struct FeedbackSentView: View {
             .padding(.bottom, 12)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .background(Color.feedbackGroupedBackground.ignoresSafeArea())
     }
 }
 #endif

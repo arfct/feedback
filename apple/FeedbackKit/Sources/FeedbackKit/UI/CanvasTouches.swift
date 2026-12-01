@@ -1,4 +1,4 @@
-#if canImport(UIKit)
+#if os(iOS)
 import SwiftUI
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
@@ -83,5 +83,33 @@ enum ApplePencil {
         guard pencil else { return "scribble" }
         return UIImage(systemName: "applepencil.tip") != nil ? "applepencil.tip" : "applepencil"
     }
+}
+#elseif os(macOS)
+import SwiftUI
+
+/// A drag that starts at mouse-down (clicks included), in the view's own
+/// coordinates. The same shape as iOS's, so the edit view uses either.
+struct CanvasTouches: Gesture {
+    struct Touch {
+        var start: CGPoint
+        var location: CGPoint
+        var isPencil: Bool { false }
+        var distance: CGFloat { hypot(location.x - start.x, location.y - start.y) }
+    }
+
+    var onChanged: (Touch) -> Void
+    var onEnded: (Touch) -> Void
+    var onCancelled: () -> Void
+
+    var body: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+            .onChanged { onChanged(Touch(start: $0.startLocation, location: $0.location)) }
+            .onEnded { onEnded(Touch(start: $0.startLocation, location: $0.location)) }
+    }
+}
+
+enum ApplePencil {
+    @MainActor static var likely: Bool { false }
+    static func penSymbol(pencil: Bool) -> String { "scribble" }
 }
 #endif
