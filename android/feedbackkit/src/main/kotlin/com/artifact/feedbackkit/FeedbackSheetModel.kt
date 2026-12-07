@@ -106,6 +106,11 @@ internal class FeedbackSheetModel(
         if (script.sampleSignIn) {
             signIn = SignIn.Code(FeedbackDeviceCode("sample", "WDJB-MJHT", "https://github.com/login/device", 5, 900))
         }
+        script.receipt?.let { r ->
+            Log.i(TAG, "debug script sent number=${r.number} as=${r.filer}")
+            step = Step.Sent(r)
+            return
+        }
         Log.i(TAG, "debug script comments=${draft.comments.size} markup=${draft.markup.size} mode=${mode.raw} signIn=${script.sampleSignIn} autoSend=${script.autoSend}")
         if (script.step == FeedbackDebugScript.Step.Confirm || script.autoSend) {
             if (script.autoSend) delay(1500)

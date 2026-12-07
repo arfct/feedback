@@ -12,39 +12,76 @@ enum class FeedbackReviewMode(val raw: String) {
     Markup("markup"),
 }
 
-data class FeedbackSettings(val reviewMode: FeedbackReviewMode, val webReview: Boolean, val autoCreateIssues: Boolean?) {
+/** Where the relay puts a report, from `GET /v1/settings`. */
+enum class FeedbackDestination(val raw: String) {
+    /** Filed as a GitHub issue on arrival (the default). */
+    GitHub("github"),
+    /** Kept in the relay's inbox until someone on the team accepts it. */
+    Inbox("inbox"),
+}
+
+data class FeedbackSettings(
+    val reviewMode: FeedbackReviewMode,
+    val webReview: Boolean,
+    val autoCreateIssues: Boolean?,
+    /** `"github"` when the relay doesn't say, as on relays from before the inbox. */
+    val destination: FeedbackDestination = FeedbackDestination.GitHub,
+) {
     companion object {
         val DEFAULT = FeedbackSettings(FeedbackReviewMode.Pins, webReview = true, autoCreateIssues = null)
 
         internal fun from(obj: JsonObject): FeedbackSettings {
             val mode = FeedbackReviewMode.entries.firstOrNull { it.raw == JsonText.string(obj["reviewMode"]) } ?: FeedbackReviewMode.Pins
-            return FeedbackSettings(mode, bool(obj["webReview"]) ?: true, bool(obj["autoCreateIssues"]))
+            val destination = FeedbackDestination.entries.firstOrNull { it.raw == JsonText.string(obj["destination"]) } ?: FeedbackDestination.GitHub
+            return FeedbackSettings(mode, bool(obj["webReview"]) ?: true, bool(obj["autoCreateIssues"]), destination)
         }
     }
 }
 
 internal fun bool(value: Any?): Boolean? = (value as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
 
-/** What `POST /v1/reports` answers with `201`. */
+/**
+ * What `POST /v1/reports` answers with `201`. An inbox receipt (`"as": "inbox"`) has no
+ * `issue` yet: `number` is the product's inbox report number and `entry` the entry's id.
+ */
 data class FeedbackReceipt(
-    val issue: String,
+    /** The issue's URL. Null only for an inbox receipt. */
+    val issue: String?,
     val number: Int,
     val title: String? = null,
-    /** `"sender"`, `"relay"` (formerly `"artifact-feedback"`), or `"local"` from the disk server. */
+    /** `"sender"`, `"relay"` (formerly `"artifact-feedback"`), `"local"` from the disk server, or `"inbox"`. */
     val filer: String,
     val screenshot: String? = null,
     val review: String? = null,
+    /** The inbox entry's id, on an inbox receipt. */
+    val entry: String? = null,
 ) {
     val isLocal: Boolean get() = filer == "local"
+    val isInbox: Boolean get() = filer == "inbox"
 
     companion object {
+        /** Decodes a receipt from the relay's JSON text, or null when it isn't one. */
+        fun decode(text: String): FeedbackReceipt? = (JsonText.parse(text) as? JsonObject)?.let(::from)
+
         internal fun from(obj: JsonObject): FeedbackReceipt? {
-            val issue = JsonText.string(obj["issue"]) ?: return null
             val number = JsonText.number(obj["number"])?.toInt() ?: return null
             val filer = JsonText.string(obj["as"]) ?: return null
-            return FeedbackReceipt(issue, number, JsonText.string(obj["title"]), filer, JsonText.string(obj["screenshot"]), JsonText.string(obj["review"]))
+            val issue = JsonText.string(obj["issue"])
+            // Every receipt but an inbox one links its issue.
+            if (issue == null && filer != "inbox") return null
+            return FeedbackReceipt(
+                issue, number, JsonText.string(obj["title"]), filer,
+                JsonText.string(obj["screenshot"]), JsonText.string(obj["review"]), JsonText.string(obj["entry"]),
+            )
         }
     }
+}
+
+/** Sheet copy that changes with the relay's answers, kept here so each line is one edit. */
+object FeedbackCopy {
+    /** The sent screen for an inbox receipt. Draft copy, to be replaced. */
+    fun inboxSent(number: Int): String =
+        "Sent to the team's inbox as report #$number. It becomes a GitHub issue if the team accepts it."
 }
 
 /** GitHub's device-code answer, passed through by `POST /v1/auth/device`. */
