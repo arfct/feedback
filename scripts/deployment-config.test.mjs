@@ -32,7 +32,15 @@ test("manifest keeps release bindings and file paths while using only its own de
   for (const key of ["compatibility_date", "compatibility_flags", "durable_objects", "migrations", "version_metadata"]) {
     assert.deepEqual(output[key], template[key]);
   }
-  assert.equal(output.triggers, undefined);
+  assert.deepEqual(output.triggers, template.triggers);
+  assert.deepEqual(output.r2_buckets, [{ binding: "CAPTURES", bucket_name: "feedback-captures" }]);
+  assert.equal(output.d1_databases[0].binding, "DB");
+  assert.equal(output.d1_databases[0].database_name, "feedback");
+  assert.equal(output.d1_databases[0].database_id, undefined);
+  assert.equal(path.resolve(path.dirname(targetPath), output.d1_databases[0].migrations_dir), path.resolve(path.dirname(templatePath), "migrations"));
+  const withId = generateConfig({ ...manifest, d1DatabaseId: "00000000-0000-4000-8000-000000000000" }, targetPath);
+  assert.equal(withId.d1_databases[0].database_id, "00000000-0000-4000-8000-000000000000");
+  assert.throws(() => generateConfig({ ...manifest, d1DatabaseId: "feedback" }, targetPath), /d1DatabaseId/);
   assert.deepEqual(output.vars, manifest.vars);
   assert.equal(output.name, manifest.worker);
   assert.equal(output.workers_dev, false);

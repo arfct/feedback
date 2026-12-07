@@ -4,6 +4,9 @@ import studioClient from "./generated/studio-client";
 import { handleStudio } from "./studio";
 import client from "./generated/client";
 import reviewPage from "./generated/review-page";
+import inboxPage from "./generated/inbox-page";
+import { useGitHubStub } from "./github";
+import { handleInbox, sweep } from "./inbox";
 import { productSettings, findProduct } from "./products";
 import { handleReview } from "./review";
 import { handleReport } from "./reports";
@@ -22,10 +25,35 @@ function serveClient(bundle: string): Response {
 export { PageReviews } from "./studio";
 export { RateLimiter } from "./ratelimit";
 
+const PAGE_HEADERS = {
+  "Content-Type": "text/html; charset=utf-8",
+  "Cache-Control": "no-store",
+  "Referrer-Policy": "same-origin",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+};
+
+const loopback = (host: string) => host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+
+/**
+ * The local inbox demo's GitHub stand-in. DEV_GITHUB_STUB is honored only when it
+ * names a loopback origin and the request itself arrived on loopback, so a deployed
+ * relay (public hostname) never routes GitHub calls anywhere else even if the
+ * variable were set by mistake.
+ */
+export function githubStub(env: Env, request: Request): string | null {
+  if (!env.DEV_GITHUB_STUB || !URL.canParse(env.DEV_GITHUB_STUB)) return null;
+  const stub = new URL(env.DEV_GITHUB_STUB);
+  if (stub.protocol !== "http:" || !loopback(stub.hostname) || !loopback(new URL(request.url).hostname)) return null;
+  return stub.origin;
+}
+
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const key = `${request.method} ${url.pathname}`;
   if (url.pathname === "/v1/studio" || url.pathname.startsWith("/v1/studio/")) return handleStudio(request, env);
+  if (url.pathname === "/v1/inbox" || url.pathname.startsWith("/v1/inbox/")) return handleInbox(request, env);
   switch (key) {
     case "POST /v1/reports":
       return handleReport(request, env);
@@ -49,16 +77,9 @@ async function route(request: Request, env: Env): Promise<Response> {
       return json(productSettings(env, product), 200, { "Cache-Control": "no-store" });
     }
     case "GET /review":
-      return new Response(reviewPage, {
-        headers: {
-          "Content-Type": "text/html; charset=utf-8",
-          "Cache-Control": "no-store",
-          "Referrer-Policy": "same-origin",
-          "X-Content-Type-Options": "nosniff",
-          "X-Frame-Options": "DENY",
-          "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-        },
-      });
+      return new Response(reviewPage, { headers: PAGE_HEADERS });
+    case "GET /inbox":
+      return new Response(inboxPage, { headers: PAGE_HEADERS });
     case "GET /v1/review":
     case "GET /v1/review/image":
     case "POST /v1/review/events":
@@ -73,11 +94,16 @@ async function route(request: Request, env: Env): Promise<Response> {
 export default {
   async fetch(request, env): Promise<Response> {
     if (request.method === "OPTIONS") return preflight(env, request);
+    useGitHubStub(githubStub(env, request));
     try {
       return withCors(env, request, await route(request, env));
     } catch (e) {
       console.log(JSON.stringify({ event: "error", path: new URL(request.url).pathname, message: e instanceof Error ? e.message : String(e) }));
       return withCors(env, request, failure(502, "upstream_failed", "Something upstream failed. Try again later."));
     }
+  },
+  async scheduled(_controller, env, ctx): Promise<void> {
+    useGitHubStub(null);
+    ctx.waitUntil(sweep(env).then(() => undefined));
   },
 } satisfies ExportedHandler<Env>;

@@ -14,7 +14,7 @@ interface Promotion {
   comments: Comment[];
 }
 
-async function existingIssue(token: string, repo: string, marker: string, startedAt?: string) {
+export async function existingIssue(token: string, repo: string, marker: string, startedAt?: string) {
   const query = new URLSearchParams({ state: "all", per_page: "100" });
   // Repository listing is not dependent on the issue search index. Include a clock-skew margin.
   if (startedAt) query.set("since", new Date(Date.parse(startedAt) - 86400000).toISOString());

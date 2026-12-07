@@ -17,6 +17,8 @@
     "review:local": "node scripts/review-local.mjs",
     "predemo": "npm run build",
     "demo": "node scripts/demo.mjs",
+    "predemo:inbox": "npm run build",
+    "demo:inbox": "node scripts/demo-inbox.mjs",
     "health": "node scripts/check-health.mjs",
     "config:generate": "node scripts/generate-config.mjs"
   },

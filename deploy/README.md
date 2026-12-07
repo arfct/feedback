@@ -25,9 +25,26 @@ The relay files reports from anonymous and read-only senders with a dedicated fi
 
 Copy the example manifest to your deployment repository. Set a unique Worker name, the exact review hostname, OAuth client ID and one entry per product. Each key in `vars.PRODUCTS` is the product ID used by the widget. Give it a GitHub `owner/repo` and the exact app origins, including scheme and port where applicable. An optional `vars.ORG_DEFAULTS` is keyed by lowercase GitHub owner, including personal accounts. Set `reviewMode` (`"pins"` or `"markup"`) and `webReview` (`false` keeps pin reviews on GitHub only, with no web viewer) for the standard sheet, `autoCreateIssues` (a boolean) for the workspace, and `assignee` (a GitHub login) to offer Send and assign to senders who can push. Product values override owner values. The sheet defaults to pins with web review on, and the workspace defaults to manual issue creation. Enable the workspace per product with `workspaceIteration`, for example `"release-1"`. The example selects pins explicitly. [Example manifest](example.json)
 
+### Inbox storage
+
+The relay binds a D1 database `DB` (`feedback`) and an R2 bucket `CAPTURES` (`feedback-captures`) and runs a daily Cron Trigger for the [inbox](../README.md#inbox). They hold data only for products whose `destination` is `"inbox"`, but the bindings are part of every deployment. Give the deploy token **D1 · Edit** and **Workers R2 Storage · Edit** on the account. Create both once, before the first deploy that includes them:
+
+```sh
+npx wrangler d1 create feedback
+npx wrangler r2 bucket create feedback-captures
+```
+
+Put the database ID `wrangler d1 create` prints in the manifest as `d1DatabaseId`. Without it, Wrangler provisions the database or asks for one on deploy. Apply the schema before sending inbox traffic, and again whenever a release adds a file under `migrations/`:
+
+```sh
+npx wrangler d1 migrations apply DB --remote --config "$FEEDBACK_CONFIG"
+```
+
+To be told about new inbox reports, add the optional Worker secret `INBOX_WEBHOOK` to the secrets file in step 4: JSON mapping a lowercase owner to a Discord or Slack incoming webhook URL. Set `destination: "inbox"` on a product, or on `ORG_DEFAULTS.<owner>`, to use the inbox.
+
 ## 2. Generate and inspect the config
 
-Use an absolute manifest path for a separate checkout. Keep the generated config and its paths together until deployment completes. Repeat generation after updating the relay code. This picks up the release's Durable Object binding, migration history and version metadata. The generated config binds only the specified custom domain and uses the manifest's product registrations.
+Use an absolute manifest path for a separate checkout. Keep the generated config and its paths together until deployment completes. Repeat generation after updating the relay code. This picks up the release's Durable Object binding, migration history, D1 and R2 bindings, Cron Trigger and version metadata. The generated config binds only the specified custom domain and uses the manifest's product registrations.
 
 ```sh
 set -euo pipefail
@@ -40,7 +57,7 @@ npm ci
 npm run config:generate -- "$FEEDBACK_MANIFEST" "$FEEDBACK_CONFIG"
 WORKER=$(jq -er '.name' "$FEEDBACK_CONFIG")
 RELAY_HOST=$(jq -er '.routes[0].pattern' "$FEEDBACK_CONFIG")
-jq '{name, routes, workers_dev, preview_urls, durable_objects, migrations, products:(.vars.PRODUCTS|keys)}' "$FEEDBACK_CONFIG"
+jq '{name, routes, workers_dev, preview_urls, durable_objects, migrations, d1_databases, r2_buckets, triggers, products:(.vars.PRODUCTS|keys)}' "$FEEDBACK_CONFIG"
 npm run deploy -- --dry-run
 ```
 
@@ -88,7 +105,7 @@ esac
 
 ## 4. Deploy and verify
 
-For the first production deployment, have the secret store materialize a mode-0600 JSON or dotenv file outside the repository containing the two Worker secrets. Add `EXTRA_ORIGINS` to the same file if a product has origins that shouldn't appear in the manifest; see [Private origins](../README.md#private-origins). Export its absolute path as `RELAY_SECRETS_FILE`. Disable shell tracing while accessing credentials. Upload code and secrets in one deployment. Cloudflare retains existing secrets on subsequent code-only deployments with `npm run deploy`. [Upload secrets alongside code](https://developers.cloudflare.com/workers/configuration/secrets/#upload-secrets-alongside-code)
+For the first production deployment, have the secret store materialize a mode-0600 JSON or dotenv file outside the repository containing the two Worker secrets, plus `INBOX_WEBHOOK` if you use it. Add `EXTRA_ORIGINS` to the same file if a product has origins that shouldn't appear in the manifest; see [Private origins](../README.md#private-origins). Export its absolute path as `RELAY_SECRETS_FILE`. Disable shell tracing while accessing credentials. Upload code and secrets in one deployment. Cloudflare retains existing secrets on subsequent code-only deployments with `npm run deploy`. [Upload secrets alongside code](https://developers.cloudflare.com/workers/configuration/secrets/#upload-secrets-alongside-code)
 
 ```sh
 npm run deploy -- --secrets-file "$RELAY_SECRETS_FILE"

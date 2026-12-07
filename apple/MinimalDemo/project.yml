@@ -1,0 +1,64 @@
+name: MinimalDemo
+options:
+  bundleIdPrefix: com.artifact
+  deploymentTarget:
+    iOS: "26.0"
+    macOS: "26.0"
+  xcodeVersion: "27.2"
+settings:
+  base:
+    DEVELOPMENT_TEAM: TVA9Z8LD95
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+packages:
+  FeedbackKit:
+    path: ../FeedbackKit
+# The smallest app that sends feedback: one screen, one button, product "demo".
+# Both targets build the same sources.
+targets:
+  MinimalDemo-iOS:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.artifact.MinimalDemo
+        PRODUCT_NAME: MinimalDemo
+        TARGETED_DEVICE_FAMILY: "1,2"
+    dependencies:
+      - package: FeedbackKit
+        product: FeedbackKit
+    info:
+      path: Info-iOS.plist
+      properties:
+        CFBundleDisplayName: Minimal Demo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        # FEEDBACK_RELAY and the default point Debug builds at plain http on the loopback.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  MinimalDemo-macOS:
+    type: application
+    platform: macOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.artifact.MinimalDemo
+        PRODUCT_NAME: MinimalDemo
+    dependencies:
+      - package: FeedbackKit
+        product: FeedbackKit
+    info:
+      path: Info-macOS.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true

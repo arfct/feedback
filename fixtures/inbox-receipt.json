@@ -1,0 +1,5 @@
+{
+  "description": "The relay's 201 answer to a report for a product whose destination is \"inbox\": stored in D1 and R2, no GitHub issue yet. Every client decodes it without `issue` and shows the inbox sent state; `number` is the per-product entry number.",
+  "body": { "entry": "0b9f6f3e-6d0a-4c51-9a55-2d5f8f1c7a10", "number": 12, "title": "The sort menu doesn't open", "as": "inbox", "screenshot": "stored" },
+  "expect": { "inbox": true, "number": 12, "issue": null }
+}

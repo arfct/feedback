@@ -26,11 +26,18 @@ import { pageTheme } from "./page-theme.js";
 // With a signed-in sender who can push and a product assignee in the relay's
 // settings, holding Send (or right-clicking it) opens a menu: Send, or Send and
 // assign, which files the issue assigned to that login.
-// Events: `feedback-sent` (detail: { issue, number, title, as, review?, assignee?, assigned? }).
+// Events: `feedback-sent` (detail: { issue, number, title, as, review?, assignee?, assigned? }, or
+// { entry, number, title, as: "inbox", screenshot } when the product keeps reports in the relay's inbox).
 //
 // Types for TypeScript apps are in feedback.d.ts beside this file. The file
 // itself passes `checkJs` with `strict`, so copying it into a TS app is clean.
 
+// Every string the widget's inbox sent state shows. Replace the copy here, in one edit.
+const INBOX_COPY = {
+  label: "Feedback sent",
+  /** @param {number} number @param {boolean} signedIn */
+  sent: (number, signedIn) => signedIn ? `Report ${number}. If it becomes an issue, you are mentioned there.` : `Report ${number}.`,
+};
 
 /** @typedef {{ x: number, y: number }} Point */
 /** A screenshot comment: a point, or a region when it has a size. Normalized 0..1. @typedef {{ x: number, y: number, w?: number, h?: number, text: string }} Note */
@@ -1047,12 +1054,20 @@ class FeedbackWidget extends HTMLElement {
     }
   }
 
-  /** @param {{ issue: string, number: number, title?: string, as: string, review?: string, screenshot?: string, assignee?: string, assigned?: boolean }} result */
+  /** @param {{ issue?: string, number: number, title?: string, as: string, review?: string, screenshot?: string, assignee?: string, assigned?: boolean }} result */
   #showDone({ issue, number, title, as, review, screenshot, assignee, assigned }) {
     this.#$("dialog").classList.remove("surface", "editing");
-    this.#$("dialog").setAttribute("aria-label", "Review saved");
+    this.#$("dialog").setAttribute("aria-label", as === "inbox" ? INBOX_COPY.label : "Review saved");
     this.#$(".compose").hidden = true;
     this.#$(".done").hidden = false;
+    if (as === "inbox") {
+      // Kept by the relay until the team triages it: no issue exists yet, so there is nothing to link.
+      this.#$(".done-text").textContent = "Sent. " + INBOX_COPY.sent(number, Boolean(storage.get(this.#tokenKey)));
+      this.#$(".review-link").hidden = true;
+      this.#$(".issue-link").hidden = true;
+      this.#$(".done .close").focus();
+      return;
+    }
     const isLocal = as === "local";
     const receipt = screenshot === "missing" ? " The screenshot could not be saved."
       : screenshot === "attachment" ? " Screenshot attached."

@@ -226,7 +226,8 @@ private struct DeviceCorners: ViewModifier {
     }
 }
 
-/// After sending: "Sent." and the issue link.
+/// After sending: "Sent." and the issue link, or the inbox text when the
+/// relay kept the report in its inbox.
 struct FeedbackSentView: View {
     let model: FeedbackSheetModel
     let receipt: FeedbackReceipt
@@ -244,7 +245,13 @@ struct FeedbackSentView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            if let url = URL(string: receipt.issue) {
+            if receipt.isInbox {
+                Text(FeedbackCopy.inboxSent(number: receipt.number, signedIn: model.signedIn))
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 32)
+            } else if let url = receipt.issue.flatMap(URL.init(string:)) {
                 Link(destination: url) {
                     Label(receipt.isLocal ? "Review #\(receipt.number) (local)" : "Issue #\(receipt.number)", systemImage: "arrow.up.right.square")
                 }

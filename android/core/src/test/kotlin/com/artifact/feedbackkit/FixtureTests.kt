@@ -3,6 +3,7 @@ package com.artifact.feedbackkit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.int
@@ -159,5 +160,24 @@ class ReportFixtureTests {
         assertTrue(png.contentEquals(fields.getValue("image").data))
         val expect = fixture.getValue("expect").jsonObject
         assertEquals(expect.getValue("title").jsonPrimitive.content, FeedbackTitle.make(report.message, meta["platform"], product))
+    }
+}
+
+class InboxReceiptFixtureTests {
+    private val fixture = Fixtures.json("inbox-receipt.json")
+
+    @Test
+    fun decodesTheInboxReceipt() {
+        val receipt = FeedbackReceipt.from(fixture.getValue("body").jsonObject)
+        assertNotNull(receipt)
+        val expect = fixture.getValue("expect").jsonObject
+        assertEquals(expect.getValue("inbox").jsonPrimitive.content.toBoolean(), receipt!!.isInbox)
+        assertEquals(expect.getValue("number").jsonPrimitive.int, receipt.number)
+        assertTrue(expect.getValue("issue") is JsonNull)
+        assertNull(receipt.issue)
+        val body = fixture.getValue("body").jsonObject
+        assertEquals(body.getValue("entry").jsonPrimitive.content, receipt.entry)
+        assertEquals(body.getValue("title").jsonPrimitive.content, receipt.title)
+        assertEquals(receipt, FeedbackReceipt.decode(body.toString()))
     }
 }

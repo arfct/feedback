@@ -50,8 +50,8 @@ export async function startWeb(url: URL, env: Env): Promise<Response> {
   if (!product) return failure(400, "unknown_product", "Unknown product.");
   const returnUrl = url.searchParams.get("return") ?? "";
   const back = URL.canParse(returnUrl) ? new URL(returnUrl) : null;
-  const reviewPage = back?.origin === new URL(callbackUrl(env, url)).origin && back.pathname === "/review" && !back.username && !back.password && back.searchParams.get("product") === product.id;
-  if (!reviewPage && !returnUrlAllowed(product, returnUrl)) return failure(400, "bad_return", "The return URL isn't one of this product's origins.");
+  const relayPage = back?.origin === new URL(callbackUrl(env, url)).origin && (back.pathname === "/review" || back.pathname === "/inbox") && !back.username && !back.password && back.searchParams.get("product") === product.id;
+  if (!relayPage && !returnUrlAllowed(product, returnUrl)) return failure(400, "bad_return", "The return URL isn't one of this product's origins.");
   const state: State = { product: product.id, returnUrl, nonce: crypto.randomUUID(), expires: Date.now() + STATE_TTL_SECONDS * 1000 };
   const authorize = new URL(AUTHORIZE_URL);
   authorize.search = new URLSearchParams({

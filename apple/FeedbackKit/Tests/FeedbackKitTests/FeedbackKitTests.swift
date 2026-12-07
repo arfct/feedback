@@ -107,6 +107,29 @@ let relayURL = URL(string: "http://127.0.0.1:5184")!
         #expect(stub.sent.first?.url?.absoluteString == "http://127.0.0.1:5184/v1/settings?product=menagerie")
     }
 
+    @Test func readsTheDestination() async throws {
+        let stub = StubTransport([
+            .init(status: 200, body: #"{"reviewMode":"pins","destination":"inbox"}"#),
+            .init(status: 200, body: #"{"reviewMode":"pins","destination":"github"}"#),
+            .init(status: 200, body: #"{"reviewMode":"pins"}"#),
+            .init(status: 200, body: #"{"reviewMode":"pins","destination":"somewhere-new"}"#),
+        ])
+        let relay = FeedbackRelay(product: "demo", baseURL: relayURL, transport: stub)
+        #expect(try await relay.settings().destination == .inbox)
+        #expect(try await relay.settings().destination == .github)
+        #expect(try await relay.settings().destination == nil)
+        #expect(try await relay.settings().destination == nil)
+    }
+
+    @Test func aFiledReceiptStillHasItsIssue() async throws {
+        let stub = StubTransport([.init(status: 201, body: #"{"issue":"https://github.com/arfct/menagerie/issues/9","number":9,"as":"relay"}"#)])
+        let relay = FeedbackRelay(product: "menagerie", baseURL: relayURL, transport: stub)
+        let receipt = try await relay.send(FeedbackReport(message: "Hi"))
+        #expect(receipt.issue == "https://github.com/arfct/menagerie/issues/9")
+        #expect(receipt.entry == nil)
+        #expect(!receipt.isInbox)
+    }
+
     @Test func whoamiSendsTheToken() async throws {
         let stub = StubTransport([.init(status: 200, body: #"{"login":"octocat","canWrite":true}"#)])
         let relay = FeedbackRelay(product: "menagerie", baseURL: relayURL, transport: stub)

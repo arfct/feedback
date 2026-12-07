@@ -6,7 +6,7 @@ import { unstable_readConfig as readConfig } from "wrangler";
 const templatePath = fileURLToPath(new URL("../wrangler.jsonc", import.meta.url));
 
 export function generateConfig(manifest, outputPath) {
-  const { worker, hostname, vars } = manifest;
+  const { worker, hostname, vars, d1DatabaseId } = manifest;
   if (typeof worker !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(worker) || worker.length > 63)
     throw new Error("Set worker to a lowercase Worker name of up to 63 characters.");
   const dnsLabel = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -23,10 +23,21 @@ export function generateConfig(manifest, outputPath) {
         !product.origins.every(origin => typeof origin === "string" && /^https?:\/\//.test(origin)))
       throw new Error(`Configure a GitHub repo and browser origins for product '${id}'.`);
   }
-  if ("FEEDBACK_GITHUB_TOKEN" in vars || "GITHUB_OAUTH_CLIENT_SECRET" in vars)
+  if (d1DatabaseId !== undefined && (typeof d1DatabaseId !== "string" || !/^[0-9a-f-]{36}$/.test(d1DatabaseId)))
+    throw new Error("Set d1DatabaseId to the ID `wrangler d1 create` printed, or leave it out.");
+  if ("DEV_GITHUB_STUB" in vars) throw new Error("DEV_GITHUB_STUB is for `npm run demo:inbox` only.");
+  if ("FEEDBACK_GITHUB_TOKEN" in vars || "GITHUB_OAUTH_CLIENT_SECRET" in vars || "INBOX_WEBHOOK" in vars)
     throw new Error("Supply GitHub credentials as Worker secrets.");
   const template = readConfig({ config: templatePath });
   const outputDir = path.dirname(path.resolve(outputPath));
+  const relative = (file) => path.relative(outputDir, file).split(path.sep).join("/");
+  const templateDir = path.dirname(templatePath);
+  // The inbox destination's storage. Without d1DatabaseId, Wrangler provisions or asks on first deploy.
+  const d1 = template.d1_databases.map((db) => ({
+    ...db,
+    ...(d1DatabaseId ? { database_id: d1DatabaseId } : {}),
+    migrations_dir: relative(path.resolve(templateDir, db.migrations_dir ?? "migrations")),
+  }));
   return {
     name: worker,
     main: path.relative(outputDir, template.main).split(path.sep).join("/"),
@@ -39,6 +50,9 @@ export function generateConfig(manifest, outputPath) {
     version_metadata: template.version_metadata,
     durable_objects: template.durable_objects,
     migrations: template.migrations,
+    d1_databases: d1,
+    r2_buckets: template.r2_buckets,
+    triggers: template.triggers,
     vars,
   };
 }
