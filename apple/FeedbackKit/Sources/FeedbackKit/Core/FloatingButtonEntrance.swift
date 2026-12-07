@@ -2,23 +2,28 @@ import CoreGraphics
 import Foundation
 
 /// How the floating feedback button arrives: it flies in fast from just off
-/// the left or right edge of `area`, ricochets off the sides and the top, falls under gravity,
-/// bounces on the bottom until it stops, and rolls to rest. Then it settles
-/// against the nearer side edge like a dropped button.
+/// the left or right edge of `area`, ricochets off the sides and the top, and falls under a
+/// gravity tilted `tiltDegrees` toward the bottom right: it bounces on the
+/// bottom until it stops and rolls into the bottom-right corner, where it
+/// rests.
 ///
 /// Every speed is scaled to the area, so it plays the same on any screen.
 /// The same rules as Android's `FloatingButtonEntrance`. The area can change
 /// between steps (a rotation): the button stays inside the latest one.
 struct FloatingButtonEntrance {
     static let gravity: CGFloat = 5.0
+    /// How far gravity leans from straight down toward the right.
+    static let tiltDegrees: Double = 15.0
     static let wall: CGFloat = 0.82
     static let floorBounce: CGFloat = 0.5
     static let floorGrip: CGFloat = 0.9
+    /// What a roll into the right wall keeps.
+    static let floorWall: CGFloat = 0.3
     /// Rolling friction, per second.
-    static let roll: Double = 6.0
+    static let roll: Double = 1.0
     /// Below this upward speed off the floor (areas per second) it stops bouncing.
     static let restSpeed: CGFloat = 0.3
-    static let stopSpeed: CGFloat = 0.12
+    static let stopSpeed: CGFloat = 0.3
     static let maxSeconds: Double = 4.0
     static let maxStep: Double = 1.0 / 240
 
@@ -69,13 +74,15 @@ struct FloatingButtonEntrance {
         var x = entered ? min(position.x, maxX) : position.x, y = min(position.y, floor)
         var vx = velocity.dx, vy = velocity.dy
         let onFloor = y >= floor && vy == 0
-        if !onFloor { vy += Self.gravity * area.height * t }
+        let tilt = Self.tiltDegrees * .pi / 180
+        if !onFloor { vy += Self.gravity * area.height * CGFloat(cos(tilt)) * t }
+        vx += Self.gravity * area.height * CGFloat(sin(tilt)) * t
         x += vx * t
         y += vy * t
         if !entered && x >= area.minX && x <= maxX { entered = true }
         if entered {
             if x < area.minX { x = area.minX; vx = -vx * Self.wall; bounces += 1 }
-            if x > maxX { x = maxX; vx = -vx * Self.wall; bounces += 1 }
+            if x > maxX { x = maxX; vx = -vx * (onFloor ? Self.floorWall : Self.wall); bounces += 1 }
         }
         if y < area.minY { y = area.minY; vy = -vy * Self.wall; bounces += 1 }
         if y > floor {
@@ -91,13 +98,14 @@ struct FloatingButtonEntrance {
         if y >= floor && vy == 0 { vx *= CGFloat(exp(-Self.roll * dt)) }
         position = CGPoint(x: x, y: y)
         velocity = CGVector(dx: vx, dy: vy)
-        if (y >= floor && vy == 0 && abs(vx) < Self.stopSpeed * area.width) || elapsed >= Self.maxSeconds {
+        let resting = y >= floor && vy == 0 && x >= maxX && abs(vx) < Self.stopSpeed * area.width
+        if resting || elapsed >= Self.maxSeconds {
             velocity = .zero
             done = true
         }
     }
 
-    /// Where it settles once `done`: the nearer side edge, at the bottom.
+    /// Where it settles once `done`: the bottom of the right edge.
     var placement: FloatingButtonLayout.Placement {
         FloatingButtonLayout.drop(in: area, button: button, origin: position)
     }

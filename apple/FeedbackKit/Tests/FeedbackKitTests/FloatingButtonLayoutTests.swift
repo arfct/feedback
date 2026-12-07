@@ -90,6 +90,8 @@ private struct SplitMix: RandomNumberGenerator {
         #expect(entrance.bounces >= 3)
         #expect(entrance.position.y == area.maxY - button)
         #expect(entrance.placement.fraction == 1)
+        #expect(entrance.position.x == area.maxX - button)
+        #expect(entrance.placement.side == .right)
     }
 
     @Test func aLongFrameDoesNotTunnelThroughAWall() {

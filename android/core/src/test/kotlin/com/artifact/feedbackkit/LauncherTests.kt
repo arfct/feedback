@@ -166,9 +166,11 @@ class FloatingButtonEntranceTests {
         assertEquals(area.maxY - button, entrance.position.y, 1e-9)
     }
 
-    @Test fun settlesOnTheNearerSide() {
-        val entrance = play(3)
-        val left = entrance.position.x + button / 2 < area.midX
-        assertEquals(if (left) Side.Left else Side.Right, entrance.placement().side)
+    @Test fun rollsIntoTheBottomRightCorner() {
+        for (seed in 0 until 50) {
+            val entrance = play(seed)
+            assertEquals(area.maxX - button, entrance.position.x, 1e-9, "seed $seed")
+            assertEquals(Side.Right, entrance.placement().side)
+        }
     }
 }
