@@ -136,7 +136,7 @@ An operator can keep a non-secret deployment manifest in the consuming project o
 
 Two kinds of report still go straight to GitHub on an inbox product: one from a signed-in sender who can push to the product's repo, filed with that sender's token, and Send and assign (`assign=1`), which keeps its rules above.
 
-An inbox report answers `201` with the body in [`fixtures/inbox-receipt.json`](fixtures/inbox-receipt.json): `{ entry, number, title, as: "inbox", screenshot }`, where `screenshot` is `"stored"` or `"none"`. It has no `issue`. The web widget then shows "Sent to the team's inbox as report #N. It becomes a GitHub issue if the team accepts it." and fires `feedback-sent` without `issue`.
+An inbox report answers `201` with the body in [`fixtures/inbox-receipt.json`](fixtures/inbox-receipt.json): `{ entry, number, title, as: "inbox", screenshot }`, where `screenshot` is `"stored"` or `"none"`. It has no `issue`. The web widget then shows "Report N." for an anonymous sender, or "Report N. If it becomes an issue, you are mentioned there." for a signed-in one and fires `feedback-sent` without `issue`.
 
 ### Triage
 

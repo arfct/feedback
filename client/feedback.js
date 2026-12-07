@@ -35,8 +35,8 @@ import { pageTheme } from "./page-theme.js";
 // Every string the widget's inbox sent state shows. Replace the copy here, in one edit.
 const INBOX_COPY = {
   label: "Feedback sent",
-  /** @param {number} number */
-  sent: (number) => `Sent to the team's inbox as report #${number}. It becomes a GitHub issue if the team accepts it.`,
+  /** @param {number} number @param {boolean} signedIn */
+  sent: (number, signedIn) => signedIn ? `Report ${number}. If it becomes an issue, you are mentioned there.` : `Report ${number}.`,
 };
 
 /** @typedef {{ x: number, y: number }} Point */
@@ -1062,7 +1062,7 @@ class FeedbackWidget extends HTMLElement {
     this.#$(".done").hidden = false;
     if (as === "inbox") {
       // Kept by the relay until the team triages it: no issue exists yet, so there is nothing to link.
-      this.#$(".done-text").textContent = INBOX_COPY.sent(number);
+      this.#$(".done-text").textContent = "Sent. " + INBOX_COPY.sent(number, Boolean(storage.get(this.#tokenKey)));
       this.#$(".review-link").hidden = true;
       this.#$(".issue-link").hidden = true;
       this.#$(".done .close").focus();

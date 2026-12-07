@@ -92,8 +92,8 @@ header,.bar { justify-content: space-between }
 "use strict";
 // Every string a person reads on this page. Replace the copy here, in one edit.
 const COPY = {
-  heading: (product) => product + " inbox",
-  pageTitle: (product) => product + " inbox",
+  heading: (product) => product + " · Inbox",
+  pageTitle: (product) => product + " · Inbox",
   signIn: "Sign in with GitHub",
   signOut: "Sign out",
   refresh: "Refresh",
@@ -101,26 +101,27 @@ const COPY = {
   filter: "Show",
   statuses: { new: "New", accepted: "Accepted", declined: "Declined", duplicate: "Duplicate", all: "All" },
   accept: "Accept",
-  acceptInto: "Add to issue…",
+  acceptInto: "Add to issue",
   decline: "Decline",
-  duplicate: "Duplicate of…",
+  duplicate: "Duplicate of",
   reopen: "Reopen",
-  askIssue: "Add this report to which issue number?",
-  askDuplicate: "Duplicate of which report number?",
-  askNote: "Note for the decision (optional)",
-  empty: "No reports here.",
+  askIssue: "Issue number",
+  askDuplicate: "Report number",
+  askNote: "Note (optional)",
+  empty: "",
   loading: "Loading…",
   working: "Saving…",
   noProduct: "Open this page as /inbox?product=<product ID>.",
-  signInFirst: "Sign in with a GitHub account that can push to this product's repository.",
+  signInFirst: "Sign in with GitHub to review reports. Push access to the repository is required.",
   signInFailed: "GitHub sign-in did not finish. Sign in to try again.",
   noScreenshot: "No screenshot, or it was deleted after the retention period.",
-  anonymous: "anonymous",
+  anonymous: "Anonymous",
   comments: (n) => n === 1 ? "1 comment" : n + " comments",
-  acceptedAs: (n) => "Accepted as issue #" + n,
+  acceptedAs: (n) => "Issue #" + n,
   issueLink: "Open the issue",
   decided: (status, who, when) => status + " by " + who + ", " + when,
-  duplicateOf: (n) => "Duplicate of report #" + n,
+  report: (n) => "Report " + n,
+  duplicateOf: (n) => "Duplicate of report " + n,
   note: (text) => "Note: " + text,
   failed: (status) => "The request failed (HTTP " + status + ").",
   details: { version: "Version", build: "Build", platform: "Platform", osVersion: "OS", device: "Device", userAgent: "User agent", locale: "Locale", route: "Route", uptime: "Uptime" },
@@ -188,7 +189,7 @@ async function loadList() {
       const item = el("li");
       const b = el("button");
       b.type = "button";
-      b.append(el("span", "#" + entry.number, "num"), el("span", entry.title, "title"));
+      b.append(el("span", String(entry.number), "num"), el("span", entry.title, "title"));
       const meta = el("span", (entry.sender ? "@" + entry.sender : COPY.anonymous) + " · " + when(entry.created_at) + (entry.comments ? " · " + COPY.comments(entry.comments) : ""), "meta");
       if (entry.status !== "new") meta.prepend(el("span", COPY.statuses[entry.status], "badge"), " ");
       b.append(meta);
@@ -249,7 +250,7 @@ function showEntry(entry) {
   current = entry;
   byId("list-view").hidden = true;
   byId("entry-view").hidden = false;
-  byId("entry-title").textContent = "#" + entry.number + " " + entry.title;
+  byId("entry-title").textContent = COPY.report(entry.number) + ": " + entry.title;
   byId("entry-meta").textContent = (entry.sender ? "@" + entry.sender : COPY.anonymous) + " · " + when(entry.created_at) + " · " + COPY.statuses[entry.status];
   const decision = byId("decision");
   decision.replaceChildren();

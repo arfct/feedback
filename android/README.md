@@ -73,7 +73,7 @@ The sheet is the iOS sheet in Material 3 terms. See [apple/README.md](../apple/R
    - One colour, system red (`#ff3b30`), for ink, pins, Send, the selected tool and links.
    - Up to 20 comments and 3000 characters, like the web sheet.
 3. **Confirm.** The summary, the numbered comments, the message, the sender row and Send, with the same GitHub device-flow sign-in as iOS: "Copy code and open GitHub" copies the code and opens github.com/login/device.
-4. **Sent.** "Sent." and the issue link. When the relay keeps the report in its inbox (`"as": "inbox"`, no `issue`), the sheet shows "Sent to the team's inbox as report #N. It becomes a GitHub issue if the team accepts it." instead of a link. That line is draft copy, in one place: `FeedbackCopy.inboxSent` in `core/.../RelayModels.kt`.
+4. **Sent.** "Sent." and the issue link. When the relay keeps the report in its inbox (`"as": "inbox"`, no `issue`), the sheet shows "Report N." for an anonymous sender, or "Report N. If it becomes an issue, you are mentioned there." for a signed-in one instead of a link. That text is in one place: `FeedbackCopy.inboxSent` in `core/.../RelayModels.kt`.
 
 The relay's `GET /v1/settings` decides the mode (pins or markup), as on iOS. It also reads `destination` (`github` or `inbox`, `github` when absent) into `FeedbackSettings.destination`. The image is a PNG, or a JPEG when the PNG would pass about 9.5 MB. `meta` carries version, build (the versionCode), `platform: "Android"`, osVersion (`Build.VERSION.RELEASE`), the device (`Build.MANUFACTURER` and `Build.MODEL`, e.g. `Google Pixel 9`), locale, uptime and `route`.
 

@@ -246,7 +246,7 @@ struct FeedbackSentView: View {
                     .foregroundStyle(.secondary)
             }
             if receipt.isInbox {
-                Text(FeedbackCopy.inboxSent(number: receipt.number))
+                Text(FeedbackCopy.inboxSent(number: receipt.number, signedIn: model.signedIn))
                     .font(.body)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)

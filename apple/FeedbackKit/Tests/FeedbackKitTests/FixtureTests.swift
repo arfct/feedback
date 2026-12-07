@@ -152,7 +152,8 @@ struct InboxReceiptFixtureTests {
         #expect(receipt.issue == nil)
         #expect(receipt.entry == "0b9f6f3e-6d0a-4c51-9a55-2d5f8f1c7a10")
         #expect(!receipt.isLocal)
-        #expect(FeedbackCopy.inboxSent(number: receipt.number) == "Sent to the team's inbox as report #12. It becomes a GitHub issue if the team accepts it.")
+        #expect(FeedbackCopy.inboxSent(number: receipt.number, signedIn: false) == "Report 12.")
+        #expect(FeedbackCopy.inboxSent(number: receipt.number, signedIn: true) == "Report 12. If it becomes an issue, you are mentioned there.")
     }
 
     @Test func theRelayClientReturnsIt() async throws {

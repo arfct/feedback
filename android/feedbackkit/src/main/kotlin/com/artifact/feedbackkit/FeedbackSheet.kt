@@ -656,7 +656,7 @@ internal fun FeedbackSentScreen(model: FeedbackSheetModel, receipt: FeedbackRece
         val issue = receipt.issue
         if (receipt.isInbox || issue == null) {
             // No issue yet: the report waits in the relay's inbox.
-            Text(FeedbackCopy.inboxSent(receipt.number), fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
+            Text(FeedbackCopy.inboxSent(receipt.number, model.signedIn), fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
         } else {
             TextButton(onClick = { model.openUrl(issue) }) {
                 Text(if (receipt.isLocal) "Review #${receipt.number} (local)" else "Issue #${receipt.number}", fontWeight = FontWeight.Medium, fontSize = 17.sp)

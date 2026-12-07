@@ -79,9 +79,12 @@ data class FeedbackReceipt(
 
 /** Sheet copy that changes with the relay's answers, kept here so each line is one edit. */
 object FeedbackCopy {
-    /** The sent screen for an inbox receipt. Draft copy, to be replaced. */
-    fun inboxSent(number: Int): String =
-        "Sent to the team's inbox as report #$number. It becomes a GitHub issue if the team accepts it."
+    /**
+     * The sent screen for an inbox receipt. A signed-in sender is mentioned in the issue if the
+     * team accepts the report; an anonymous sender hears nothing further, so the line says nothing more.
+     */
+    fun inboxSent(number: Int, signedIn: Boolean): String =
+        if (signedIn) "Report $number. If it becomes an issue, you are mentioned there." else "Report $number."
 }
 
 /** GitHub's device-code answer, passed through by `POST /v1/auth/device`. */

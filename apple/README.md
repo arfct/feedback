@@ -99,7 +99,7 @@ Known limits: `cacheDisplay(in:to:)` doesn't draw Liquid Glass or other vibrancy
    - Signed out, the sender row shows "Sign in with GitHub" and "Replies reach you through GitHub only when you're signed in." Sign-in uses GitHub's device flow through the relay (`/v1/auth/device` and `/v1/auth/device/poll`), honouring `interval` and `slow_down`: the sheet shows the code and opens github.com/login/device.
    - Signed in, it shows "Sending as @login" and Sign out.
    - If the relay answers `401 invalid_token`, the sheet signs out and offers to send without it.
-4. **Sent.** It shows "Sent." and the issue link. When the relay kept the report in its inbox (the receipt's `as` is `"inbox"`, with `entry` and no `issue`), it shows "Sent to the team's inbox as report #N. It becomes a GitHub issue if the team accepts it." instead. That text is a draft and lives in `FeedbackCopy` (`Core/FeedbackCopy.swift`).
+4. **Sent.** It shows "Sent." and the issue link. When the relay kept the report in its inbox (the receipt's `as` is `"inbox"`, with `entry` and no `issue`), it shows "Report N." for an anonymous sender, or "Report N. If it becomes an issue, you are mentioned there." for a signed-in one instead. That text lives in `FeedbackCopy` (`Core/FeedbackCopy.swift`).
 
 `FeedbackReceipt.issue` is optional: an inbox receipt has none. `FeedbackReceipt.isInbox` tells the two apart. `FeedbackSettings.destination` is `.github`, `.inbox`, or nil when the relay doesn't send it.
 
