@@ -53,7 +53,9 @@ The library's manifest adds `INTERNET` and `DETECT_SCREEN_CAPTURE`. Both are nor
 | | |
 |---|---|
 | `Feedback.configure(context, product, relay, tokenStore)` | Call once, from `Application.onCreate`. `relay` defaults to `FeedbackRelay.DEFAULT_URL` (https://feedback.artifact.com). It registers activity lifecycle callbacks to follow the resumed activity. The GitHub token is kept encrypted with an Android Keystore key, one per relay host, unless you pass your own `FeedbackTokenStore`. |
-| `Feedback.triggers` | What opens the sheet by itself. `setOf(FeedbackTrigger.Screenshot)` by default: taking a screenshot in the app opens it, on Android 14 (API 34) and up. Set `emptySet()` to open it only from your own UI. |
+| `Feedback.triggers` | The ways in the app offers. `setOf(FeedbackTrigger.Screenshot, FeedbackTrigger.Shake)` by default: a screenshot in the app opens the sheet (Android 14, API 34, and up), and a shake puts the floating feedback button over the app. Set `emptySet()` to open the sheet only from your own UI. Testers can turn either off for themselves in Feedback settings; `Feedback.activeTriggers` is what's left. |
+| `Feedback.showButton()`, `hideButton()`, `isButtonShown` | The floating feedback button, as a shake shows it. |
+| `Feedback.presentSettings()` | Opens Feedback settings: the tester's ways in, the floating button, the GitHub sign-in, and the product and relay. |
 | `Feedback.screenshotTriggerAvailable` | Whether this device can report screenshots (API 34+). Below that, offer `FeedbackButton` or `present()`. |
 | `Feedback.present()` / `dismiss()` / `isPresented` | Open the sheet from your own button or gesture. It captures the resumed activity's window first. |
 | `Feedback.screenCornerRadius` | The screen's corner radius in dp, used to round the screenshot on the sheet. `null` (the default) reads it from the display (`Display.getRoundedCorner`, API 31+); older devices get square corners. |
@@ -65,6 +67,7 @@ The library's manifest adds `INTERNET` and `DETECT_SCREEN_CAPTURE`. Both are nor
 
 The sheet is the iOS sheet in Material 3 terms. See [apple/README.md](../apple/README.md) for the full behaviour; the differences are below.
 
+0. **Shake.** With `Shake` on, the accelerometer is read while an activity is resumed (no permission). A shake is at least half the samples over 13 m/s² across a quarter to half a second; walking and setting the phone down don't count (`ShakeDetector`, tested in `core`). It shows a round red chat button over the app, added to the resumed activity's decor view, so it needs no overlay permission and follows the tester between activities. It drags anywhere, settles against the nearer side edge (or the one it's flung at), and keeps its edge and height across launches. Tapping it grows it into a menu: Take screenshot (the flow below, with the button hidden for the capture), Feedback settings, and Hide button. The button stays until it's hidden.
 1. **Capture.** On a screenshot (`Activity.registerScreenCaptureCallback`), or on `present()`, the resumed activity's window is copied with `PixelCopy` before anything of the sheet is drawn. The sheet opens in a full-screen dialog window above the activity. Below API 34 there is no screenshot trigger: the only signal there is a MediaStore observer, which needs a photo-access prompt.
 2. **Edit.** The screenshot fills the space the system bars and the sheet's bars leave free, keeping its aspect, over a blurred, dimmed copy of the app, with the display's corner radius scaled to the size it's drawn at. The uploaded image is never rounded. The top app bar holds Close and Send (a paper plane); the bottom bar holds Comment, pen, box, redact and Undo. The bars hide while the keyboard is up, and the keyboard never resizes the sheet: when it would cover the open comment, the canvas moves up.
    - With Comment selected, a tap places a numbered pin and a drag a numbered region. A closed comment shows only its number, as a pin with one square corner on its spot, kept inside the screenshot near the edges. Tapping it opens it, with a ⋮ menu holding Delete comment, and a check that closes it. Back closes an open comment, then asks before discarding.
@@ -124,6 +127,9 @@ adb logcat -s FeedbackKit FeedbackDemo
 | `feedback_tab` | `today`, `trips` or `settings`. |
 | `feedback_open=1` | Opens the sheet once the first screen is up. |
 | `feedback_simulate_screenshot=1` | Opens it through the screenshot trigger's path instead. |
+| `feedback_shake=1` | Runs the shake trigger, which shows the floating button. On an emulator, `adb emu sensor set acceleration 18:3:9.8` alternated with `-18:3:9.8` every 50 ms for a second is a real shake. |
+| `feedback_button=menu` | Shows the floating button with its menu open. |
+| `feedback_settings=1` | Opens Feedback settings. |
 | `feedback_sample` | Preloads comments and drawings. `pins` is a point plus a region, with the region's bubble open and the keyboard up; `pins-collapsed` is the same with both closed; `markup` is a box, a pen stroke and a redaction; `all` is both; `edges` puts a pin in each anchoring case. |
 | `feedback_mode` | `pins` or `markup`, instead of asking the relay. |
 | `feedback_step=confirm` | Opens on the confirmation step. |

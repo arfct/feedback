@@ -1,0 +1,108 @@
+package com.artifact.feedbackkit
+
+import com.artifact.feedbackkit.FloatingButtonLayout.Placement
+import com.artifact.feedbackkit.FloatingButtonLayout.Side
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.math.sin
+
+class ShakeTests {
+    private val ms = 1_000_000L
+    private val gravity = 9.81
+
+    /** Samples every 20 ms (the sensor's game rate) from [start] for [duration] ms. */
+    private fun ShakeDetector.feed(start: Long, duration: Long, value: (Long) -> Triple<Double, Double, Double>): Long? {
+        var t = start
+        while (t <= start + duration) {
+            val (x, y, z) = value(t)
+            if (add(t * ms, x, y, z)) return t
+            t += 20
+        }
+        return null
+    }
+
+    private fun shake(t: Long) = Triple(18.0 * sin(t / 40.0), 4.0, gravity)
+
+    @Test
+    fun aFirmShakeCountsOnce() {
+        val detector = ShakeDetector()
+        val first = detector.feed(0, 800, ::shake)
+        assertTrue(first != null && first in 250..520, "shake at $first")
+        // The rest of the same shake falls in the cooldown.
+        assertEquals(null, detector.feed(first!! + 20, 700, ::shake))
+    }
+
+    @Test
+    fun aSecondShakeAfterTheCooldownCounts() {
+        val detector = ShakeDetector()
+        val first = detector.feed(0, 800, ::shake)!!
+        assertTrue(detector.feed(first + 1100, 800, ::shake) != null)
+    }
+
+    @Test
+    fun restingAndWalkingDoNot() {
+        val detector = ShakeDetector()
+        assertEquals(null, detector.feed(0, 3000) { Triple(0.1, 0.2, gravity) })
+        // Walking: about 2 steps a second, peaks near 12 m/s².
+        assertEquals(null, detector.feed(3000, 3000) { t -> Triple(1.0, 2.0, gravity + 2.5 * sin(t / 80.0)) })
+    }
+
+    @Test
+    fun oneJoltDoesNot() {
+        val detector = ShakeDetector()
+        // Setting the phone down hard: 100 ms of spikes, then rest.
+        assertEquals(null, detector.feed(0, 1000) { t -> if (t < 100) Triple(0.0, 0.0, 30.0) else Triple(0.0, 0.0, gravity) })
+    }
+}
+
+class FloatingButtonLayoutTests {
+    private val area = Rect(16.0, 40.0, 368.0, 720.0) // 400 x 800 less margins and bars
+    private val button = 56.0
+
+    @Test
+    fun restsAgainstAnEdgeAtItsFraction() {
+        val rest = FloatingButtonLayout.origin(area, button, Placement.DEFAULT)
+        assertEquals(328.0, rest.x)
+        assertEquals(40.0 + 664.0 * 2 / 3, rest.y, 1e-9)
+        assertEquals(Point(16.0, 40.0), FloatingButtonLayout.origin(area, button, Placement(Side.Left, 0.0)))
+        assertEquals(Point(16.0, 704.0), FloatingButtonLayout.origin(area, button, Placement(Side.Left, 1.5)))
+    }
+
+    @Test
+    fun dropsOnTheNearerEdge() {
+        val left = FloatingButtonLayout.drop(area, button, Point(100.0, 372.0))
+        assertEquals(Side.Left, left.side)
+        assertEquals(0.5, left.fraction, 1e-9)
+        assertEquals(Side.Right, FloatingButtonLayout.drop(area, button, Point(220.0, 372.0)).side)
+    }
+
+    @Test
+    fun aFlingWinsOverTheNearerEdge() {
+        assertEquals(Side.Right, FloatingButtonLayout.drop(area, button, Point(40.0, 300.0), velocityX = 1500.0).side)
+        assertEquals(Side.Left, FloatingButtonLayout.drop(area, button, Point(300.0, 300.0), velocityX = -1500.0).side)
+        assertEquals(Side.Left, FloatingButtonLayout.drop(area, button, Point(40.0, 300.0), velocityX = 900.0).side)
+    }
+
+    @Test
+    fun dropsOffscreenComeBackInside() {
+        val placement = FloatingButtonLayout.drop(area, button, Point(-200.0, 2000.0))
+        assertEquals(Placement(Side.Left, 1.0), placement)
+    }
+
+    @Test
+    fun theMenuGrowsFromTheButton() {
+        val menu = Size(240.0, 180.0)
+        // Lower right: keeps the right and bottom edges.
+        val low = FloatingButtonLayout.menu(area, button, Point(328.0, 600.0), menu)
+        assertEquals(Rect(144.0, 476.0, 240.0, 180.0), low)
+        // Upper left: keeps the left and top edges.
+        val high = FloatingButtonLayout.menu(area, button, Point(16.0, 60.0), menu)
+        assertEquals(Rect(16.0, 60.0, 240.0, 180.0), high)
+        // Near the top, growing down past nothing; near the bottom it stays inside.
+        val clamped = FloatingButtonLayout.menu(area, button, Point(16.0, 704.0), Size(240.0, 900.0))
+        assertTrue(area.contains(clamped))
+        assertFalse(clamped.height > area.height)
+    }
+}

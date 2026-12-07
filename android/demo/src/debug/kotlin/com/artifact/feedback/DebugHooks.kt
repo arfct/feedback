@@ -34,6 +34,9 @@ import kotlin.math.sin
  * - feedback_sample_signin=1: the device-code sign-in state with a made-up code (no request).
  * - feedback_autosend=1: goes to the confirmation step and sends.
  * - feedback_corner: the screen's corner radius in dp, where the emulator reports none.
+ * - feedback_shake=1: runs the shake trigger, which shows the floating button.
+ * - feedback_button=menu: shows the floating button with its menu open.
+ * - feedback_settings=1: opens Feedback settings.
  */
 object DebugHooks {
     private const val TAG = "FeedbackDemo"
@@ -48,6 +51,17 @@ object DebugHooks {
         }
         extra("feedback_corner")?.toFloatOrNull()?.let { Feedback.screenCornerRadius = it }
         extra("feedback_tab")?.let { name -> DemoTab.entries.firstOrNull { it.route == name }?.let(selectTab) }
+        val shake = flag("feedback_shake")
+        val buttonMenu = extra("feedback_button") == "menu"
+        val settings = flag("feedback_settings")
+        if (shake || buttonMenu || settings) {
+            Log.i(TAG, "hooks shake=$shake button=${extra("feedback_button") ?: "-"} settings=$settings")
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (shake) Feedback.simulateShake()
+                if (buttonMenu) Feedback.openButtonMenu()
+                if (settings) Feedback.presentSettings()
+            }, 1500)
+        }
         val open = flag("feedback_open")
         val simulate = flag("feedback_simulate_screenshot")
         if (!open && !simulate) return

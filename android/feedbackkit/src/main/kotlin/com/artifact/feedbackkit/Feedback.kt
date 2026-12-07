@@ -15,6 +15,15 @@ enum class FeedbackTrigger {
      * screenshot and needs no photo access. On by default; does nothing below API 34.
      */
     Screenshot,
+
+    /**
+     * The tester shakes the phone. It doesn't open the sheet: it puts the
+     * floating feedback button over the app, which stays until it's hidden.
+     * Tapping the button opens its menu: take a screenshot (the sheet, as
+     * from [Feedback.present]), Feedback settings, or hide the button. Uses
+     * the accelerometer, which needs no permission. On by default.
+     */
+    Shake,
 }
 
 internal const val TAG = "FeedbackKit"
@@ -35,14 +44,23 @@ object Feedback {
     internal var configuration: Configuration? = null
     internal val presenter = FeedbackPresenter()
     internal val tracker = ActivityTracker()
+    internal val button = FloatingButtonController()
 
-    /** What opens the sheet. Defaults to `Screenshot`; set it empty to open the sheet only from your own UI. */
-    var triggers: Set<FeedbackTrigger> = setOf(FeedbackTrigger.Screenshot)
+    /**
+     * The ways in the app offers. Defaults to `Screenshot` and `Shake`; set it
+     * empty to open the sheet only from your own UI. Testers can turn either
+     * off for themselves in Feedback settings ([activeTriggers]).
+     */
+    var triggers: Set<FeedbackTrigger> = setOf(FeedbackTrigger.Screenshot, FeedbackTrigger.Shake)
         set(value) {
             field = value
-            Log.i(TAG, "triggers screenshot=${FeedbackTrigger.Screenshot in value}")
+            Log.i(TAG, "triggers screenshot=${FeedbackTrigger.Screenshot in value} shake=${FeedbackTrigger.Shake in value}")
             tracker.refresh()
         }
+
+    /** [triggers] less the ones the tester turned off in Feedback settings. */
+    val activeTriggers: Set<FeedbackTrigger>
+        get() = configuration?.let { triggers - FeedbackPreferences.disabledTriggers(it.app) } ?: triggers
 
     /** The app's current screen, sent as the report's `route`, such as `/settings`. */
     var route: (() -> String?)? = null
@@ -55,6 +73,12 @@ object Feedback {
 
     /** Whether a screenshot can open the sheet on this device: Android 14 (API 34) and up. */
     val screenshotTriggerAvailable: Boolean get() = Build.VERSION.SDK_INT >= 34
+
+    /** Whether a shake can show the feedback button: the device has an accelerometer. */
+    val shakeTriggerAvailable: Boolean get() = tracker.shake?.available == true
+
+    /** Whether the floating feedback button is over the app. */
+    val isButtonShown: Boolean get() = button.shown
 
     /**
      * Sets the product id the relay files under (a key of its `PRODUCTS`) and
@@ -72,8 +96,9 @@ object Feedback {
     ) {
         val app = context.applicationContext as Application
         configuration = Configuration(app, FeedbackRelay(product, relay), tokenStore ?: KeystoreTokenStore(app, relay))
+        button.loadPlacement(app)
         tracker.install(app)
-        Log.i(TAG, "configured product=$product relay=$relay screenshotTrigger=$screenshotTriggerAvailable")
+        Log.i(TAG, "configured product=$product relay=$relay screenshotTrigger=$screenshotTriggerAvailable shakeTrigger=$shakeTriggerAvailable")
     }
 
     /** Captures the current activity's window and opens the sheet over it. */
@@ -84,13 +109,41 @@ object Feedback {
     @JvmStatic
     fun dismiss() = presenter.dismiss()
 
+    /** Puts the floating feedback button over the app, as a shake does. */
+    @JvmStatic
+    fun showButton() = button.show()
+
+    /** Takes the floating feedback button away until the next shake or [showButton]. */
+    @JvmStatic
+    fun hideButton() = button.hide()
+
+    /**
+     * Opens Feedback settings: which ways in are on for this tester, the
+     * floating button, the GitHub sign-in, and the product and relay.
+     */
+    @JvmStatic
+    fun presentSettings() {
+        val config = configuration ?: run {
+            Log.e(TAG, "Feedback.presentSettings() before Feedback.configure(context, product)")
+            return
+        }
+        val activity = currentActivity ?: run {
+            Log.e(TAG, "no resumed activity to show settings over")
+            return
+        }
+        FeedbackSettingsPresenter.present(activity, config)
+    }
+
     internal fun trigger(kind: FeedbackTrigger, reason: String) {
-        if (kind !in triggers) return
+        if (kind !in activeTriggers) return
         if (presenter.isPresenting) {
             Log.i(TAG, "$reason ignored: the sheet is already open")
             return
         }
-        presenter.present(reason)
+        when (kind) {
+            FeedbackTrigger.Screenshot -> presenter.present(reason)
+            FeedbackTrigger.Shake -> button.show()
+        }
     }
 
     internal val currentActivity: Activity? get() = tracker.current
@@ -109,6 +162,17 @@ object Feedback {
         Log.i(TAG, "simulating a screenshot")
         trigger(FeedbackTrigger.Screenshot, "simulated screenshot")
     }
+
+    /** Runs the shake trigger as if the accelerometer had reported one, for scripts. */
+    @FeedbackDebugApi
+    fun simulateShake() {
+        Log.i(TAG, "simulating a shake")
+        trigger(FeedbackTrigger.Shake, "simulated shake")
+    }
+
+    /** Shows the floating button with its menu open, for scripts. */
+    @FeedbackDebugApi
+    fun openButtonMenu() = button.openMenu()
 }
 
 /** Marks the hooks for scripted screenshots and end-to-end runs. Apps use them in debug builds only. */

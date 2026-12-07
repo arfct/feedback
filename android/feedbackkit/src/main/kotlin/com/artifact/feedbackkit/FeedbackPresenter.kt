@@ -74,13 +74,19 @@ internal class FeedbackPresenter {
             return
         }
         capturing = true
-        // The capture happens before anything of the sheet is on screen.
-        WindowCapture.capture(activity.window) { bitmap ->
-            capturing = false
-            if (bitmap == null) {
-                Log.e(TAG, "the window could not be captured")
-            } else if (!activity.isFinishing && !activity.isDestroyed) {
-                show(activity, bitmap, config, reason)
+        // The capture happens before anything of the sheet is on screen, and
+        // without the floating button.
+        Feedback.button.hideForCapture {
+            WindowCapture.capture(activity.window) { bitmap ->
+                capturing = false
+                if (bitmap == null) {
+                    Log.e(TAG, "the window could not be captured")
+                    Feedback.button.restore()
+                } else if (!activity.isFinishing && !activity.isDestroyed) {
+                    show(activity, bitmap, config, reason)
+                } else {
+                    Feedback.button.restore()
+                }
             }
         }
     }
@@ -126,6 +132,7 @@ internal class FeedbackPresenter {
         dialog = null
         host = null
         runCatching { sheet.dismiss() }
+        Feedback.button.restore()
         Log.i(TAG, "sheet closed")
     }
 

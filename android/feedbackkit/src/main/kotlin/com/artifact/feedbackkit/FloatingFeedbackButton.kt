@@ -1,0 +1,342 @@
+package com.artifact.feedbackkit
+
+import android.app.Activity
+import android.content.Context
+import android.os.Bundle
+import android.util.Log
+import android.view.Choreographer
+import android.view.View
+import android.view.ViewGroup
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+/**
+ * The floating feedback button: a round red button a shake puts over the app.
+ * It drags anywhere and settles against the nearer side edge; a tap turns it
+ * into a menu (take a screenshot, feedback settings, hide the button).
+ *
+ * It's a view added to the resumed activity's decor view, so it needs no
+ * overlay permission, and it follows the tester from activity to activity.
+ * It hides for the capture, so it is never in the screenshot.
+ */
+internal class FloatingButtonController {
+    var shown by mutableStateOf(false)
+        private set
+    var menuOpen by mutableStateOf(false)
+    internal var placement by mutableStateOf(FloatingButtonLayout.Placement.DEFAULT)
+
+    private var view: ComposeView? = null
+    private var host: Activity? = null
+    private var hiddenForCapture = false
+
+    fun show() {
+        if (!shown) Log.i(TAG, "feedback button shown")
+        shown = true
+        Feedback.currentActivity?.let(::attach)
+    }
+
+    fun hide() {
+        if (shown) Log.i(TAG, "feedback button hidden")
+        shown = false
+        menuOpen = false
+        detach()
+    }
+
+    fun openMenu() {
+        if (!shown) show()
+        menuOpen = true
+        Log.i(TAG, "feedback button menu opened")
+    }
+
+    fun loadPlacement(context: Context) {
+        placement = FeedbackPreferences.placement(context)
+    }
+
+    fun place(context: Context?, placement: FloatingButtonLayout.Placement) {
+        this.placement = placement
+        context?.let { FeedbackPreferences.setPlacement(it, placement) }
+    }
+
+    fun attach(activity: Activity) {
+        if (!shown) return
+        if (host === activity && view?.parent != null) return
+        detach()
+        val decor = activity.window?.decorView as? ViewGroup ?: return
+        val compose = ComposeView(activity).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+            // Activities that aren't ComponentActivity have no lifecycle owner for Compose.
+            if (decor.findViewTreeLifecycleOwner() == null) OverlayOwner().install(this)
+            setContent { FloatingFeedbackButton(this@FloatingButtonController) }
+            elevation = 1000f
+            visibility = if (hiddenForCapture) View.INVISIBLE else View.VISIBLE
+        }
+        decor.addView(compose, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        view = compose
+        host = activity
+    }
+
+    fun detach(activity: Activity? = null) {
+        if (activity != null && activity !== host) return
+        view?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        view = null
+        host = null
+    }
+
+    /** Hides the button and runs [then] once a frame without it has been drawn, so the capture leaves it out. */
+    fun hideForCapture(then: () -> Unit) {
+        hiddenForCapture = true
+        menuOpen = false
+        val current = view
+        if (current == null || current.visibility != View.VISIBLE || current.parent == null) return then()
+        current.visibility = View.INVISIBLE
+        // One frame to draw without it, one for it to reach the surface.
+        Choreographer.getInstance().postFrameCallback {
+            Choreographer.getInstance().postFrameCallback { then() }
+        }
+    }
+
+    /** Brings the button back after the sheet closes. */
+    fun restore() {
+        hiddenForCapture = false
+        view?.visibility = View.VISIBLE
+    }
+}
+
+/** A lifecycle for the button's view in an activity that doesn't provide one. */
+private class OverlayOwner : SavedStateRegistryOwner {
+    private val registry = LifecycleRegistry(this)
+    private val controller = SavedStateRegistryController.create(this)
+    override val lifecycle: Lifecycle get() = registry
+    override val savedStateRegistry: SavedStateRegistry get() = controller.savedStateRegistry
+
+    fun install(view: View) {
+        controller.performRestore(Bundle())
+        registry.currentState = Lifecycle.State.RESUMED
+        view.setViewTreeLifecycleOwner(this)
+        view.setViewTreeSavedStateRegistryOwner(this)
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) {
+                registry.currentState = Lifecycle.State.DESTROYED
+            }
+        })
+    }
+}
+
+private val ButtonSize = 56.dp
+private val MenuWidth = 232.dp
+private val MenuRowHeight = 52.dp
+private val MenuPadding = 8.dp
+private val EdgeMargin = 12.dp
+
+private class MenuItem(val label: String, val icon: ImageVector, val action: () -> Unit)
+
+@Composable
+internal fun FloatingFeedbackButton(controller: FloatingButtonController) {
+    val items = remember {
+        listOf(
+            MenuItem("Take screenshot", FeedbackIcons.Camera) { controller.menuOpen = false; Feedback.presenter.present("feedback button") },
+            MenuItem("Feedback settings", Icons.Filled.Settings) { controller.menuOpen = false; Feedback.presentSettings() },
+            MenuItem("Hide button", Icons.Filled.Close) { controller.hide() },
+        )
+    }
+    val progress by animateFloatAsState(
+        targetValue = if (controller.menuOpen) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
+        label = "menu",
+    )
+    FeedbackTheme {
+        Box(Modifier.fillMaxSize()) {
+            if (progress > 0.001f) {
+                // Outside the menu: a light scrim that closes it.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.18f * progress))
+                        .pointerInput(Unit) { detectTapGestures { controller.menuOpen = false } },
+                )
+            }
+            ButtonAndMenu(controller, items, progress)
+        }
+    }
+}
+
+@Composable
+private fun ButtonAndMenu(controller: FloatingButtonController, items: List<MenuItem>, progress: Float) {
+    val density = LocalDensity.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(EdgeMargin)) {
+        val button = with(density) { ButtonSize.toPx() }.toDouble()
+        val area = Rect(0.0, 0.0, constraints.maxWidth.toDouble(), constraints.maxHeight.toDouble())
+        val rest = FloatingButtonLayout.origin(area, button, controller.placement)
+        val position = remember { Animatable(Offset(rest.x.toFloat(), rest.y.toFloat()), Offset.VectorConverter) }
+        var dragging by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        LaunchedEffect(rest) {
+            if (!dragging) position.animateTo(Offset(rest.x.toFloat(), rest.y.toFloat()), spring(dampingRatio = 0.75f, stiffness = 400f))
+        }
+
+        val origin = Point(position.value.x.toDouble(), position.value.y.toDouble())
+        val menuSize = with(density) {
+            Size(MenuWidth.toPx().toDouble(), (MenuRowHeight * items.size + MenuPadding * 2).toPx().toDouble())
+        }
+        val menu = FloatingButtonLayout.menu(area, button, origin, menuSize)
+        val p = progress.toDouble()
+        fun mix(a: Double, b: Double) = a + (b - a) * p
+        val x = mix(origin.x, menu.x)
+        val y = mix(origin.y, menu.y)
+        val w = mix(button, menu.width)
+        val h = mix(button, menu.height)
+        val corner = with(density) { (ButtonSize / 2).toPx() + ((20.dp - ButtonSize / 2).toPx()) * progress }
+        val shape = RoundedCornerShape(with(density) { corner.toDp() })
+        val anchorRight = origin.x + button / 2 >= area.midX
+        val anchorBottom = origin.y + button / 2 > area.midY
+        val anchor = when {
+            anchorRight && anchorBottom -> Alignment.BottomEnd
+            anchorRight -> Alignment.TopEnd
+            anchorBottom -> Alignment.BottomStart
+            else -> Alignment.TopStart
+        }
+        val velocity = remember { VelocityTracker() }
+
+        Box(
+            Modifier
+                .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                .size(with(density) { w.toFloat().toDp() }, with(density) { h.toFloat().toDp() })
+                .graphicsLayer {
+                    shadowElevation = 6.dp.toPx()
+                    this.shape = shape
+                    clip = true
+                }
+                .background(lerp(FeedbackRed, SheetColors.card(), (progress * 1.6f).coerceAtMost(1f)))
+                .then(
+                    if (controller.menuOpen) Modifier
+                    else Modifier
+                        .semantics { contentDescription = "Feedback" }
+                        .clickable(role = Role.Button) { controller.openMenu() }
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { dragging = true; velocity.resetTracking() },
+                                onDragEnd = {
+                                    dragging = false
+                                    val vx = velocity.calculateVelocity().x.toDouble()
+                                    val placement = FloatingButtonLayout.drop(area, button, Point(position.value.x.toDouble(), position.value.y.toDouble()), vx)
+                                    controller.place(context, placement)
+                                    val target = FloatingButtonLayout.origin(area, button, placement)
+                                    scope.launch { position.animateTo(Offset(target.x.toFloat(), target.y.toFloat()), spring(dampingRatio = 0.7f, stiffness = 380f)) }
+                                },
+                                onDragCancel = { dragging = false },
+                            ) { change, amount ->
+                                change.consume()
+                                val next = FloatingButtonLayout.clamp(area, button, Point((position.value.x + amount.x).toDouble(), (position.value.y + amount.y).toDouble()))
+                                scope.launch { position.snapTo(Offset(next.x.toFloat(), next.y.toFloat())) }
+                                velocity.addPosition(change.uptimeMillis, position.value + change.position)
+                            }
+                        },
+                ),
+        ) {
+            if (progress < 0.5f) {
+                Icon(
+                    FeedbackIcons.ChatBubble,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.align(anchor).size(ButtonSize).wrapContentSize().size(26.dp).graphicsLayer { alpha = 1f - progress * 2f },
+                )
+            } else {
+                Box(
+                    Modifier
+                        .align(anchor)
+                        .requiredSize(MenuWidth, MenuRowHeight * items.size + MenuPadding * 2)
+                        .graphicsLayer { alpha = (progress - 0.5f) * 2f },
+                ) {
+                    Column(Modifier.padding(vertical = MenuPadding)) {
+                        for (item in items) MenuRow(item)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuRow(item: MenuItem) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(MenuRowHeight)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = item.action)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(item.icon, contentDescription = null, tint = FeedbackRed, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(item.label, fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+    }
+}

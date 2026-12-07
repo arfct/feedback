@@ -1,0 +1,21 @@
+# Floating feedback button
+
+A third way into FeedbackKit, Android first: shaking the phone puts a round, draggable chat button over the app, and tapping it opens a menu to take a screenshot (the normal sheet), open Feedback settings, or hide the button. Asked for by Nicholas in Discord #a-feedback on 2026-12-07.
+
+This reverses two settled points of [the Android plan](2026-11-28-android-feedbackkit.md): point 2 (no shake on any platform) and, in point 5, the in-app floating button. A shake no longer opens the sheet by itself, which was the reason shake was dropped: it shows a button the tester chooses to use.
+
+## Settled
+
+1. **Shake shows the button; it never opens the sheet.** `FeedbackTrigger.Shake` joins `Screenshot`, and both are on by default. The accelerometer is read only while an activity is resumed, at the game rate, with no permission.
+2. **What a shake is.** At least half the samples in the last half second over 13 m/s² (gravity included), spanning at least 250 ms, then a one-second cooldown. `ShakeDetector` in `core` is pure and unit-tested against a shake, walking, rest and a single jolt.
+3. **The button lives in the app's window.** A `ComposeView` added to the resumed activity's decor view, moved on each resume. No `SYSTEM_ALERT_WINDOW`, no service. It is red (`FeedbackRed`), 56 dp, with a chat bubble.
+4. **Dragging.** It drags anywhere inside the safe area, then settles against the nearer side edge, or the one it's flung at (1000 px/s). Its edge and height, as a fraction of the travel, persist in the library's shared preferences, so it returns to the same place after a rotation or a relaunch.
+5. **The menu grows out of the button.** It keeps the button's outer edge, and its bottom edge in the lower half of the screen (top edge in the upper half). Rows: Take screenshot, Feedback settings, Hide button. A tap outside closes it.
+6. **Never in the screenshot.** Take screenshot hides the button and waits two frames before `PixelCopy`; it comes back when the sheet closes.
+7. **The button stays until hidden.** Hide button, or the switch in settings, removes it; the next shake brings it back.
+8. **Feedback settings** (`Feedback.presentSettings()`): per-tester switches for the ways in the app offers (shake, screenshot), the button switch, the GitHub sign-in with Sign out, and the product and relay host. The tester can only turn off what the app enabled (`Feedback.activeTriggers`).
+
+## Open
+
+- iOS and the web widget: not built. iOS would restore a shake source (`motionEnded`) feeding the same button; the web widget has no shake.
+- Whether apps should get the button without a shake (always on in internal builds). Not built; `Feedback.showButton()` covers it.
