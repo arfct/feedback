@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Feedback inbox demo</title>
+<style>
+:root { color-scheme: light; font: 16px/1.5 system-ui, -apple-system, sans-serif; color: #1d1d1f; background: #f5f5f7 }
+body { margin: 0; display: grid; min-height: 100vh; place-items: center }
+main { max-width: 34rem; padding: 2rem; text-align: center }
+h1 { margin: 0 0 .5rem; font-size: 1.8rem; letter-spacing: -.02em }
+p { margin: 0 0 1.5rem; color: #555 }
+button { padding: .7rem 1.2rem; border: 0; border-radius: 99px; background: #111827; color: #fff; font: inherit; font-weight: 600; cursor: pointer }
+code { font-size: .9em }
+</style>
+</head>
+<body>
+<main>
+  <h1>Inbox demo</h1>
+  <p>Product <code>demo</code> keeps reports in the relay's inbox. Relay: <code id="relay"></code></p>
+  <button id="send" type="button">Send feedback</button>
+</main>
+<script type="module">
+// The relay comes from ?relay=, defaulting to the local Worker from `npm run demo:inbox`.
+const relay = new URL(new URLSearchParams(location.search).get("relay") || "http://127.0.0.1:8787").origin;
+document.getElementById("relay").textContent = relay;
+await import(`${relay}/v1/feedback.js`);
+const sheet = document.createElement("feedback-widget");
+sheet.setAttribute("relay", relay);
+sheet.setAttribute("product", "demo");
+document.body.append(sheet);
+document.getElementById("send").onclick = () => sheet.open();
+</script>
+</body>
+</html>

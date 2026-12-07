@@ -28,6 +28,17 @@ export type FeedbackSent =
       assigned?: boolean;
     }
   | {
+      /** The product's destination is the relay's inbox: stored, no GitHub issue yet. */
+      as: "inbox";
+      /** The inbox entry's ID. */
+      entry: string;
+      /** The per-product report number. */
+      number: number;
+      title: string;
+      screenshot: "stored" | "none";
+      issue?: undefined;
+    }
+  | {
       as: "local";
       review: string;
       issue: string;

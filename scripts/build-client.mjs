@@ -29,6 +29,8 @@ for (const [entry, file, module] of [
 copyFileSync("client/review.html", "src/generated/review.html");
 const reviewHtml = readFileSync("client/review.html", "utf8");
 writeFileSync("src/generated/review-page.ts", `export default ${JSON.stringify(reviewHtml)};\n`);
+const inboxHtml = readFileSync("client/inbox.html", "utf8");
+writeFileSync("src/generated/inbox-page.ts", `export default ${JSON.stringify(inboxHtml)};\n`);
 await build({
   entryPoints: { "review-api": "src/review.ts", promotion: "src/promotion.ts" },
   outdir: "src/generated",

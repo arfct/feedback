@@ -1,22 +1,16 @@
+import { store, type Image, type Stored } from "./assets";
 import { body, defuseMentions, parseMeta, title } from "./body";
-import { commitAsset, createIssue, ensureLabel, InvalidToken, login, repo, uploadAttachment, type Repo } from "./github";
+import { createIssue, ensureLabel, InvalidToken, login, repo, type Repo } from "./github";
 import { failure, json, senderToken } from "./http";
+import { storeEntry } from "./inbox";
 import { findProduct, productAllowsOrigin, productSettings, type Product } from "./products";
-import { attachmentUrl, commentList, parsePoints, postReviewLinks, reviewBody, reviewUrl, sha256Hex, type ImageRef, type Point } from "./review";
+import { commentList, parsePoints, postReviewLinks, reviewBody, reviewUrl, type Point } from "./review";
 import { limitReports } from "./ratelimit";
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_REQUEST_BYTES = MAX_IMAGE_BYTES + 1024 * 1024;
 const MAX_MESSAGE = 5000;
 const LABEL = { name: "feedback", color: "5319e7" };
-
-type Upload = "attachment" | "branch" | "none" | "skipped";
-
-interface Image {
-  bytes: ArrayBuffer;
-  type: "image/png" | "image/jpeg";
-  ext: "png" | "jpg";
-}
 
 interface Sender {
   login: string;
@@ -83,14 +77,20 @@ export async function handleReport(request: Request, env: Env): Promise<Response
     if (!sender) return failure(403, "assign_needs_sign_in", "Sign in with GitHub to send and assign.");
   }
 
-  return file(env, product, message, imageResult, parseMeta(stringField(form, "meta")), sender, review, assignee);
+  const meta = parseMeta(stringField(form, "meta"));
+  const senderRepo = sender ? await repo(sender.token, product.repo).catch(() => null) : null;
+  // The inbox branch. A signed-in sender who can push files directly, since they could open
+  // the issue by hand anyway; Send and assign keeps its path. Everyone else goes to the inbox.
+  if (productSettings(env, product).destination === "inbox" && !assignee && !senderRepo?.canPush) {
+    return storeEntry(env, product, { message, image: imageResult, pins: review?.pins ?? [], meta, sender: sender?.login ?? null, origin });
+  }
+  return file(env, product, message, imageResult, meta, sender, senderRepo, review, assignee);
 }
 
 /** `web` is false when the product keeps its pin reviews on GitHub only: no viewer record and no link comment. */
 interface Review { origin: string; pins: Point[]; web: boolean }
 
-async function file(env: Env, product: Product, message: string, image: Image | null, meta: ReturnType<typeof parseMeta>, sender: Sender | null, review: Review | null, assignee: string | null): Promise<Response> {
-  const senderRepo = sender ? await repo(sender.token, product.repo).catch(() => null) : null;
+async function file(env: Env, product: Product, message: string, image: Image | null, meta: ReturnType<typeof parseMeta>, sender: Sender | null, senderRepo: Repo | null, review: Review | null, assignee: string | null): Promise<Response> {
   if (assignee && !senderRepo?.canPush) return failure(403, "assign_needs_write", `Only someone who can push to the repository can send and assign. Send without assigning instead.`);
   const plans: { token: string; as: "sender" | "relay" }[] = [];
   if (sender && senderRepo?.canPush) plans.push({ token: sender.token, as: "sender" });
@@ -143,31 +143,6 @@ async function file(env: Env, product: Product, message: string, image: Image | 
 
   log({ product: product.id, outcome: "failed", upload: stored?.upload ?? (image ? "none" : "skipped") });
   return failure(502, "github_failed", "GitHub didn't accept the report. Try again later.");
-}
-
-function assetPath(ext: string): string {
-  return `feedback/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${ext}`;
-}
-
-interface Stored {
-  url: string | null;
-  upload: Upload;
-  /** What a review record names so the viewer can fetch and check the image. */
-  ref: ImageRef | null;
-}
-
-/** GitHub's attachment store first, then a commit on the assets branch. */
-async function store(token: string, target: Repo, image: Image, forReview: boolean): Promise<Stored> {
-  const id = crypto.randomUUID();
-  const attached = await uploadAttachment(token, target.id, `${id}.${image.ext}`, image.type, image.bytes).catch(() => null);
-  // The viewer fetches only canonical attachment URLs, so a review falls through to the branch for any other form.
-  if (attached && attachmentUrl.test(attached)) return { url: attached, upload: "attachment", ref: { url: attached, sha256: await sha256Hex(image.bytes) } };
-  if (attached && !forReview) return { url: attached, upload: "attachment", ref: null };
-  const path = assetPath(image.ext);
-  const committed = await commitAsset(token, target, path, image.bytes).catch(() => null);
-  if (committed) return { url: committed.url, upload: "branch", ref: committed.sha && /^[0-9a-f]{40}$/.test(committed.sha) ? { path, sha: committed.sha } : null };
-  if (attached) return { url: attached, upload: "attachment", ref: null };
-  return { url: null, upload: "none", ref: null };
 }
 
 /** The image's bytes and type, sniffed from its first bytes rather than trusted from the form. */

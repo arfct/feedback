@@ -10,6 +10,12 @@ export interface FeedbackSettings {
    * and the assignment is made with that sender's token, never the relay's.
    */
   assignee?: string;
+  /**
+   * Where a report goes: "github" files an issue on arrival; "inbox" keeps it in the
+   * relay's D1 and R2 until someone who can push accepts it. Resolves product, then
+   * ORG_DEFAULTS.<owner>, then "github".
+   */
+  destination: "github" | "inbox";
 }
 
 export interface ProductConfig extends Partial<FeedbackSettings> {
@@ -98,6 +104,7 @@ export function productSettings(env: Env, product: Product): FeedbackSettings {
     ...(assignee ? { assignee } : {}),
     reviewMode: (product.reviewMode ?? org?.reviewMode) === "markup" ? "markup" : "pins",
     webReview: (product.webReview ?? org?.webReview) !== false,
+    destination: (product.destination ?? org?.destination) === "inbox" ? "inbox" : "github",
   };
 }
 

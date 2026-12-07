@@ -18,6 +18,14 @@ declare global {
       CF_VERSION_METADATA?: WorkerVersionMetadata;
       /** Canonical public origin for OAuth callbacks and issue review links, including local Wrangler runs. */
       PUBLIC_ORIGIN?: string;
+      /** The inbox destination's records: entries, counters and events (migrations/0001_inbox.sql). */
+      DB: D1Database;
+      /** The inbox destination's screenshots, keyed <product>/<date>/<entry>.<ext>. */
+      CAPTURES: R2Bucket;
+      /** Optional secret: JSON mapping a lowercase GitHub owner to a Discord or Slack incoming webhook URL for new inbox entries. */
+      INBOX_WEBHOOK?: string;
+      /** Local demo only (scripts/demo-inbox.mjs): a loopback origin that stands in for api.github.com. Ignored unless the request is on loopback too. */
+      DEV_GITHUB_STUB?: string;
     }
   }
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type

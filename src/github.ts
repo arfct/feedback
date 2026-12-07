@@ -1,7 +1,18 @@
 export const GITHUB_USER_AGENT = "feedback-relay";
 
-const API = "https://api.github.com";
-const UPLOADS = "https://uploads.github.com";
+let API = "https://api.github.com";
+let UPLOADS = "https://uploads.github.com";
+
+/**
+ * Local demo only: sends GitHub API and upload calls to a loopback stub, or back to
+ * GitHub with null. index.ts calls it on every request with the result of
+ * `githubStub()`, which is null unless DEV_GITHUB_STUB is set and both the request
+ * and the stub are on loopback, so a deployed relay always talks to GitHub.
+ */
+export function useGitHubStub(origin: string | null): void {
+  API = origin ?? "https://api.github.com";
+  UPLOADS = origin ?? "https://uploads.github.com";
+}
 const ASSETS_BRANCH = "feedback-assets";
 
 export interface Repo {

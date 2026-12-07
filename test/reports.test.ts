@@ -166,13 +166,13 @@ describe("filing", () => {
 describe("settings", () => {
   it("resolves reviewMode from the product, then the owner's defaults, then pins", async () => {
     const res = await SELF.fetch("https://relay.example.test/v1/settings?product=menagerie");
-    expect(await res.json()).toEqual({ reviewMode: "pins", webReview: true, assignee: "triage-bot" });
+    expect(await res.json()).toEqual({ reviewMode: "pins", webReview: true, assignee: "triage-bot", destination: "github" });
     expect((await SELF.fetch("https://relay.example.test/v1/settings?product=nope")).status).toBe(404);
     const env = { ORG_DEFAULTS: JSON.stringify({ "example-owner": { reviewMode: "markup" } }) } as Env;
     const product = { id: "web", repo: "Example-Owner/app", origins: [] };
-    expect(productSettings(env, product)).toEqual({ reviewMode: "markup", webReview: true });
-    expect(productSettings(env, { ...product, reviewMode: "pins" })).toEqual({ reviewMode: "pins", webReview: true });
-    expect(productSettings(env, { ...product, repo: "other/app" })).toEqual({ reviewMode: "pins", webReview: true });
+    expect(productSettings(env, product)).toEqual({ reviewMode: "markup", webReview: true, destination: "github" });
+    expect(productSettings(env, { ...product, reviewMode: "pins" })).toEqual({ reviewMode: "pins", webReview: true, destination: "github" });
+    expect(productSettings(env, { ...product, repo: "other/app" })).toEqual({ reviewMode: "pins", webReview: true, destination: "github" });
   });
 
   it("resolves webReview from the product, then the owner's defaults, then on", () => {

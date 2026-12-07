@@ -130,6 +130,54 @@ An operator can keep a non-secret deployment manifest in the consuming project o
 
 `assignee` is a GitHub login and resolves the same way, with no built-in default. When it is set, a sender who is signed in and can push to the product's repo can long-press Send (right-click on a desktop, or the context-menu key) to open a menu with **Send** and **Send and assign to @login**. The second sends `assign=1`, and the relay files the issue with the sender's token and that assignee. It never assigns with the relay's own token, so an anonymous sender or one without push access gets `403` and nothing is filed. The receipt carries `assignee` and `assigned`; `assigned` is `false` when GitHub filed the issue but dropped an assignee it can't assign in that repo. Artifact's relay sets `ORG_DEFAULTS.arfct.assignee: "artifact-agent"`, so Send and assign hands the issue to the issue agent.
 
+## Inbox
+
+`destination` is `"github"` or `"inbox"` and resolves like [review mode](#review-mode): product, then `vars.ORG_DEFAULTS.<owner>`, then the built-in default `"github"`. `GET /v1/settings?product=…` returns it. With `"inbox"`, a report that passes every check is kept by the relay instead of filed: one row in the D1 database `DB` and, if it has a screenshot, one object in the R2 bucket `CAPTURES`, with the screenshot's SHA-256 in the row. The relay makes no GitHub call for it. Each product numbers its entries 1, 2, 3 and so on.
+
+Two kinds of report still go straight to GitHub on an inbox product: one from a signed-in sender who can push to the product's repo, filed with that sender's token, and Send and assign (`assign=1`), which keeps its rules above.
+
+An inbox report answers `201` with the body in [`fixtures/inbox-receipt.json`](fixtures/inbox-receipt.json): `{ entry, number, title, as: "inbox", screenshot }`, where `screenshot` is `"stored"` or `"none"`. It has no `issue`. The web widget then shows "Sent to the team's inbox as report #N. It becomes a GitHub issue if the team accepts it." and fires `feedback-sent` without `issue`.
+
+### Triage
+
+`/inbox?product=…` lists a product's entries and opens one with its screenshot, numbered pins, comments and details. It signs in with GitHub through `/v1/auth/start`, like `/review`. Every inbox call needs `Authorization: token <GitHub token>` from someone who can push to the product's repo: no token is `401 no_token`, a token GitHub refuses is `401`, and a token without push is `403 no_push`.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /v1/inbox?product=…&status=…` | Entries and per-status counts. `status` is `new` (default), `accepted`, `declined`, `duplicate` or `all`. |
+| `GET /v1/inbox/<id>` | One entry. |
+| `GET /v1/inbox/<id>/image` | Its screenshot, while it is kept. |
+| `POST /v1/inbox/<id>` | JSON `{ action, issue?, of?, note?, assign? }`. |
+
+The actions:
+
+- `accept` files one issue with the triager's token, with the same title, body, mention defusing and screenshot storage as a direct report. The body carries `<!-- feedback-inbox:v1 <id> -->`. A retry looks for that marker on the repo's issues first and files nothing if it finds one.
+- `accept_into` with `issue` adds the report as one comment on that existing issue, with the same marker check on its comments.
+- `decline` with an optional `note`, `duplicate` with `of` (another entry's ID or number in the same product), and `reopen`, which returns a declined or duplicate entry to `new`.
+
+Each change is recorded in the `events` table with the triager's login.
+
+### Retention and notifications
+
+A daily Cron Trigger (`17 4 * * *` UTC) deletes the screenshot of a declined or duplicate entry 30 days after the decision and of an accepted entry 30 days after acceptance; the row stays. An entry still `new` after 180 days is declined with the note `expired`.
+
+The optional Worker secret `INBOX_WEBHOOK` is JSON mapping a lowercase GitHub owner to an incoming webhook URL, for example `{"example-owner":"https://discord.com/api/webhooks/…"}`. A `discord.com` or `discordapp.com` URL gets Discord's `{ content }` shape, any other URL Slack's `{ text }`. The post names the product, the report number and the title, never the message or the screenshot. A failed post doesn't fail the report.
+
+### Try it locally
+
+```bash
+npm ci
+npm run demo:inbox
+```
+
+This applies `migrations/` to a local D1 with `--local`, writes a dev Wrangler config under `.wrangler/demo-inbox/` that adds product `demo` (repo `arfct/feedback`, destination `inbox`, origins `http://127.0.0.1:*` and `http://localhost:*`), and starts three local servers:
+
+- the Worker on `http://127.0.0.1:8787`, with Miniflare D1 and R2;
+- [`demos/web/`](demos/web/index.html) on `http://127.0.0.1:5173/`, one page with a **Send feedback** button;
+- a stand-in for GitHub's API on `http://127.0.0.1:8786`. It accepts only the token `demo-maintainer`, as a user with push access, and keeps issues in memory.
+
+The dev config sets `DEV_GITHUB_STUB` so the Worker calls the stand-in instead of GitHub. The Worker honors it only when it names a loopback `http:` origin and the request itself arrived on loopback, and `npm run config:generate` refuses a manifest that sets it. Open `http://127.0.0.1:8787/inbox?product=demo#feedback_token=demo-maintainer` to triage. Nothing in it reaches GitHub or a Cloudflare account. The checked-in `wrangler.jsonc` and its `PRODUCTS` are unchanged. More demos are listed in [`demos/README.md`](demos/README.md).
+
 ## Pin reviews on GitHub
 
 A capture sent from the standard sheet to a hosted relay becomes one issue: the general message, then every comment numbered with its position (`1. **p1** (25%, 70%): …` for a point, `2. **p2** (region 10%, 20%, 30% × 40%): …` for an area), the screenshot, and a review record that keeps each comment's normalized `x`, `y` and, for a region, `w` and `h`. Without a general message, the first comment titles the issue. `/review?product=…&issue=…` opens it in the viewer, and the issue gets a comment linking there and to the local equivalent, unless the product has [web review](#web-review) off. Every read and write in the viewer uses the viewer's own GitHub sign-in; the relay's filing token never grants access to a review or its image. To reply to a point from GitHub, start a comment with `@pin p1` on its own line, using the point's ID. Ordinary comments appear as general discussion.
@@ -154,13 +202,14 @@ A pin review's record names the attachment URL and the SHA-256 of the uploaded b
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /v1/settings?product=…` | Returns the resolved `reviewMode`, `webReview` and, when set, `assignee`. |
+| `GET /v1/settings?product=…` | Returns the resolved `reviewMode`, `webReview`, `destination` and, when set, `assignee`. |
 | `POST /v1/reports` | Files an issue. Multipart `product`, `message` (up to 5000 characters), optional `image` (PNG/JPEG, up to 10 MB) and JSON `meta`. `review=1` with JSON `pins` files a pin review and requires an image: up to 20 comments, each `{x,y,text}` for a point or `{x,y,w,h,text}` for a region, normalized to 0–1 and inside the image, with 3,000 characters in total. The message may be empty only when there is at least one comment. An optional `Authorization: token <t>` identifies the sender. |
 | `GET /review` | Review viewer. `product` and `issue` for a GitHub review; `local` on the disk server. |
 | `GET /v1/review`, `GET /v1/review/image` | The discussion and original screenshot of a GitHub review. |
 | `POST /v1/review/events` | Adds a comment or point, replies, or changes a point's status. |
 | `POST /v1/auth/device`, `POST /v1/auth/device/poll` | Starts native sign-in and polls the device grant. |
 | `GET /v1/auth/start`, `GET /auth/callback`, `GET /v1/whoami` | Web OAuth and sender identification. |
+| `GET /inbox`, `/v1/inbox` | The [inbox](#inbox) page and triage API. |
 | `GET /v1/feedback.js`, `GET /v1/health` | Bundled web component and deployment health. |
 
 A filed report answers `201 { issue, number, title, as, screenshot }`, where `title` is the issue's title. `as` is `"sender"` or `"relay"`; clients that matched the earlier `"artifact-feedback"` role should accept `"relay"`. `screenshot` is `"attachment"`, `"branch"`, `"missing"` or `"none"`. A pin review adds `review` and `reviewLinked`. If GitHub refuses the issue, the relay answers `502 github_failed`. The disk server answers with `as: "local"`.
@@ -228,6 +277,8 @@ The first returns 204 and the second 403. Extra origins match like origins in `P
 - `client/`: the web widget, bundled into `src/generated/` by `npm run build`.
 - `test/`: Vitest, run in the Workers runtime.
 - `scripts/`: tooling, including `review-local.mjs`, the local review server.
+- `migrations/`: the D1 schema for the inbox.
+- `demos/`: minimal demos; see `demos/README.md`.
 - `fixtures/`: golden JSON vectors for the relay's rules (meta, pins, titles, reports). The Worker's tests (`test/fixtures.test.ts`) and FeedbackKit's tests on iOS and Android assert them, so the web relay and native clients stay in step.
 - `apple/FeedbackKit/`: the iOS Swift package. `swift test` runs its tests.
 - `Package.swift`: exposes FeedbackKit at the repo root so apps can depend on this repo by git URL.
