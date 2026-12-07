@@ -5,8 +5,8 @@ import kotlin.math.exp
 import kotlin.random.Random
 
 /**
- * How the floating feedback button arrives: thrown up from the middle of
- * [area], it ricochets off the sides and the top, falls under gravity, bounces
+ * How the floating feedback button arrives: it flies in fast from just off
+ * the left or right edge of [area], ricochets off the sides and the top, falls under gravity, bounces
  * on the bottom until it stops, and rolls to rest. Then it settles against the
  * nearer side edge like a dropped button ([FloatingButtonLayout.drop]).
  *
@@ -31,6 +31,9 @@ class FloatingButtonEntrance(
     /** Wall, ceiling and floor hits so far. */
     var bounces = 0
         private set
+    /** Whether it's fully on screen yet; the side walls hold it only from then on. */
+    var entered = false
+        private set
 
     var area: Rect = area
         private set
@@ -41,10 +44,12 @@ class FloatingButtonEntrance(
     private val gravity get() = GRAVITY * area.height
 
     init {
-        position = Point(area.minX + (area.width - button) / 2, area.minY + (area.height - button) / 2)
-        val sideways = area.width * (1.2 + random.nextDouble() * 0.8) * (if (random.nextBoolean()) 1 else -1)
-        val up = -area.height * (2.0 + random.nextDouble() * 0.6)
-        velocity = Point(sideways, up)
+        val fromLeft = random.nextBoolean()
+        val y = area.minY + area.height * (0.15 + random.nextDouble() * 0.25)
+        position = Point(if (fromLeft) area.minX - button else area.maxX, y)
+        val speed = area.width * (2.6 + random.nextDouble() * 0.8)
+        val up = -area.height * (0.2 + random.nextDouble() * 0.5)
+        velocity = Point(if (fromLeft) speed else -speed, up)
     }
 
     /** Advances [seconds] inside [area]; long frames are split so a hit is never skipped. */
@@ -63,13 +68,16 @@ class FloatingButtonEntrance(
         var (x, y) = position
         var (vx, vy) = velocity
         if (y > floor) y = floor
-        if (x > maxX) x = maxX
+        if (entered && x > maxX) x = maxX
         val onFloor = y >= floor && vy == 0.0
         if (!onFloor) vy += gravity * dt
         x += vx * dt
         y += vy * dt
-        if (x < minX) { x = minX; vx = -vx * WALL; bounces++ }
-        if (x > maxX) { x = maxX; vx = -vx * WALL; bounces++ }
+        if (!entered && x >= minX && x <= maxX) entered = true
+        if (entered) {
+            if (x < minX) { x = minX; vx = -vx * WALL; bounces++ }
+            if (x > maxX) { x = maxX; vx = -vx * WALL; bounces++ }
+        }
         if (y < minY) { y = minY; vy = -vy * WALL; bounces++ }
         if (y > floor) {
             y = floor

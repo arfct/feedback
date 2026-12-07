@@ -33,7 +33,7 @@ enum FeedbackPreferences {
 /// turns it into a menu (take a screenshot, feedback settings, hide the
 /// button).
 ///
-/// Each time it appears from hidden it's thrown up from the middle of the
+/// Each time it appears from hidden it flies in fast from a side of the
 /// screen, ricochets, and falls to the bottom (`FloatingButtonEntrance`),
 /// unless Reduce Motion is on.
 ///
@@ -168,7 +168,7 @@ struct FloatingFeedbackButton: View {
         GeometryReader { geo in
             let area = CGRect(origin: .zero, size: geo.size).insetBy(dx: edgeMargin, dy: edgeMargin)
             let rest = FloatingButtonLayout.origin(in: area, button: buttonSize, placement: controller.placement)
-            let origin = dragOrigin ?? bounceOrigin ?? (controller.entrancePending ? CGPoint(x: area.midX - buttonSize / 2, y: area.midY - buttonSize / 2) : rest)
+            let origin = dragOrigin ?? bounceOrigin ?? (controller.entrancePending ? CGPoint(x: area.minX - buttonSize * 2, y: area.minY) : rest)
             let menuSize = CGSize(width: menuWidth, height: rowHeight * CGFloat(items.count) + menuPadding * 2)
             let menu = FloatingButtonLayout.menu(in: area, button: buttonSize, origin: origin, size: menuSize)
             let open = controller.menuOpen
@@ -233,7 +233,7 @@ struct FloatingFeedbackButton: View {
         .task(id: controller.entrances) { await playEntrance() }
     }
 
-    /// Throws the button up from the middle and lets it bounce to the bottom,
+    /// Flies the button in from a side and lets it bounce to the bottom,
     /// a frame at a time, then settles it against the nearer edge.
     @MainActor
     private func playEntrance() async {

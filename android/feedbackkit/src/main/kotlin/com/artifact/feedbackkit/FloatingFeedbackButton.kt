@@ -88,7 +88,7 @@ import kotlin.math.roundToInt
  * overlay permission, and it follows the tester from activity to activity.
  * It hides for the capture, so it is never in the screenshot.
  *
- * Each time it appears from hidden it's thrown up from the middle of the
+ * Each time it appears from hidden it flies in fast from a side of the
  * screen, ricochets, and falls to the bottom ([FloatingButtonEntrance]),
  * unless the system's animations are off.
  */
@@ -261,8 +261,8 @@ private fun ButtonAndMenu(controller: FloatingButtonController, items: List<Menu
         val button = with(density) { ButtonSize.toPx() }.toDouble()
         val area = Rect(0.0, 0.0, constraints.maxWidth.toDouble(), constraints.maxHeight.toDouble())
         val rest = FloatingButtonLayout.origin(area, button, controller.placement)
-        // An entrance starts from the middle, so the first frame doesn't flash the button at its edge.
-        val start = if (controller.entrancePending) Point(area.minX + (area.width - button) / 2, area.minY + (area.height - button) / 2) else rest
+        // An entrance starts off screen, so the first frame doesn't flash the button at its edge.
+        val start = if (controller.entrancePending) Point(area.minX - button * 2, area.minY) else rest
         val position = remember { Animatable(Offset(start.x.toFloat(), start.y.toFloat()), Offset.VectorConverter) }
         var dragging by remember { mutableStateOf(false) }
         var bouncing by remember { mutableStateOf(false) }

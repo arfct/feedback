@@ -118,17 +118,25 @@ class FloatingButtonEntranceTests {
         while (!entrance.done && frames < 600) {
             entrance.step(frame)
             val p = entrance.position
-            assertTrue(p.x >= area.minX && p.x <= area.maxX - button, "x ${p.x} left the area")
+            if (entrance.entered) assertTrue(p.x >= area.minX && p.x <= area.maxX - button, "x ${p.x} left the area")
             assertTrue(p.y >= area.minY && p.y <= area.maxY - button, "y ${p.y} left the area")
             frames++
         }
         return entrance
     }
 
-    @Test fun startsInTheMiddleThrownUp() {
-        val entrance = FloatingButtonEntrance(area, button, Random(1))
-        assertEquals(area.minX + (area.width - button) / 2, entrance.position.x, 1e-9)
-        assertTrue(entrance.velocity.y < 0)
+    @Test fun fliesInFastFromOffASide() {
+        for (seed in 0 until 20) {
+            val entrance = FloatingButtonEntrance(area, button, Random(seed))
+            val p = entrance.position
+            val fromLeft = p.x == area.minX - button
+            assertTrue(fromLeft || p.x == area.maxX, "seed $seed starts at ${p.x}")
+            assertTrue(if (fromLeft) entrance.velocity.x >= 2.6 * area.width else entrance.velocity.x <= -2.6 * area.width)
+            assertTrue(p.y < area.minY + area.height / 2)
+            assertTrue(!entrance.entered)
+            entrance.step(0.2)
+            assertTrue(entrance.entered, "seed $seed still off screen after 0.2 s")
+        }
     }
 
     @Test fun ricochetsAndComesToRestOnTheFloor() {
@@ -152,7 +160,8 @@ class FloatingButtonEntranceTests {
         entrance.step(1.0 / 60)
         while (!entrance.done) {
             entrance.step(1.0 / 60, area)
-            assertTrue(entrance.position.y <= area.maxY - button && entrance.position.x <= area.maxX - button)
+            assertTrue(entrance.position.y <= area.maxY - button)
+            if (entrance.entered) assertTrue(entrance.position.x <= area.maxX - button)
         }
         assertEquals(area.maxY - button, entrance.position.y, 1e-9)
     }

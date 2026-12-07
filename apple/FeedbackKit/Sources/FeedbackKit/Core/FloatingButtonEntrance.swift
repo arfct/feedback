@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// How the floating feedback button arrives: thrown up from the middle of
-/// `area`, it ricochets off the sides and the top, falls under gravity,
+/// How the floating feedback button arrives: it flies in fast from just off
+/// the left or right edge of `area`, ricochets off the sides and the top, falls under gravity,
 /// bounces on the bottom until it stops, and rolls to rest. Then it settles
 /// against the nearer side edge like a dropped button.
 ///
@@ -30,14 +30,18 @@ struct FloatingButtonEntrance {
     private(set) var done = false
     /// Wall, ceiling and floor hits so far.
     private(set) var bounces = 0
+    /// Whether it's fully on screen yet; the side walls hold it only from then on.
+    private(set) var entered = false
 
     init<R: RandomNumberGenerator>(area: CGRect, button: CGFloat, random: inout R) {
         self.area = area
         self.button = button
-        position = CGPoint(x: area.minX + (area.width - button) / 2, y: area.minY + (area.height - button) / 2)
-        let sideways = area.width * CGFloat(Double.random(in: 1.2..<2.0, using: &random)) * (Bool.random(using: &random) ? 1 : -1)
-        let up = -area.height * CGFloat(Double.random(in: 2.0..<2.6, using: &random))
-        velocity = CGVector(dx: sideways, dy: up)
+        let fromLeft = Bool.random(using: &random)
+        let y = area.minY + area.height * CGFloat(Double.random(in: 0.15..<0.4, using: &random))
+        position = CGPoint(x: fromLeft ? area.minX - button : area.maxX, y: y)
+        let speed = area.width * CGFloat(Double.random(in: 2.6..<3.4, using: &random))
+        let up = -area.height * CGFloat(Double.random(in: 0.2..<0.7, using: &random))
+        velocity = CGVector(dx: fromLeft ? speed : -speed, dy: up)
     }
 
     init(area: CGRect, button: CGFloat) {
@@ -62,14 +66,17 @@ struct FloatingButtonEntrance {
     private mutating func advance(_ dt: Double) {
         elapsed += dt
         let t = CGFloat(dt)
-        var x = min(position.x, maxX), y = min(position.y, floor)
+        var x = entered ? min(position.x, maxX) : position.x, y = min(position.y, floor)
         var vx = velocity.dx, vy = velocity.dy
         let onFloor = y >= floor && vy == 0
         if !onFloor { vy += Self.gravity * area.height * t }
         x += vx * t
         y += vy * t
-        if x < area.minX { x = area.minX; vx = -vx * Self.wall; bounces += 1 }
-        if x > maxX { x = maxX; vx = -vx * Self.wall; bounces += 1 }
+        if !entered && x >= area.minX && x <= maxX { entered = true }
+        if entered {
+            if x < area.minX { x = area.minX; vx = -vx * Self.wall; bounces += 1 }
+            if x > maxX { x = maxX; vx = -vx * Self.wall; bounces += 1 }
+        }
         if y < area.minY { y = area.minY; vy = -vy * Self.wall; bounces += 1 }
         if y > floor {
             y = floor

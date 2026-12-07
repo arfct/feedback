@@ -62,18 +62,24 @@ private struct SplitMix: RandomNumberGenerator {
         var frames = 0
         while !entrance.done && frames < 600 {
             entrance.step(frame)
-            #expect(entrance.position.x >= area.minX && entrance.position.x <= area.maxX - button)
+            if entrance.entered { #expect(entrance.position.x >= area.minX && entrance.position.x <= area.maxX - button) }
             #expect(entrance.position.y >= area.minY && entrance.position.y <= area.maxY - button)
             frames += 1
         }
         return entrance
     }
 
-    @Test func startsInTheMiddleThrownUp() {
-        var random = SplitMix(state: 1)
-        let entrance = FloatingButtonEntrance(area: area, button: button, random: &random)
-        #expect(entrance.position == CGPoint(x: 16 + (368 - 56) / 2, y: 40 + (720 - 56) / 2))
-        #expect(entrance.velocity.dy < 0)
+    @Test(arguments: 0..<20 as Range<UInt64>)
+    func fliesInFastFromOffASide(seed: UInt64) {
+        var random = SplitMix(state: seed)
+        var entrance = FloatingButtonEntrance(area: area, button: button, random: &random)
+        let fromLeft = entrance.position.x == area.minX - button
+        #expect(fromLeft || entrance.position.x == area.maxX)
+        #expect(fromLeft ? entrance.velocity.dx >= 2.6 * area.width : entrance.velocity.dx <= -2.6 * area.width)
+        #expect(entrance.position.y < area.midY)
+        #expect(!entrance.entered)
+        entrance.step(0.2)
+        #expect(entrance.entered)
     }
 
     @Test(arguments: 0..<50 as Range<UInt64>)
@@ -96,7 +102,8 @@ private struct SplitMix: RandomNumberGenerator {
         entrance.step(1.0 / 60)
         while !entrance.done {
             entrance.step(1.0 / 60, in: area)
-            #expect(entrance.position.y <= area.maxY - button && entrance.position.x <= area.maxX - button)
+            #expect(entrance.position.y <= area.maxY - button)
+            if entrance.entered { #expect(entrance.position.x <= area.maxX - button) }
         }
         #expect(entrance.position.y == area.maxY - button)
     }
