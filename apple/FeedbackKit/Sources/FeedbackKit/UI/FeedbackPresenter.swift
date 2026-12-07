@@ -5,6 +5,15 @@ import UIKit
 /// Captures the app's own window: no screen-recording or Photos permission.
 @MainActor
 enum WindowCapture {
+    /// The app's own window to capture: the key window, never the floating
+    /// button's or the sheet's.
+    static func appWindow() -> UIWindow? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return nil }
+        let candidates = [scene.keyWindow].compactMap { $0 } + scene.windows.filter { !$0.isHidden && $0.windowLevel == .normal }
+        return candidates.first { !($0 is PassthroughWindow) && !Feedback.presenter.owns($0) }
+    }
+
     static func capture(_ window: UIWindow) -> UIImage {
         let format = UIGraphicsImageRendererFormat(for: window.traitCollection)
         format.scale = window.traitCollection.displayScale
@@ -27,6 +36,8 @@ final class FeedbackPresenter {
 
     var isPresenting: Bool { window != nil }
 
+    func owns(_ candidate: UIWindow) -> Bool { candidate === window }
+
     func present(reason: String) {
         guard window == nil else {
             log.info("\(reason, privacy: .public) ignored: the sheet is already open")
@@ -36,10 +47,7 @@ final class FeedbackPresenter {
             log.error("Feedback.present() before Feedback.configure(product:)")
             return
         }
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first,
-              let key = scene.keyWindow ?? scene.windows.first(where: { !$0.isHidden })
-        else {
+        guard let key = WindowCapture.appWindow(), let scene = key.windowScene else {
             log.error("no window to capture")
             return
         }

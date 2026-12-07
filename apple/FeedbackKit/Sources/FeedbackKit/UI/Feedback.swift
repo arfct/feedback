@@ -16,7 +16,8 @@ public struct FeedbackTriggers: OptionSet, Sendable {
     /// doesn't tell an app about screenshots, so there it does nothing.
     public static let screenshot = FeedbackTriggers(rawValue: 1 << 0)
 
-    /// The tester shakes the phone. It doesn't open the sheet: it puts the
+    /// The tester shakes the phone. Each shake captures the app's window,
+    /// without the floating button, as `Feedback.lastShakeScreenshot`. It doesn't open the sheet: it puts the
     /// floating feedback button over the app, which stays until it's hidden.
     /// Tapping the button opens its menu: take a screenshot (the sheet, as
     /// from `Feedback.present()`), Feedback settings, or hide the button.
@@ -113,6 +114,13 @@ public enum Feedback {
         #if os(iOS)
         if kind == .shake {
             if !button.shown { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+            // Captured before the button appears; the capture never draws its window anyway.
+            if let image = captureScreen() {
+                let shot = FeedbackShakeScreenshot(image: image, capturedAt: Date(), route: route?())
+                lastShakeScreenshot = shot
+                log.info("\(reason, privacy: .public) captured \(Int(image.size.width * image.scale), privacy: .public)x\(Int(image.size.height * image.scale), privacy: .public)")
+                onShakeScreenshot?(shot)
+            }
             button.show()
             return
         }
@@ -122,11 +130,35 @@ public enum Feedback {
 }
 
 #if os(iOS)
+/// The app's window as it was when the tester shook the phone, without the floating button.
+public struct FeedbackShakeScreenshot: @unchecked Sendable {
+    public let image: UIImage
+    public let capturedAt: Date
+    /// `Feedback.route` at the time.
+    public let route: String?
+}
+
 extension Feedback {
     static let button = FloatingButtonController()
 
     /// Whether the floating feedback button is over the app.
     public static var isButtonShown: Bool { button.shown }
+
+    /// Captures the app's window without the floating button or its menu,
+    /// which live in a window of their own. Nil when there's no window.
+    public static func captureScreen() -> UIImage? {
+        guard let window = WindowCapture.appWindow() else {
+            log.error("no window to capture")
+            return nil
+        }
+        return WindowCapture.capture(window)
+    }
+
+    /// The window as it was at the last shake, without the button; nil until a shake. Kept in memory only.
+    public private(set) static var lastShakeScreenshot: FeedbackShakeScreenshot?
+
+    /// Called with each shake's capture.
+    public static var onShakeScreenshot: (@MainActor (FeedbackShakeScreenshot) -> Void)?
 
     /// Puts the floating feedback button over the app, as a shake does.
     public static func showButton() { button.show() }

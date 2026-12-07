@@ -37,6 +37,10 @@ import kotlin.math.sin
  * - feedback_shake=1: runs the shake trigger, which shows the floating button.
  * - feedback_button=menu: shows the floating button with its menu open.
  * - feedback_settings=1: opens Feedback settings.
+ * - feedback_capture=<seconds>: calls Feedback.captureScreen after that long and
+ *   writes the result to the app's cache as capture.png.
+ *
+ * Every shake's capture is written to the app's cache as shake.png.
  */
 object DebugHooks {
     private const val TAG = "FeedbackDemo"
@@ -51,6 +55,12 @@ object DebugHooks {
         }
         extra("feedback_corner")?.toFloatOrNull()?.let { Feedback.screenCornerRadius = it }
         extra("feedback_tab")?.let { name -> DemoTab.entries.firstOrNull { it.route == name }?.let(selectTab) }
+        Feedback.onShakeScreenshot = { shot -> save(activity, "shake.png", shot.bitmap) }
+        extra("feedback_capture")?.toDoubleOrNull()?.let { seconds ->
+            Handler(Looper.getMainLooper()).postDelayed({
+                Feedback.captureScreen { bitmap -> bitmap?.let { save(activity, "capture.png", it) } }
+            }, (seconds * 1000).toLong())
+        }
         val shake = flag("feedback_shake")
         val buttonMenu = extra("feedback_button") == "menu"
         val settings = flag("feedback_settings")
@@ -71,6 +81,12 @@ object DebugHooks {
         Handler(Looper.getMainLooper()).postDelayed({
             if (simulate) Feedback.simulateScreenshot() else Feedback.present()
         }, 1500)
+    }
+
+    private fun save(activity: Activity, name: String, bitmap: android.graphics.Bitmap) {
+        val file = java.io.File(activity.cacheDir, name)
+        file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        Log.i(TAG, "wrote ${file.path} ${bitmap.width}x${bitmap.height}")
     }
 
     private fun script(extra: (String) -> String?, flag: (String) -> Boolean): FeedbackDebugScript {

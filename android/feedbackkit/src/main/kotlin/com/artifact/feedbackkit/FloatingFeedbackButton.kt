@@ -1,6 +1,7 @@
 package com.artifact.feedbackkit
 
 import android.app.Activity
+import android.graphics.Bitmap
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
@@ -191,6 +192,24 @@ internal class FloatingButtonController {
     fun restore() {
         hiddenForCapture = false
         view?.visibility = View.VISIBLE
+    }
+
+    /**
+     * Captures [activity]'s window without the button or its menu, then puts
+     * them back as they were. The sheet's capture keeps the button hidden
+     * instead, until the sheet closes ([hideForCapture], [restore]).
+     */
+    fun captureWithout(activity: Activity, done: (Bitmap?) -> Unit) {
+        val wasOpen = menuOpen
+        hideForCapture {
+            WindowCapture.capture(activity.window) { bitmap ->
+                if (!Feedback.presenter.isPresenting) {
+                    restore()
+                    if (wasOpen && shown) menuOpen = true
+                }
+                done(bitmap)
+            }
+        }
     }
 }
 

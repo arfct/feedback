@@ -3,6 +3,7 @@ package com.artifact.feedbackkit
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.Build
 import android.util.Log
 
@@ -20,11 +21,22 @@ enum class FeedbackTrigger {
      * The tester shakes the phone. It doesn't open the sheet: it puts the
      * floating feedback button over the app, which stays until it's hidden.
      * Tapping the button opens its menu: take a screenshot (the sheet, as
-     * from [Feedback.present]), Feedback settings, or hide the button. Uses
-     * the accelerometer, which needs no permission. On by default.
+     * from [Feedback.present]), Feedback settings, or hide the button. Each
+     * shake also captures the app's window, without the button, as
+     * [Feedback.lastShakeScreenshot]. Uses the accelerometer, which needs no
+     * permission. On by default.
      */
     Shake,
 }
+
+/** The app's window as it was when the tester shook the phone, without the floating button. */
+class FeedbackShakeScreenshot(
+    val bitmap: Bitmap,
+    /** When it was captured, in milliseconds since the epoch. */
+    val capturedAt: Long,
+    /** [Feedback.route] at the time. */
+    val route: String?,
+)
 
 internal const val TAG = "FeedbackKit"
 
@@ -105,6 +117,27 @@ object Feedback {
     @JvmStatic
     fun present() = presenter.present("present")
 
+    /**
+     * Captures the current activity's window without the floating button or
+     * its menu, which are put back as they were. [done] gets null when there's
+     * no resumed activity or the window can't be read. Main thread.
+     */
+    @JvmStatic
+    fun captureScreen(done: (Bitmap?) -> Unit) {
+        val activity = currentActivity ?: run {
+            Log.e(TAG, "no resumed activity to capture")
+            return done(null)
+        }
+        button.captureWithout(activity, done)
+    }
+
+    /** The window as it was at the last shake, without the button; null until a shake. Kept in memory only. */
+    var lastShakeScreenshot: FeedbackShakeScreenshot? = null
+        private set
+
+    /** Called on the main thread with each shake's capture. */
+    var onShakeScreenshot: ((FeedbackShakeScreenshot) -> Unit)? = null
+
     /** Closes the sheet without sending. */
     @JvmStatic
     fun dismiss() = presenter.dismiss()
@@ -142,7 +175,21 @@ object Feedback {
         }
         when (kind) {
             FeedbackTrigger.Screenshot -> presenter.present(reason)
-            FeedbackTrigger.Shake -> button.show()
+            FeedbackTrigger.Shake -> captureShake(reason)
+        }
+    }
+
+    /** Captures the screen as the tester shook it, then shows the button, so the capture never has it. */
+    private fun captureShake(reason: String) {
+        val route = route?.invoke()
+        captureScreen { bitmap ->
+            if (bitmap != null) {
+                val shot = FeedbackShakeScreenshot(bitmap, System.currentTimeMillis(), route)
+                lastShakeScreenshot = shot
+                Log.i(TAG, "$reason captured ${bitmap.width}x${bitmap.height}")
+                onShakeScreenshot?.invoke(shot)
+            }
+            button.show()
         }
     }
 

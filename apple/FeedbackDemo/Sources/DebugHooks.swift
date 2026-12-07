@@ -22,6 +22,10 @@ import SwiftUI
 /// - FEEDBACK_SHAKE=1: runs the shake trigger, which shows the floating button.
 /// - FEEDBACK_BUTTON=menu: shows the floating button with its menu open.
 /// - FEEDBACK_SETTINGS=1: opens Feedback settings.
+/// - FEEDBACK_CAPTURE=<seconds>: calls Feedback.captureScreen after that long and
+///   writes it to the app's Caches as capture.png.
+///
+/// Every shake's capture is written to the app's Caches as shake.png.
 @MainActor
 enum DebugHooks {
     static let env = ProcessInfo.processInfo.environment
@@ -43,6 +47,13 @@ enum DebugHooks {
                 scene.windows.forEach { $0.overrideUserInterfaceStyle = .dark }
             }
         }
+        Feedback.onShakeScreenshot = { save("shake.png", $0.image) }
+        if let seconds = env["FEEDBACK_CAPTURE"].flatMap(Double.init) {
+            Task {
+                try? await Task.sleep(for: .seconds(seconds))
+                if let image = Feedback.captureScreen() { save("capture.png", image) }
+            }
+        }
         let shake = flag("FEEDBACK_SHAKE"), menu = env["FEEDBACK_BUTTON"] == "menu", settings = flag("FEEDBACK_SETTINGS")
         if shake || menu || settings {
             demoLog.info("hooks shake=\(shake, privacy: .public) button=\(env["FEEDBACK_BUTTON"] ?? "-", privacy: .public) settings=\(settings, privacy: .public)")
@@ -62,6 +73,12 @@ enum DebugHooks {
             try? await Task.sleep(for: .seconds(1.2))
             if simulate { Feedback.simulateScreenshot() } else { Feedback.present() }
         }
+    }
+
+    static func save(_ name: String, _ image: UIImage) {
+        let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(name)
+        try? image.pngData()?.write(to: url)
+        demoLog.info("wrote \(url.path, privacy: .public) \(Int(image.size.width * image.scale), privacy: .public)x\(Int(image.size.height * image.scale), privacy: .public)")
     }
 
     static func script() -> FeedbackDebugScript {
