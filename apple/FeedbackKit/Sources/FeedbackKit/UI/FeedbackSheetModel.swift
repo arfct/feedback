@@ -89,6 +89,10 @@ final class FeedbackSheetModel {
             signIn = .code(FeedbackDeviceCode(deviceCode: "sample", userCode: "WDJB-MJHT", verificationURI: "https://github.com/login/device", interval: 5, expiresIn: 900))
         }
         log.info("debug script comments=\(self.draft.comments.count, privacy: .public) markup=\(self.draft.markup.count, privacy: .public) mode=\(self.mode.rawValue, privacy: .public) signIn=\(script.sampleSignIn, privacy: .public) autoSend=\(script.autoSend, privacy: .public)")
+        if let receipt = script.sentReceipt {
+            step = .sent(receipt)
+            return
+        }
         if script.step == .confirm || script.autoSend {
             if script.autoSend { try? await Task.sleep(for: .seconds(1.5)) }
             goToConfirm()
@@ -157,7 +161,7 @@ final class FeedbackSheetModel {
         let token = tokens.token()
         do {
             let receipt = try await relay.send(report, token: token)
-            log.info("sent number=\(receipt.number, privacy: .public) as=\(receipt.as, privacy: .public) issue=\(receipt.issue, privacy: .public) image=\(encoded.mimeType, privacy: .public) bytes=\(encoded.data.count, privacy: .public) comments=\(report.comments.count, privacy: .public) markup=\(markup.count, privacy: .public) review=\(report.review, privacy: .public) assigned=\(receipt.assigned.map(String.init) ?? "-", privacy: .public)")
+            log.info("sent number=\(receipt.number, privacy: .public) as=\(receipt.as, privacy: .public) issue=\(receipt.issue ?? "-", privacy: .public) entry=\(receipt.entry ?? "-", privacy: .public) image=\(encoded.mimeType, privacy: .public) bytes=\(encoded.data.count, privacy: .public) comments=\(report.comments.count, privacy: .public) markup=\(markup.count, privacy: .public) review=\(report.review, privacy: .public) assigned=\(receipt.assigned.map(String.init) ?? "-", privacy: .public)")
             withAnimation(.snappy) { step = .sent(receipt) }
         } catch .invalidToken {
             tokens.clear()

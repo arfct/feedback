@@ -107,6 +107,29 @@ class RelayTests {
     }
 
     @Test
+    fun readsTheDestination() = runTest {
+        val stub = StubTransport(listOf(
+            StubTransport.Reply(200, """{"reviewMode":"pins","destination":"inbox"}"""),
+            StubTransport.Reply(200, """{"reviewMode":"pins"}"""),
+            StubTransport.Reply(200, """{"destination":"somewhere-else"}"""),
+        ))
+        val relay = FeedbackRelay("menagerie", RELAY_URL, stub)
+        assertEquals(FeedbackDestination.Inbox, relay.settings().destination)
+        assertEquals(FeedbackDestination.GitHub, relay.settings().destination)
+        assertEquals(FeedbackDestination.GitHub, relay.settings().destination)
+    }
+
+    @Test
+    fun aReceiptWithoutAnIssueIsInboxOnly() {
+        val filed = FeedbackReceipt.decode("""{"issue":"https://github.com/o/r/issues/9","number":9,"as":"relay"}""")!!
+        assertEquals("https://github.com/o/r/issues/9", filed.issue)
+        assertEquals(false, filed.isInbox)
+        assertNull(filed.entry)
+        assertNull(FeedbackReceipt.decode("""{"number":9,"as":"relay"}"""))
+        assertNull(FeedbackReceipt.decode("not json"))
+    }
+
+    @Test
     fun whoamiSendsTheToken() = runTest {
         val stub = StubTransport(listOf(StubTransport.Reply(200, """{"login":"octocat","canWrite":true}""")))
         val relay = FeedbackRelay("menagerie", RELAY_URL, stub)

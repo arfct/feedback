@@ -138,3 +138,31 @@ struct ReportFixtureTests {
         #expect(FeedbackTitle.make(message: report.message, platform: meta["platform"], product: product) == expect["title"] as? String)
     }
 }
+
+@Suite("fixtures/inbox-receipt.json")
+struct InboxReceiptFixtureTests {
+    @Test func decodesWithoutAnIssue() throws {
+        let fixture = try Fixtures.json("inbox-receipt.json")
+        let body = try JSONSerialization.data(withJSONObject: try #require(fixture["body"]))
+        let receipt = try JSONDecoder().decode(FeedbackReceipt.self, from: body)
+        let expect = try #require(fixture["expect"] as? [String: Any])
+        #expect(receipt.isInbox == (expect["inbox"] as? Bool))
+        #expect(receipt.number == (expect["number"] as? Int))
+        #expect(expect["issue"] is NSNull)
+        #expect(receipt.issue == nil)
+        #expect(receipt.entry == "0b9f6f3e-6d0a-4c51-9a55-2d5f8f1c7a10")
+        #expect(!receipt.isLocal)
+        #expect(FeedbackCopy.inboxSent(number: receipt.number) == "Sent to the team's inbox as report #12. It becomes a GitHub issue if the team accepts it.")
+    }
+
+    @Test func theRelayClientReturnsIt() async throws {
+        let fixture = try Fixtures.json("inbox-receipt.json")
+        let body = try JSONSerialization.data(withJSONObject: try #require(fixture["body"]))
+        let stub = StubTransport([.init(status: 201, body: String(decoding: body, as: UTF8.self))])
+        let relay = FeedbackRelay(product: "demo", baseURL: relayURL, transport: stub)
+        let receipt = try await relay.send(FeedbackReport(message: "The sort menu doesn't open"))
+        #expect(receipt.isInbox)
+        #expect(receipt.issue == nil)
+        #expect(receipt.number == 12)
+    }
+}

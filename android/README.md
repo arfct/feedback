@@ -5,6 +5,7 @@ The native Android version of the feedback sheet. It talks to the same relay as 
 - `core/`: pure Kotlin/JVM. Multipart encoding, the draft rules, bubble and pin placement, the edit layout, meta and titles, image encoding, the relay client and the device-flow polling. No Android dependencies, so its tests run on the JVM.
 - `feedbackkit/`: the Android library (namespace `com.artifact.feedbackkit`). The screenshot trigger, the window capture, the Compose sheet and the token store. minSdk 26, compileSdk and targetSdk 36.
 - `demo/`: a small sample app that uses FeedbackKit, like `apple/FeedbackDemo`.
+- `minimal-demo/`: one screen with a Send feedback button, for the inbox (see [Run the minimal demo](#run-the-minimal-demo)).
 
 It's one Gradle build (AGP 9 with its built-in Kotlin) with a wrapper; it needs JDK 21 and the Android SDK.
 
@@ -72,9 +73,9 @@ The sheet is the iOS sheet in Material 3 terms. See [apple/README.md](../apple/R
    - One colour, system red (`#ff3b30`), for ink, pins, Send, the selected tool and links.
    - Up to 20 comments and 3000 characters, like the web sheet.
 3. **Confirm.** The summary, the numbered comments, the message, the sender row and Send, with the same GitHub device-flow sign-in as iOS: "Copy code and open GitHub" copies the code and opens github.com/login/device.
-4. **Sent.** "Sent." and the issue link.
+4. **Sent.** "Sent." and the issue link. When the relay keeps the report in its inbox (`"as": "inbox"`, no `issue`), the sheet shows "Sent to the team's inbox as report #N. It becomes a GitHub issue if the team accepts it." instead of a link. That line is draft copy, in one place: `FeedbackCopy.inboxSent` in `core/.../RelayModels.kt`.
 
-The relay's `GET /v1/settings` decides the mode (pins or markup), as on iOS. The image is a PNG, or a JPEG when the PNG would pass about 9.5 MB. `meta` carries version, build (the versionCode), `platform: "Android"`, osVersion (`Build.VERSION.RELEASE`), the device (`Build.MANUFACTURER` and `Build.MODEL`, e.g. `Google Pixel 9`), locale, uptime and `route`.
+The relay's `GET /v1/settings` decides the mode (pins or markup), as on iOS. It also reads `destination` (`github` or `inbox`, `github` when absent) into `FeedbackSettings.destination`. The image is a PNG, or a JPEG when the PNG would pass about 9.5 MB. `meta` carries version, build (the versionCode), `platform: "Android"`, osVersion (`Build.VERSION.RELEASE`), the device (`Build.MANUFACTURER` and `Build.MODEL`, e.g. `Google Pixel 9`), locale, uptime and `route`.
 
 ## Tests
 
@@ -84,7 +85,7 @@ export JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=~/Library/Android/sdk
 ./gradlew :core:test
 ```
 
-`core` runs the same golden vectors in `../fixtures/` as the Worker's `test/fixtures.test.ts` and the iOS `FixtureTests`, read in place (Gradle passes the directory as the `feedback.fixtures` system property), so all three keep the same rules for meta, pins, titles and reports. The rest covers multipart encoding, the draft rules, bubble and pin placement, the edit layout, the display corner, image encoding, the device-flow polling and the relay's error mapping.
+`core` runs the same golden vectors in `../fixtures/` as the Worker's `test/fixtures.test.ts` and the iOS `FixtureTests`, read in place (Gradle passes the directory as the `feedback.fixtures` system property), so all three keep the same rules for meta, pins, titles and reports. `inbox-receipt.json` is the relay's answer for a product whose destination is `inbox`; `InboxReceiptFixtureTests` decodes its `body` and checks its `expect` block. The rest covers multipart encoding, the draft rules, bubble and pin placement, the edit layout, the display corner, image encoding, the device-flow polling and the relay's error mapping.
 
 ## Run the demo
 
@@ -133,3 +134,31 @@ adb logcat -s FeedbackKit FeedbackDemo
 | `feedback_corner` | The screen's corner radius in dp, overriding the display's. |
 
 `adb shell cmd uimode night yes` shows the sheet in dark mode.
+
+## Run the minimal demo
+
+`minimal-demo/` (application id `com.artifact.feedback.minimal`) is one Activity with a title and a Send feedback button that calls `Feedback.present()`. It files under the product `demo` to `http://127.0.0.1:8787`, the port of a local `wrangler dev` of the relay, where `demo` has `destination: "inbox"`. Debug builds allow plain http to `127.0.0.1` and `localhost` only.
+
+```bash
+npm run dev &                          # from the repo root: wrangler dev on port 8787
+cd android
+./gradlew :minimal-demo:assembleDebug
+adb install -r minimal-demo/build/outputs/apk/debug/minimal-demo-debug.apk
+adb reverse tcp:8787 tcp:8787          # the emulator's 127.0.0.1:8787 is the Mac's
+adb shell am start -n com.artifact.feedback.minimal/.MainActivity
+```
+
+Debug builds read these intent extras at launch (`--es <name> <value>`); outcomes are logged under `FeedbackMinimal` and `FeedbackKit`:
+
+| Name | Effect |
+|---|---|
+| `feedback_relay` | The relay's base URL instead of `http://127.0.0.1:8787`. |
+| `feedback_open=1` | Opens the sheet once the screen is up. |
+| `feedback_sent=inbox` | Opens the sheet on the sent step with the receipt in `fixtures/inbox-receipt.json`. Nothing is sent and no relay is needed. |
+
+The debug build packages the repo's `fixtures/` as assets, so the hook reads the same receipt as the core tests. For a screenshot of the inbox sent state:
+
+```bash
+adb shell am start -S -n com.artifact.feedback.minimal/.MainActivity --es feedback_sent inbox
+sleep 5; adb exec-out screencap -p > inbox-sent.png
+```

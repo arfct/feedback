@@ -129,6 +129,8 @@ data class FeedbackDebugScript(
     val sampleSignIn: Boolean = false,
     /** Goes to the confirmation step and sends. */
     val autoSend: Boolean = false,
+    /** Opens on the sent step with this receipt. Nothing is sent. */
+    val receipt: FeedbackReceipt? = null,
 ) {
     enum class Step { Edit, Confirm }
 }

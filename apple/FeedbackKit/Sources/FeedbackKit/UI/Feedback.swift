@@ -112,6 +112,8 @@ public struct FeedbackDebugScript: Sendable {
     public var sampleSignIn = false
     /// Goes to the confirmation step and sends.
     public var autoSend = false
+    /// Opens on the sent step with this receipt. Nothing is sent.
+    public var sentReceipt: FeedbackReceipt?
 
     public init() {}
 }

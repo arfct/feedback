@@ -638,7 +638,7 @@ private fun Sender(model: FeedbackSheetModel) {
     }
 }
 
-/** After sending: "Sent." and the issue link. */
+/** After sending: "Sent." and the issue link, or the inbox text when there is no issue yet. */
 @Composable
 internal fun FeedbackSentScreen(model: FeedbackSheetModel, receipt: FeedbackReceipt) {
     BackHandler { model.close() }
@@ -652,11 +652,17 @@ internal fun FeedbackSentScreen(model: FeedbackSheetModel, receipt: FeedbackRece
     ) {
         Spacer(Modifier.weight(1f))
         Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = FeedbackRed, modifier = Modifier.size(64.dp))
-        Text("Sent.", fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-        TextButton(onClick = { model.openUrl(receipt.issue) }) {
-            Text(if (receipt.isLocal) "Review #${receipt.number} (local)" else "Issue #${receipt.number}", fontWeight = FontWeight.Medium, fontSize = 17.sp)
-            Spacer(Modifier.width(6.dp))
-            Icon(FeedbackIcons.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text("Sent.", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        val issue = receipt.issue
+        if (receipt.isInbox || issue == null) {
+            // No issue yet: the report waits in the relay's inbox.
+            Text(FeedbackCopy.inboxSent(receipt.number), fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
+        } else {
+            TextButton(onClick = { model.openUrl(issue) }) {
+                Text(if (receipt.isLocal) "Review #${receipt.number} (local)" else "Issue #${receipt.number}", fontWeight = FontWeight.Medium, fontSize = 17.sp)
+                Spacer(Modifier.width(6.dp))
+                Icon(FeedbackIcons.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
         }
         receipt.title?.let {
             Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))

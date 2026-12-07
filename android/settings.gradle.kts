@@ -18,3 +18,4 @@ rootProject.name = "feedback-android"
 include(":core")
 include(":feedbackkit")
 include(":demo")
+include(":minimal-demo")
