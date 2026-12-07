@@ -68,6 +68,7 @@ final class FeedbackPresenter {
         overlay.overrideUserInterfaceStyle = key.overrideUserInterfaceStyle
         previousKey = key
         window = overlay
+        Feedback.button.setCovered(true)
         overlay.makeKeyAndVisible()
         log.info("sheet opened by \(reason, privacy: .public) screenshot=\(Int(screenshot.size.width * screenshot.scale), privacy: .public)x\(Int(screenshot.size.height * screenshot.scale), privacy: .public) cornerRadius=\(Double(corner), privacy: .public)\(Feedback.screenCornerRadius == nil ? "" : " (override)", privacy: .public)")
     }
@@ -80,6 +81,7 @@ final class FeedbackPresenter {
         })
         self.window = nil
         previousKey?.makeKey()
+        Feedback.button.setCovered(false)
         log.info("sheet closed")
     }
 }

@@ -15,7 +15,11 @@ This reverses two settled points of [the Android plan](2026-11-28-android-feedba
 7. **The button stays until hidden.** Hide button, or the switch in settings, removes it; the next shake brings it back.
 8. **Feedback settings** (`Feedback.presentSettings()`): per-tester switches for the ways in the app offers (shake, screenshot), the button switch, the GitHub sign-in with Sign out, and the product and relay host. The tester can only turn off what the app enabled (`Feedback.activeTriggers`).
 
+## iOS
+
+The same button, menu and settings. The shake is UIKit's (`motionEnded` on `UIWindow`), not a detector of our own. The button sits in a window of its own above the app's that never becomes key and passes touches outside it through; the capture draws the app's key window, so the button is never in the screenshot. Layout rules are shared with Android in `FloatingButtonLayout` (tested). Settings is a SwiftUI `Form` in a page sheet; preferences are in `UserDefaults` under `com.artifact.feedback.`. macOS has no shake and no button.
+
 ## Open
 
-- iOS and the web widget: not built. iOS would restore a shake source (`motionEnded`) feeding the same button; the web widget has no shake.
+- The web widget: not built; it has no shake.
 - Whether apps should get the button without a shake (always on in internal builds). Not built; `Feedback.showButton()` covers it.

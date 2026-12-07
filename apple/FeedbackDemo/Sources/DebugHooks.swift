@@ -19,6 +19,9 @@ import SwiftUI
 /// - FEEDBACK_SAMPLE_SIGNIN=1: the device-code sign-in state with a made-up code (no request).
 /// - FEEDBACK_AUTOSEND=1: goes to the confirmation step and sends.
 /// - FEEDBACK_DARK=1: dark mode.
+/// - FEEDBACK_SHAKE=1: runs the shake trigger, which shows the floating button.
+/// - FEEDBACK_BUTTON=menu: shows the floating button with its menu open.
+/// - FEEDBACK_SETTINGS=1: opens Feedback settings.
 @MainActor
 enum DebugHooks {
     static let env = ProcessInfo.processInfo.environment
@@ -38,6 +41,16 @@ enum DebugHooks {
         if flag("FEEDBACK_DARK") {
             for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
                 scene.windows.forEach { $0.overrideUserInterfaceStyle = .dark }
+            }
+        }
+        let shake = flag("FEEDBACK_SHAKE"), menu = env["FEEDBACK_BUTTON"] == "menu", settings = flag("FEEDBACK_SETTINGS")
+        if shake || menu || settings {
+            demoLog.info("hooks shake=\(shake, privacy: .public) button=\(env["FEEDBACK_BUTTON"] ?? "-", privacy: .public) settings=\(settings, privacy: .public)")
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                if shake { Feedback.simulateShake() }
+                if menu { Feedback.openButtonMenu() }
+                if settings { Feedback.presentSettings() }
             }
         }
         let open = flag("FEEDBACK_OPEN"), simulate = flag("FEEDBACK_SIMULATE_SCREENSHOT")
