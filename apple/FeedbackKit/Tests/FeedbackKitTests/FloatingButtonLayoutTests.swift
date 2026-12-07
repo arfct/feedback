@@ -39,3 +39,65 @@ import Testing
         #expect(area.contains(clamped))
     }
 }
+
+/// A seeded generator, so a failure names the run that failed.
+private struct SplitMix: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
+@Suite struct FloatingButtonEntranceTests {
+    let area = CGRect(x: 16, y: 40, width: 368, height: 720)
+    let button: CGFloat = 56
+
+    private func play(seed: UInt64, frame: Double = 1.0 / 60) -> FloatingButtonEntrance {
+        var random = SplitMix(state: seed)
+        var entrance = FloatingButtonEntrance(area: area, button: button, random: &random)
+        var frames = 0
+        while !entrance.done && frames < 600 {
+            entrance.step(frame)
+            #expect(entrance.position.x >= area.minX && entrance.position.x <= area.maxX - button)
+            #expect(entrance.position.y >= area.minY && entrance.position.y <= area.maxY - button)
+            frames += 1
+        }
+        return entrance
+    }
+
+    @Test func startsInTheMiddleThrownUp() {
+        var random = SplitMix(state: 1)
+        let entrance = FloatingButtonEntrance(area: area, button: button, random: &random)
+        #expect(entrance.position == CGPoint(x: 16 + (368 - 56) / 2, y: 40 + (720 - 56) / 2))
+        #expect(entrance.velocity.dy < 0)
+    }
+
+    @Test(arguments: 0..<50 as Range<UInt64>)
+    func ricochetsAndComesToRestOnTheFloor(seed: UInt64) {
+        let entrance = play(seed: seed)
+        #expect(entrance.done)
+        #expect(entrance.elapsed < FloatingButtonEntrance.maxSeconds)
+        #expect(entrance.bounces >= 3)
+        #expect(entrance.position.y == area.maxY - button)
+        #expect(entrance.placement.fraction == 1)
+    }
+
+    @Test func aLongFrameDoesNotTunnelThroughAWall() {
+        #expect(play(seed: 7, frame: 0.25).done)
+    }
+
+    @Test func staysInsideAnAreaThatShrinks() {
+        var random = SplitMix(state: 2)
+        var entrance = FloatingButtonEntrance(area: CGRect(x: 0, y: 0, width: 400, height: 844), button: button, random: &random)
+        entrance.step(1.0 / 60)
+        while !entrance.done {
+            entrance.step(1.0 / 60, in: area)
+            #expect(entrance.position.y <= area.maxY - button && entrance.position.x <= area.maxX - button)
+        }
+        #expect(entrance.position.y == area.maxY - button)
+    }
+}

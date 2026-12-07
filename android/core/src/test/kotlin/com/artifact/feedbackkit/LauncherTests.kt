@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.math.sin
+import kotlin.random.Random
 
 class ShakeTests {
     private val ms = 1_000_000L
@@ -104,5 +105,61 @@ class FloatingButtonLayoutTests {
         val clamped = FloatingButtonLayout.menu(area, button, Point(16.0, 704.0), Size(240.0, 900.0))
         assertTrue(area.contains(clamped))
         assertFalse(clamped.height > area.height)
+    }
+}
+
+class FloatingButtonEntranceTests {
+    private val area = Rect(36.0, 120.0, 1008.0, 2040.0)
+    private val button = 154.0
+
+    private fun play(seed: Int, frame: Double = 1.0 / 60): FloatingButtonEntrance {
+        val entrance = FloatingButtonEntrance(area, button, Random(seed))
+        var frames = 0
+        while (!entrance.done && frames < 600) {
+            entrance.step(frame)
+            val p = entrance.position
+            assertTrue(p.x >= area.minX && p.x <= area.maxX - button, "x ${p.x} left the area")
+            assertTrue(p.y >= area.minY && p.y <= area.maxY - button, "y ${p.y} left the area")
+            frames++
+        }
+        return entrance
+    }
+
+    @Test fun startsInTheMiddleThrownUp() {
+        val entrance = FloatingButtonEntrance(area, button, Random(1))
+        assertEquals(area.minX + (area.width - button) / 2, entrance.position.x, 1e-9)
+        assertTrue(entrance.velocity.y < 0)
+    }
+
+    @Test fun ricochetsAndComesToRestOnTheFloor() {
+        for (seed in 0 until 50) {
+            val entrance = play(seed)
+            assertTrue(entrance.done)
+            assertTrue(entrance.elapsed < FloatingButtonEntrance.MAX_SECONDS, "seed $seed ran out the clock")
+            assertTrue(entrance.bounces >= 3, "seed $seed bounced ${entrance.bounces} times")
+            assertEquals(area.maxY - button, entrance.position.y, 1e-9)
+            assertEquals(1.0, entrance.placement().fraction, 1e-9)
+        }
+    }
+
+    @Test fun aLongFrameDoesNotTunnelThroughAWall() {
+        val entrance = play(seed = 7, frame = 0.25)
+        assertTrue(entrance.done)
+    }
+
+    @Test fun staysInsideAnAreaThatShrinks() {
+        val entrance = FloatingButtonEntrance(Rect(0.0, 0.0, 1080.0, 2400.0), button, Random(2))
+        entrance.step(1.0 / 60)
+        while (!entrance.done) {
+            entrance.step(1.0 / 60, area)
+            assertTrue(entrance.position.y <= area.maxY - button && entrance.position.x <= area.maxX - button)
+        }
+        assertEquals(area.maxY - button, entrance.position.y, 1e-9)
+    }
+
+    @Test fun settlesOnTheNearerSide() {
+        val entrance = play(3)
+        val left = entrance.position.x + button / 2 < area.midX
+        assertEquals(if (left) Side.Left else Side.Right, entrance.placement().side)
     }
 }

@@ -41,7 +41,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -73,6 +75,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import android.provider.Settings
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -84,6 +87,10 @@ import kotlin.math.roundToInt
  * It's a view added to the resumed activity's decor view, so it needs no
  * overlay permission, and it follows the tester from activity to activity.
  * It hides for the capture, so it is never in the screenshot.
+ *
+ * Each time it appears from hidden it's thrown up from the middle of the
+ * screen, ricochets, and falls to the bottom ([FloatingButtonEntrance]),
+ * unless the system's animations are off.
  */
 internal class FloatingButtonController {
     var shown by mutableStateOf(false)
@@ -95,8 +102,27 @@ internal class FloatingButtonController {
     private var host: Activity? = null
     private var hiddenForCapture = false
 
+    /** Bumped when the button appears from hidden; the composition plays the entrance once per bump. */
+    var entrances by mutableIntStateOf(0)
+        private set
+    var entrancePending = false
+        private set
+
+    /**
+     * Marks the entrance played. Only a finished or interrupted entrance calls
+     * this: one cut off by a rotation (a shake can rotate the phone) plays
+     * again in the new composition.
+     */
+    fun finishEntrance() {
+        entrancePending = false
+    }
+
     fun show() {
-        if (!shown) Log.i(TAG, "feedback button shown")
+        if (!shown) {
+            Log.i(TAG, "feedback button shown")
+            entrancePending = true
+            entrances++
+        }
         shown = true
         Feedback.currentActivity?.let(::attach)
     }
@@ -235,11 +261,46 @@ private fun ButtonAndMenu(controller: FloatingButtonController, items: List<Menu
         val button = with(density) { ButtonSize.toPx() }.toDouble()
         val area = Rect(0.0, 0.0, constraints.maxWidth.toDouble(), constraints.maxHeight.toDouble())
         val rest = FloatingButtonLayout.origin(area, button, controller.placement)
-        val position = remember { Animatable(Offset(rest.x.toFloat(), rest.y.toFloat()), Offset.VectorConverter) }
+        // An entrance starts from the middle, so the first frame doesn't flash the button at its edge.
+        val start = if (controller.entrancePending) Point(area.minX + (area.width - button) / 2, area.minY + (area.height - button) / 2) else rest
+        val position = remember { Animatable(Offset(start.x.toFloat(), start.y.toFloat()), Offset.VectorConverter) }
         var dragging by remember { mutableStateOf(false) }
+        var bouncing by remember { mutableStateOf(false) }
+        // The insets arrive after the first frame; the entrance follows the area as it is now.
+        val currentArea = androidx.compose.runtime.rememberUpdatedState(area)
         val scope = rememberCoroutineScope()
         LaunchedEffect(rest) {
-            if (!dragging) position.animateTo(Offset(rest.x.toFloat(), rest.y.toFloat()), spring(dampingRatio = 0.75f, stiffness = 400f))
+            if (!dragging && !bouncing) position.animateTo(Offset(rest.x.toFloat(), rest.y.toFloat()), spring(dampingRatio = 0.75f, stiffness = 400f))
+        }
+        LaunchedEffect(controller.entrances) {
+            if (!controller.entrancePending) return@LaunchedEffect
+            val scale = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+            if (scale == 0f) {
+                controller.finishEntrance()
+                return@LaunchedEffect
+            }
+            val entrance = FloatingButtonEntrance(currentArea.value, button)
+            bouncing = true
+            Log.i(TAG, "feedback button entrance")
+            try {
+                position.snapTo(Offset(entrance.position.x.toFloat(), entrance.position.y.toFloat()))
+                var last = withFrameNanos { it }
+                while (!entrance.done && !dragging && !controller.menuOpen) {
+                    val now = withFrameNanos { it }
+                    entrance.step((now - last) / 1e9 / scale, currentArea.value)
+                    last = now
+                    position.snapTo(Offset(entrance.position.x.toFloat(), entrance.position.y.toFloat()))
+                }
+            } finally {
+                bouncing = false
+            }
+            controller.finishEntrance()
+            if (dragging) return@LaunchedEffect
+            Log.i(TAG, "feedback button entrance done after ${"%.2f".format(entrance.elapsed)}s, ${entrance.bounces} bounces")
+            val placement = entrance.placement()
+            controller.place(context, placement)
+            val target = FloatingButtonLayout.origin(currentArea.value, button, placement)
+            position.animateTo(Offset(target.x.toFloat(), target.y.toFloat()), spring(dampingRatio = 0.7f, stiffness = 380f))
         }
 
         val origin = Point(position.value.x.toDouble(), position.value.y.toDouble())
