@@ -34,7 +34,7 @@ enum FeedbackPreferences {
 /// button).
 ///
 /// Each time it appears from hidden it flies in fast from a side of the
-/// screen, ricochets, and falls to the bottom (`FloatingButtonEntrance`),
+/// screen, ricochets, falls to the bottom, and opens its menu (`FloatingButtonEntrance`),
 /// unless Reduce Motion is on.
 ///
 /// It lives in a window of its own above the app's, which never becomes key
@@ -268,6 +268,9 @@ struct FloatingFeedbackButton: View {
         log.info("feedback button entrance done after \(String(format: "%.2f", entrance.elapsed), privacy: .public)s, \(entrance.bounces, privacy: .public) bounces")
         controller.place(entrance.placement)
         withAnimation(.spring(response: 0.35, dampingFraction: 0.72)) { bounceOrigin = nil }
+        // The entrance ends with the menu open, so the tester sees what the button does.
+        try? await Task.sleep(for: .milliseconds(350))
+        if !Task.isCancelled && dragStart == nil && controller.shown && !controller.menuOpen { controller.openMenu() }
     }
 
     private func drag(area: CGRect, rest: CGPoint) -> some Gesture {

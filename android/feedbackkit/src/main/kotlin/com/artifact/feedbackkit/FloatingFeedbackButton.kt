@@ -89,7 +89,7 @@ import kotlin.math.roundToInt
  * It hides for the capture, so it is never in the screenshot.
  *
  * Each time it appears from hidden it flies in fast from a side of the
- * screen, ricochets, and falls to the bottom ([FloatingButtonEntrance]),
+ * screen, ricochets, falls to the bottom, and opens its menu ([FloatingButtonEntrance]),
  * unless the system's animations are off.
  */
 internal class FloatingButtonController {
@@ -301,6 +301,8 @@ private fun ButtonAndMenu(controller: FloatingButtonController, items: List<Menu
             controller.place(context, placement)
             val target = FloatingButtonLayout.origin(currentArea.value, button, placement)
             position.animateTo(Offset(target.x.toFloat(), target.y.toFloat()), spring(dampingRatio = 0.7f, stiffness = 380f))
+            // The entrance ends with the menu open, so the tester sees what the button does.
+            if (!dragging && controller.shown && !controller.menuOpen) controller.openMenu()
         }
 
         val origin = Point(position.value.x.toDouble(), position.value.y.toDouble())
