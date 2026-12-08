@@ -90,19 +90,7 @@ internal class FeedbackSheetModel(
     /** Runs once the sheet is on screen. */
     suspend fun start() {
         script?.let { run(it) }
-        try {
-            val settings = relay.settings()
-            maxScreenshots = settings.maxScreenshots
-            Log.i(TAG, "settings maxScreenshots=${settings.maxScreenshots ?: "-"}")
-            if (script?.mode == null) {
-                mode = settings.reviewMode
-                if (mode == FeedbackReviewMode.Markup && draft.commentCount == 0 && !draft.hasMarkup) {
-                    edit { tool = FeedbackDraft.Tool.Draw(FeedbackMarkup.Tool.Pen) }
-                }
-            }
-        } catch (e: FeedbackError) {
-            Log.i(TAG, "settings unavailable: ${e.description}")
-        }
+        loadSettings(applyMode = script?.mode == null)
         val token = tokens.token()
         if (token != null && login == null) {
             try {
@@ -111,6 +99,26 @@ internal class FeedbackSheetModel(
                 login = me.login
             } catch (_: FeedbackError) {
             }
+        }
+    }
+
+    private var settingsLoaded = false
+
+    /** Reads the relay's settings: `maxScreenshots`, and the review mode when [applyMode]. */
+    private suspend fun loadSettings(applyMode: Boolean) {
+        try {
+            val settings = relay.settings()
+            settingsLoaded = true
+            maxScreenshots = settings.maxScreenshots
+            Log.i(TAG, "settings maxScreenshots=${settings.maxScreenshots ?: "-"}")
+            if (applyMode) {
+                mode = settings.reviewMode
+                if (mode == FeedbackReviewMode.Markup && draft.commentCount == 0 && !draft.hasMarkup) {
+                    edit { tool = FeedbackDraft.Tool.Draw(FeedbackMarkup.Tool.Pen) }
+                }
+            }
+        } catch (e: FeedbackError) {
+            Log.i(TAG, "settings unavailable: ${e.description}")
         }
     }
 
@@ -204,6 +212,8 @@ internal class FeedbackSheetModel(
         sending = true
         error = null
         try {
+            // Sent before the settings arrived: read them now, or only the selected screenshot goes.
+            if (!settingsLoaded) loadSettings(applyMode = false)
             val current = draft
             val pages = current.pagesToSend(maxScreenshots).filter { it in shots.indices }
             val limit = FeedbackLimits.imageBytes(pages.size)
