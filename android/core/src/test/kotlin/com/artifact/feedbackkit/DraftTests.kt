@@ -232,6 +232,23 @@ class EditLayoutTests {
         assertTrue(frame.maxY <= space.maxY - 12 + 0.001)
         assertTrue(abs(frame.width - 576) < 0.001 || abs(frame.height - 936) < 0.001)
     }
+
+    // The strip goes on whichever side the fitted screenshot has room to spare.
+    @Test
+    fun stripDownTheLeftOnAPortraitPhone() {
+        // Pixel 9 in dp, inside the bars.
+        assertTrue(EditLayout.stripOnLeft(Size(1080.0, 2424.0), Rect(0.0, 116.0, 412.0, 719.0), stripHeight = 76.0, columnWidth = 68.0))
+    }
+
+    @Test
+    fun stripAcrossTheTopWhenThereIsHeightToSpare() {
+        assertFalse(EditLayout.stripOnLeft(Size(1398.0, 2034.0), Rect(0.0, 30.0, 600.0, 960.0), stripHeight = 76.0, columnWidth = 68.0))
+    }
+
+    @Test
+    fun stripAcrossTheTopForLandscapeShots() {
+        assertFalse(EditLayout.stripOnLeft(Size(2424.0, 1080.0), Rect(0.0, 116.0, 412.0, 719.0), stripHeight = 76.0, columnWidth = 68.0))
+    }
 }
 
 class DisplayCornerTests {

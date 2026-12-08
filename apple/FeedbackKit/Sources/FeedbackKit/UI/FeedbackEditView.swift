@@ -34,8 +34,9 @@ final class KeyboardTracker {
 }
 #endif
 
-/// The edit screen: the report's screenshots in a column down the left when
-/// they're portrait (a strip across the top when they're not), the
+/// The edit screen: the report's screenshots in a strip on whichever side of
+/// the canvas has room to spare (down the left on a portrait phone, across the
+/// top when the space is wider than the screenshot, as on the iPhone Duo), the
 /// selected one at 90% over the dimmed app, comments as numbered pins, and the system's bars: Close and Send in the navigation bar,
 /// the tools in the bottom bar (down the side where the system puts it there).
 struct FeedbackEditView: View {
@@ -52,9 +53,6 @@ struct FeedbackEditView: View {
     static let dragThreshold: CGFloat = 8
 
     var draft: FeedbackDraft { model.draft }
-    /// Portrait screenshots, the usual phone case, put their thumbnails in a
-    /// column on the left so the canvas keeps the full height.
-    var column: Bool { model.shots.allSatisfy { $0.image.size.height > $0.image.size.width } }
     var pencil: Bool { pencilSeen || ApplePencil.likely }
 
     var body: some View {
@@ -66,7 +64,7 @@ struct FeedbackEditView: View {
                         if keyboard.top == nil { free = rect }
                     }
                 GeometryReader { geo in
-                    screen(Layout(size: geo.size, free: free ?? fallbackFree(geo.size), image: model.screenshot.size, column: column))
+                    screen(Layout(size: geo.size, free: free ?? fallbackFree(geo.size), image: model.screenshot.size))
                 }
                 .ignoresSafeArea()
             }
@@ -136,7 +134,8 @@ struct FeedbackEditView: View {
         let free: CGRect
         let image: CGRect
         let bubbles: CGRect
-        /// Where the thumbnails go: above the canvas, or down its left.
+        /// Where the thumbnails go: above the canvas, or down its left, whichever
+        /// leaves the screenshot larger.
         let strip: CGRect
         let column: Bool
 
@@ -145,9 +144,12 @@ struct FeedbackEditView: View {
         /// The thumbnails down the left of the canvas.
         static let columnWidth: CGFloat = ScreenshotStrip.columnThumbWidth + 22
 
-        init(size: CGSize, free: CGRect, image: CGSize, column: Bool = false) {
+        /// The strip goes on the side the selected screenshot, fitted, leaves
+        /// free; recomputed whenever the space or the screenshot changes.
+        init(size: CGSize, free: CGRect, image: CGSize) {
             self.size = size
             self.free = free
+            let column = EditLayout.stripOnLeft(image: image, in: free, stripHeight: Self.stripHeight, columnWidth: Self.columnWidth)
             self.column = column
             var canvas = free
             if column {

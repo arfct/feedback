@@ -444,6 +444,29 @@ final class Clock: @unchecked Sendable {
         // Fills one dimension of the space.
         #expect(abs(frame.width - 576) < 0.001 || abs(frame.height - 936) < 0.001)
     }
+
+    // The strip goes on whichever side the fitted screenshot has room to spare.
+    @Test func stripDownTheLeftOnAPortraitPhone() {
+        // iPhone 18 Pro, inside the bars.
+        let space = CGRect(x: 0, y: 106, width: 402, height: 678)
+        #expect(EditLayout.stripOnLeft(image: CGSize(width: 1206, height: 2622), in: space, stripHeight: 76, columnWidth: 68))
+    }
+
+    @Test func stripAcrossTheTopOnTheDuo() {
+        let space = CGRect(x: 0, y: 30, width: 600, height: 960)
+        #expect(!EditLayout.stripOnLeft(image: CGSize(width: 1398, height: 2034), in: space, stripHeight: 76, columnWidth: 68))
+    }
+
+    @Test func stripAcrossTheTopForLandscapeShots() {
+        let space = CGRect(x: 0, y: 106, width: 402, height: 678)
+        #expect(!EditLayout.stripOnLeft(image: CGSize(width: 2622, height: 1206), in: space, stripHeight: 76, columnWidth: 68))
+    }
+
+    @Test func stripDownTheLeftOfAWideSpace() {
+        // A portrait screenshot on a landscape phone.
+        let space = CGRect(x: 0, y: 50, width: 874, height: 300)
+        #expect(EditLayout.stripOnLeft(image: CGSize(width: 1206, height: 2622), in: space, stripHeight: 76, columnWidth: 68))
+    }
 }
 
 @Suite struct DisplayCornerTests {
