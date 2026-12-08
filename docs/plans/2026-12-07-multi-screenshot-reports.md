@@ -4,7 +4,7 @@ A report may carry up to five screenshots, each with its own comments, and still
 
 Today a report holds one message, at most one image (`image` in the form, 10 MB, `MAX_IMAGE_BYTES` in `src/reports.ts`) and up to 20 comments placed on that image (`parsePoints` in `src/review.ts`). The review record in the issue names one image (`ReviewRecord.image`), and an inbox entry has one `image_key` (`migrations/0001_inbox.sql`). Nicholas chose this design, collecting on the phone and sending once, over adding screenshots to an issue that is already filed or joining the screenshots into one image (Discord #a-feedback, 2026-12-07).
 
-This builds on the floating button branch (`floating-feedback-button`, not merged): `Feedback.captureScreen`, the capture on every shake without the button, and `Feedback.lastShakeScreenshot`, which this plan replaces with the tray.
+This builds on the floating button branch (`floating-feedback-button`, not merged, merged into this branch) and on the inbox (D1 and R2, PR #18): `Feedback.captureScreen`, the capture on every shake without the button, and `Feedback.lastShakeScreenshot`, which this plan replaces with the tray.
 
 ## Settled
 
@@ -60,6 +60,8 @@ FeedbackKit on iOS (Swift) and Android (Kotlin), the same behaviour on both.
 `client/feedback.js` keeps one screenshot in this plan: a web page has no shake and already captures on open. The relay accepts the multi-image form from any client, so the widget can add a tray later without relay work.
 
 ## Open
+
+Nicholas said to build it on 2026-12-07 without picking among these, so each proposed default below is what the build uses.
 
 1. **The request budget.** Proposed: 25 MB of images per report (`MAX_REQUEST_BYTES` 26 MB), so a five-screenshot report has 5 MB per image. Cloudflare allows request bodies of 100 MB on the Free and Pro plans (Workers limits page, read 2026-12-07), but a Worker has 128 MB of memory, and the relay holds the parsed form and a copy of each image's bytes at once. The alternative is 10 MB per image and 50 MB per report, which needs a measurement of the Worker's memory with five 10 MB images first.
 2. **Comment limits.** Proposed: keep 20 comments and 3,000 characters per report, across all screenshots. The alternative is 20 per screenshot, which lets an issue carry 100 comments.
