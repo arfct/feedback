@@ -45,7 +45,7 @@ header,.bar { justify-content: space-between }
 #details td { border-top: 1px solid var(--line); padding: .25rem .4rem; overflow-wrap: anywhere }
 #details td:first-child { color: var(--muted); white-space: nowrap }
 #decision { margin-bottom: 1rem }
-/* One thumbnail per screenshot of the report, above the canvas or beside it for portrait screenshots, as on /review. */
+/* One thumbnail per screenshot of the report, above the canvas or beside it when the screenshot leaves room, as on /review. */
 .strip { display: flex; gap: .5rem; overflow-x: auto; margin: 0 0 .75rem; padding: .15rem }
 .strip button { position: relative; flex: none; padding: .2rem; width: 6.5rem; height: 5rem; display: grid; place-items: center; background: var(--bg) }
 .strip button[aria-current="true"] { border: 2px solid var(--accent); box-shadow: 0 0 0 1px var(--accent) }
@@ -323,12 +323,20 @@ function shotsOf(entry) {
   return Array.isArray(entry.images) ? entry.images : entry.hasImage ? [{ index: 0, stored: true }] : [];
 }
 
-/** Puts the strip beside the canvas when the screenshot on it is portrait and there are several. */
+/**
+ * Puts the strip on the side with the most room. The page scrolls, so the screenshot
+ * is limited only by width: when it leaves room for the column beside it, the strip
+ * goes on the left; when it fills the width, the strip goes across the top. The
+ * test uses the container's width, which doesn't depend on the choice, so it can't flip back and forth.
+ */
+const STRIP_COLUMN = 4.5 * 16 + 12; // .shots.side .strip button width plus the gap
 function layoutShots() {
-  const shot = byId("shot");
-  byId("shots").classList.toggle("side", !byId("strip").hidden && shot.naturalHeight > shot.naturalWidth);
+  const shot = byId("shot"), shots = byId("shots");
+  const room = shots.clientWidth - Math.min(shot.naturalWidth || Infinity, shots.clientWidth);
+  shots.classList.toggle("side", !byId("strip").hidden && shot.naturalWidth > 0 && room >= STRIP_COLUMN);
 }
 byId("shot").addEventListener("load", layoutShots);
+addEventListener("resize", layoutShots);
 function renderShot() {
   const entry = current;
   const shots = shotsOf(entry);
