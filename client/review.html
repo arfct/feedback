@@ -55,13 +55,19 @@ textarea,input[type=number] { background: var(--surface); border: 1px solid var(
 textarea { min-height: 6rem; resize: vertical }
 #coordinates .fields { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem }
 #form-error { overflow-wrap: anywhere }
-/* One thumbnail per screenshot of the report, above the canvas. */
+/* One thumbnail per screenshot of the report, above the canvas, or beside it for portrait screenshots. */
 .strip { display: flex; gap: .5rem; overflow-x: auto; margin: 0 0 .75rem; padding: .15rem; justify-content: center }
 .strip button { position: relative; flex: none; padding: .2rem; width: 6.5rem; height: 5rem; display: grid; place-items: center; background: var(--bg) }
 .strip button[aria-current="true"] { border: 2px solid var(--accent); box-shadow: 0 0 0 1px var(--accent) }
 .strip img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: .2rem }
 .strip .missing { font-size: .75rem; color: var(--muted) }
 .strip .count { position: absolute; right: .2rem; bottom: .2rem; font-size: .72rem; font-weight: 650; padding: 0 .35rem; border-radius: 1rem; background: #293fa6; color: white }
+/* Portrait screenshots: the strip is a column to the left of the canvas, so the canvas keeps its height. */
+.shots.side { display: flex; align-items: flex-start; gap: .75rem }
+.shots.side .strip { flex-direction: column; flex: none; overflow-x: hidden; overflow-y: auto; max-height: 85svh; margin: 0; justify-content: flex-start }
+.shots.side .strip button { width: 4.5rem; height: auto }
+.shots.side .strip img { width: 100%; height: auto; max-height: none }
+.shots.side > :last-child { flex: 1; min-width: 0 }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr } }
 </style>
 </head>
@@ -79,8 +85,10 @@ textarea { min-height: 6rem; resize: vertical }
 <div class="grid">
 <figure id="shot-area" class="panel" aria-label="Review surface and discussion pins">
 <figcaption>Click or tap a spot to leave a pin. Select a numbered pin to read its thread.</figcaption>
+<div id="shots" class="shots">
 <div id="strip" class="strip" role="group" aria-label="Screenshots" hidden></div>
 <div id="stage"><img id="shot" alt="Saved screenshot for this review"><div id="markers"></div></div>
+</div>
 </figure>
 <section class="panel" aria-labelledby="points">
 <div class="bar"><h2 id="points">Discussion points</h2><button type="button" class="primary" id="add">Add pin</button></div>
@@ -329,9 +337,16 @@ function render() {
   }
   review.hidden = false;
 }
+/** Puts the strip beside the canvas when the screenshot on it is portrait and there are several. */
+function layoutShots() {
+  const shot = byId("shot");
+  byId("shots").classList.toggle("side", !byId("strip").hidden && shot.naturalHeight > shot.naturalWidth);
+}
+byId("shot").addEventListener("load", layoutShots);
 function renderStrip() {
   const strip = byId("strip");
   strip.hidden = images.length < 2;
+  layoutShots();
   if (strip.hidden) { strip.replaceChildren(); return; }
   strip.replaceChildren(...images.map((available, index) => {
     const count = current.pins.filter(pin => imageOf(pin) === index).length;
