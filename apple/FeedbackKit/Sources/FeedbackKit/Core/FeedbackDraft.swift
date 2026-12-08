@@ -2,16 +2,45 @@ import CoreGraphics
 import Foundation
 
 /// The sheet's editing state, kept apart from the views so it can be tested:
-/// numbered comments placed by tapping (a point) or dragging (a region), the
-/// focused comment's bubble, the drawings, and the whole-screen message.
+/// one page per screenshot of the report, each with numbered comments placed
+/// by tapping (a point) or dragging (a region) and its drawings; the selected
+/// page, the focused comment's bubble, and the report's one message.
+///
+/// `comments` and `markup` are the selected page's. Comments are numbered
+/// across the report, page by page, and the limits count every page.
 public struct FeedbackDraft: Equatable, Sendable {
     public enum Tool: Equatable, Sendable {
         case comment
         case draw(FeedbackMarkup.Tool)
     }
 
-    public var comments: [FeedbackComment] = []
-    public var markup: [FeedbackMarkup] = []
+    /// One screenshot's comments and drawings.
+    public struct Page: Equatable, Sendable {
+        public var comments: [FeedbackComment] = []
+        public var markup: [FeedbackMarkup] = []
+        public init(comments: [FeedbackComment] = [], markup: [FeedbackMarkup] = []) {
+            self.comments = comments
+            self.markup = markup
+        }
+    }
+
+    /// One per screenshot, in the tray's order; never empty.
+    public private(set) var pages: [Page] = [Page()]
+    /// The page the canvas shows and the tools work on.
+    public private(set) var selected = 0
+
+    /// The selected page's comments.
+    public var comments: [FeedbackComment] {
+        get { pages[selected].comments }
+        set { pages[selected].comments = newValue }
+    }
+
+    /// The selected page's drawings.
+    public var markup: [FeedbackMarkup] {
+        get { pages[selected].markup }
+        set { pages[selected].markup = newValue }
+    }
+
     public var tool: Tool = .comment
     /// The comment whose bubble is expanded into an editor.
     public private(set) var focused: Int?
@@ -56,7 +85,7 @@ public struct FeedbackDraft: Equatable, Sendable {
     }
 
     mutating func add(_ comment: FeedbackComment) {
-        guard comments.count < FeedbackLimits.maxComments else {
+        guard commentCount < FeedbackLimits.maxComments else {
             status = "Use up to \(FeedbackLimits.maxComments) comments."
             return
         }
@@ -87,7 +116,10 @@ public struct FeedbackDraft: Equatable, Sendable {
             fresh = false
             return true
         }
-        let others = comments.enumerated().reduce(0) { $0 + ($1.offset == index ? 0 : $1.element.text.utf16.count) }
+        let elsewhere = pages.enumerated().reduce(0) { sum, page in
+            page.offset == selected ? sum : sum + page.element.comments.reduce(0) { $0 + $1.text.utf16.count }
+        }
+        let others = elsewhere + comments.enumerated().reduce(0) { $0 + ($1.offset == index ? 0 : $1.element.text.utf16.count) }
         if others + text.utf16.count > FeedbackLimits.maxCommentCharacters {
             status = "Comments can total \(FeedbackLimits.maxCommentCharacters.formatted()) characters. Shorten this comment before saving it."
             return false
@@ -104,7 +136,7 @@ public struct FeedbackDraft: Equatable, Sendable {
         comments.remove(at: index)
         focused = nil
         fresh = false
-        status = "Comment \(index + 1) removed."
+        status = "Comment \(numberOffset + index + 1) removed."
     }
 
     /// The smallest region containing a point.
@@ -113,6 +145,55 @@ public struct FeedbackDraft: Equatable, Sendable {
             .filter { $0.element.contains(x: x, y: y) }
             .min { ($0.element.w! * $0.element.h!) < ($1.element.w! * $1.element.h!) }?
             .offset
+    }
+
+    // MARK: Pages
+
+    /// Comments on every page.
+    public var commentCount: Int { pages.reduce(0) { $0 + $1.comments.count } }
+
+    /// The number of the selected page's first comment, less one: comments are numbered across the report.
+    public var numberOffset: Int { number(offsetOf: selected) }
+
+    /// The comments on the pages before `page`.
+    public func number(offsetOf page: Int) -> Int {
+        pages.prefix(max(0, min(page, pages.count))).reduce(0) { $0 + $1.comments.count }
+    }
+
+    /// Shows another page. False when the open bubble can't be saved.
+    @discardableResult
+    public mutating func select(page: Int) -> Bool {
+        guard pages.indices.contains(page) else { return false }
+        guard page != selected else { return true }
+        guard collapse() else { return false }
+        selected = page
+        status = nil
+        return true
+    }
+
+    /// Adds pages until there is one per screenshot, as the tray grows between sheets.
+    public mutating func syncPages(count: Int) {
+        while pages.count < count { pages.append(Page()) }
+    }
+
+    /// Adds an empty page for a new screenshot and selects it.
+    public mutating func addPage() {
+        collapse()
+        pages.append(Page())
+        selected = pages.count - 1
+    }
+
+    /// Removes a screenshot's page with its comments and drawings; the rest renumber.
+    /// The last page stays.
+    public mutating func removePage(_ page: Int) {
+        guard pages.count > 1, pages.indices.contains(page) else { return }
+        if page == selected {
+            focused = nil
+            fresh = false
+        }
+        pages.remove(at: page)
+        if selected > page || selected >= pages.count { selected = max(0, selected - 1) }
+        status = nil
     }
 
     // MARK: Drawing
@@ -129,6 +210,9 @@ public struct FeedbackDraft: Equatable, Sendable {
 
     public var canUndo: Bool { !markup.isEmpty }
 
+    /// Drawings on any page.
+    public var hasMarkup: Bool { pages.contains { !$0.markup.isEmpty } }
+
     public mutating func undo() {
         _ = markup.popLast()
     }
@@ -140,13 +224,39 @@ public struct FeedbackDraft: Equatable, Sendable {
         collapse()
     }
 
-    /// What goes to the relay. Pin mode, or any comment, sends `review=1` with the comments.
+    /// What goes to the relay for the selected page alone. Pin mode, or any comment, sends `review=1` with the comments.
     public func report(image: FeedbackReport.Image?, pinMode: Bool, meta: FeedbackMeta) -> FeedbackReport {
         FeedbackReport(message: message, comments: comments, review: pinMode || !comments.isEmpty, image: image, meta: meta)
     }
 
+    /// The pages a report sends, in order. A relay that names no `maxScreenshots`
+    /// keeps only the first image, so it gets the selected page alone.
+    public func pagesToSend(maxScreenshots: Int?) -> [Int] {
+        guard let maxScreenshots, maxScreenshots > 1 else { return [selected] }
+        return Array(pages.indices.prefix(min(maxScreenshots, FeedbackLimits.maxScreenshots)))
+    }
+
+    /// What goes to the relay: the pages `pagesToSend(maxScreenshots:)` names, with
+    /// `images` and `shots` in that order. Each comment carries its image's index when
+    /// the relay reads it.
+    public func report(images: [FeedbackReport.Image], shots: [FeedbackReport.Shot], pinMode: Bool, meta: FeedbackMeta, maxScreenshots: Int?) -> FeedbackReport {
+        let sent = pagesToSend(maxScreenshots: maxScreenshots)
+        let indexed = maxScreenshots != nil
+        var comments: [FeedbackComment] = []
+        for (index, page) in sent.enumerated() {
+            for var comment in pages[page].comments {
+                comment.image = indexed ? index : nil
+                comments.append(comment)
+            }
+        }
+        return FeedbackReport(
+            message: message, comments: comments, review: pinMode || !comments.isEmpty,
+            images: images, shots: indexed ? shots : [], meta: meta
+        )
+    }
+
     public var hasContent: Bool {
-        !trim(message).isEmpty || comments.contains { !trim($0.text).isEmpty }
+        !trim(message).isEmpty || pages.contains { $0.comments.contains { !trim($0.text).isEmpty } }
     }
 
     /// Into 0...1, rounded to 1/10000 so the JSON carries no float noise.

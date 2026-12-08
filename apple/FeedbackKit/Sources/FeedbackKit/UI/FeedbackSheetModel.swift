@@ -1,13 +1,14 @@
 #if os(iOS) || os(macOS)
 import SwiftUI
 
-/// The sheet's state across its steps: edit, confirm, sent.
+/// The sheet's state across its steps: edit, confirm, sent. It works on the
+/// tray's screenshots, one draft page each, with `draft.selected` on the canvas.
 @MainActor @Observable
 final class FeedbackSheetModel {
     enum Step: Equatable { case edit, confirm, sent(FeedbackReceipt) }
     enum SignIn: Equatable { case idle, starting, code(FeedbackDeviceCode), failed(String) }
 
-    let screenshot: PlatformImage
+    let tray: FeedbackTray
     let relay: FeedbackRelay
     let tokens: any FeedbackTokenStore
     let route: String?
@@ -17,6 +18,8 @@ final class FeedbackSheetModel {
     let script: FeedbackDebugScript?
 
     var draft = FeedbackDraft()
+    /// `maxScreenshots` from the relay's settings; nil sends only the selected screenshot.
+    var maxScreenshots: Int?
     var step: Step = .edit
     var mode: FeedbackReviewMode = .pins
     var sending = false
@@ -40,8 +43,13 @@ final class FeedbackSheetModel {
 
     @ObservationIgnored private var signInTask: Task<Void, Never>?
 
-    init(screenshot: PlatformImage, relay: FeedbackRelay, tokens: any FeedbackTokenStore, route: String?, insets: PlatformInsets, cornerRadius: CGFloat = 0, script: FeedbackDebugScript?) {
-        self.screenshot = screenshot
+    /// - Parameter select: The screenshot to show first; nil keeps the kept draft's selection.
+    init(tray: FeedbackTray, select: Int? = nil, relay: FeedbackRelay, tokens: any FeedbackTokenStore, route: String?, insets: PlatformInsets, cornerRadius: CGFloat = 0, script: FeedbackDebugScript?) {
+        self.tray = tray
+        var draft = tray.draft ?? FeedbackDraft()
+        draft.syncPages(count: tray.count)
+        if let select { draft.select(page: select) }
+        self.draft = draft
         self.relay = relay
         self.tokens = tokens
         self.route = route
@@ -51,7 +59,28 @@ final class FeedbackSheetModel {
         login = tokens.token() == nil ? nil : tokens.login()
     }
 
+    /// The tray's screenshots, one per draft page.
+    var shots: [FeedbackTray.Shot] { tray.items }
+
+    /// The selected screenshot.
+    var screenshot: PlatformImage { shots[min(max(0, draft.selected), shots.count - 1)].image }
+
     /// The corner radius for the screenshot drawn `width` points wide.
+    @ObservationIgnored private var settingsLoaded = false
+
+    /// Reads the relay's settings: `maxScreenshots` and the assignee, and the review mode when `applyMode`.
+    private func loadSettings(applyMode: Bool) async {
+        guard let settings = try? await relay.settings() else { return }
+        settingsLoaded = true
+        maxScreenshots = settings.maxScreenshots
+        assignee = settings.assignee
+        log.info("settings maxScreenshots=\(settings.maxScreenshots.map(String.init) ?? "-", privacy: .public)")
+        if applyMode {
+            mode = settings.reviewMode
+            if mode == .markup, draft.commentCount == 0, !draft.hasMarkup { draft.tool = .draw(.pen) }
+        }
+    }
+
     func corner(drawnWidth width: CGFloat) -> CGFloat {
         DisplayCorner.scaled(cornerRadius, drawnWidth: width, screenWidth: screenshot.size.width)
     }
@@ -61,12 +90,7 @@ final class FeedbackSheetModel {
     /// Runs once the sheet is on screen.
     func start() async {
         if let script { await run(script) }
-        guard script?.mode == nil else { return }
-        if let settings = try? await relay.settings() {
-            mode = settings.reviewMode
-            assignee = settings.assignee
-            if mode == .markup, draft.comments.isEmpty, draft.markup.isEmpty { draft.tool = .draw(.pen) }
-        }
+        await loadSettings(applyMode: script?.mode == nil)
         if let token = tokens.token(), let me = try? await relay.whoami(token: token) {
             tokens.save(token: token, login: me.login)
             login = me.login
@@ -82,6 +106,7 @@ final class FeedbackSheetModel {
         if let preset = script.draft {
             let tool = draft.tool
             draft = preset
+            draft.syncPages(count: tray.count)
             if preset.tool == .comment { draft.tool = tool }
         }
         if let message = script.message { draft.message = message }
@@ -115,16 +140,50 @@ final class FeedbackSheetModel {
         withAnimation(.snappy) { step = .edit }
     }
 
+    /// Closes the sheet and discards the report: the tray and draft are emptied.
     func close() {
+        tray.clear()
         signInTask?.cancel()
         onClose()
+    }
+
+    // MARK: Screenshots
+
+    var canAddAnother: Bool { !tray.isFull }
+
+    /// Set by "Add another": the sheet closes but the tray and draft stay.
+    private(set) var kept = false
+
+    /// "Add another": closes the sheet and keeps the draft with the tray, for the next screen.
+    func addAnother() {
+        guard draft.collapse() else { return }
+        tray.draft = draft
+        kept = true
+        log.info("sheet closed to add another; tray=\(self.tray.count, privacy: .public) comments=\(self.draft.commentCount, privacy: .public)")
+        signInTask?.cancel()
+        onClose()
+    }
+
+    /// Shows another screenshot on the canvas.
+    func select(_ page: Int) {
+        withAnimation(.snappy) { _ = draft.select(page: page) }
+    }
+
+    /// Removes a screenshot with its comments and drawings. The last one stays.
+    func remove(_ page: Int) {
+        guard shots.count > 1, shots.indices.contains(page) else { return }
+        withAnimation(.snappy) {
+            draft.removePage(page)
+            tray.remove(at: page)
+        }
+        log.info("removed screenshot \(page + 1, privacy: .public); tray=\(self.tray.count, privacy: .public)")
     }
 
     /// Close, or Discard? first when there is something to lose. Returns
     /// whether the sheet may close now.
     @discardableResult
     func requestClose() -> Bool {
-        if step == .edit, draft.hasContent || draft.canUndo {
+        if step == .edit, draft.hasContent || draft.hasMarkup || shots.count > 1 {
             confirmDiscard = true
             return false
         }
@@ -145,23 +204,30 @@ final class FeedbackSheetModel {
         sending = true
         error = nil
         defer { sending = false }
-        let image = screenshot.bitmap
-        let markup = draft.markup
-        let encoded: FeedbackReport.Image? = await Task.detached(priority: .userInitiated) {
-            image.flatMap { FeedbackImageEncoder.encode($0, markup: markup) }
+        // Sent before the settings arrived: read them now, or only the selected screenshot goes.
+        if !settingsLoaded { await loadSettings(applyMode: false) }
+        let current = draft
+        let pages = current.pagesToSend(maxScreenshots: maxScreenshots).filter { shots.indices.contains($0) }
+        let limit = FeedbackLimits.imageBytes(screenshots: pages.count)
+        let inputs = pages.map { (bitmap: shots[$0].image.bitmap, markup: current.pages[$0].markup) }
+        let encoded: [FeedbackReport.Image?] = await Task.detached(priority: .userInitiated) {
+            inputs.map { input in input.bitmap.flatMap { FeedbackImageEncoder.encode($0, markup: input.markup, limit: limit) } }
         }.value
-        guard let encoded else {
+        let images = encoded.compactMap { $0 }
+        guard images.count == pages.count, !images.isEmpty else {
             error = FeedbackError.imageTooLarge.errorDescription
-            log.error("send failed: the screenshot could not be encoded")
+            log.error("send failed: a screenshot could not be encoded under \(limit, privacy: .public) bytes")
             return
         }
+        let shotsSent = pages.map { FeedbackReport.Shot(route: shots[$0].route, capturedAt: shots[$0].capturedAt) }
         let meta = FeedbackMetaBuilder.current(platform: Self.platform, route: route)
-        var report = draft.report(image: encoded, pinMode: mode == .pins, meta: meta)
+        var report = current.report(images: images, shots: shotsSent, pinMode: mode == .pins, meta: meta, maxScreenshots: maxScreenshots)
         report.assign = assign
         let token = tokens.token()
         do {
             let receipt = try await relay.send(report, token: token)
-            log.info("sent number=\(receipt.number, privacy: .public) as=\(receipt.as, privacy: .public) issue=\(receipt.issue ?? "-", privacy: .public) entry=\(receipt.entry ?? "-", privacy: .public) image=\(encoded.mimeType, privacy: .public) bytes=\(encoded.data.count, privacy: .public) comments=\(report.comments.count, privacy: .public) markup=\(markup.count, privacy: .public) review=\(report.review, privacy: .public) assigned=\(receipt.assigned.map(String.init) ?? "-", privacy: .public)")
+            log.info("sent number=\(receipt.number, privacy: .public) as=\(receipt.as, privacy: .public) issue=\(receipt.issue ?? "-", privacy: .public) entry=\(receipt.entry ?? "-", privacy: .public) images=\(images.count, privacy: .public) bytes=\(images.reduce(0) { $0 + $1.data.count }, privacy: .public) comments=\(report.comments.count, privacy: .public) maxScreenshots=\(self.maxScreenshots.map(String.init) ?? "-", privacy: .public) review=\(report.review, privacy: .public) assigned=\(receipt.assigned.map(String.init) ?? "-", privacy: .public)")
+            tray.clear()
             withAnimation(.snappy) { step = .sent(receipt) }
         } catch .invalidToken {
             tokens.clear()

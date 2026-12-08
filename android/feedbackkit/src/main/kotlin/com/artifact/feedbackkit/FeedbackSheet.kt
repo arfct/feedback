@@ -14,7 +14,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.Box
@@ -85,6 +87,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -167,7 +170,7 @@ internal fun FeedbackEditScreen(model: FeedbackSheetModel) {
         if (model.edit { this.collapse() }) keyboard?.hide()
     }
     fun close() {
-        if (draft.hasContent || draft.canUndo) confirmDiscard = true else model.close()
+        if (draft.hasContent || draft.hasMarkup || model.shots.size > 1) confirmDiscard = true else model.close()
     }
     BackHandler {
         if (draft.focused != null) collapseBubble() else close()
@@ -191,7 +194,7 @@ internal fun FeedbackEditScreen(model: FeedbackSheetModel) {
                 Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
-                    .padding(top = 64.dp, bottom = 80.dp),
+                    .padding(top = 64.dp + STRIP_HEIGHT, bottom = 80.dp),
             ) {
                 val freeW = constraints.maxWidth.toDouble()
                 val freeH = constraints.maxHeight.toDouble()
@@ -295,6 +298,7 @@ internal fun FeedbackEditScreen(model: FeedbackSheetModel) {
                             },
                     )
                     // The comments: closed ones as pins, the open one as a bubble.
+                    val offset = draft.numberOffset
                     draft.comments.forEachIndexed { i, c ->
                         val frame = bubbleFrame(i)
                         Box(Modifier.offset { IntOffset(frame.minX.roundToInt(), frame.minY.roundToInt()) }) {
@@ -304,12 +308,12 @@ internal fun FeedbackEditScreen(model: FeedbackSheetModel) {
                                 }
                             } else {
                                 CommentBadge(
-                                    number = i + 1,
+                                    number = offset + i + 1,
                                     size = PIN_SIZE,
                                     corner = pin(i).corner,
                                     modifier = Modifier
                                         .clickable { model.edit { focus(i) } }
-                                        .semantics { contentDescription = "Comment ${i + 1}" + if (c.text.isEmpty()) "" else ": ${c.text}" },
+                                        .semantics { contentDescription = "Comment ${offset + i + 1}" + if (c.text.isEmpty()) "" else ": ${c.text}" },
                                 )
                             }
                         }
@@ -353,6 +357,16 @@ internal fun FeedbackEditScreen(model: FeedbackSheetModel) {
                     )
                 }
                 if (!keyboardUp) {
+                    ScreenshotStrip(
+                        model,
+                        onBeforeChange = { collapseBubble() },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                            .padding(top = 64.dp),
+                    )
+                }
+                if (!keyboardUp) {
                     BottomAppBar(
                         containerColor = Color.Transparent,
                         contentColor = Color.White,
@@ -384,6 +398,82 @@ internal fun FeedbackEditScreen(model: FeedbackSheetModel) {
         )
     }
 }
+
+private val STRIP_HEIGHT = 76.dp
+private val THUMB_HEIGHT = 60.dp
+
+/**
+ * The report's screenshots above the canvas: tap one to show it, the selected
+ * one's x removes it with its comments, and "Add another" closes the sheet
+ * keeping the draft so the tester can go to another screen.
+ */
+@Composable
+private fun ScreenshotStrip(model: FeedbackSheetModel, onBeforeChange: () -> Unit, modifier: Modifier = Modifier) {
+    val draft = model.draft
+    val shots = model.shots
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(STRIP_HEIGHT)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        shots.forEachIndexed { i, shot ->
+            val selected = i == draft.selected
+            val thumb = remember(shot.bitmap) { shot.bitmap.asImageBitmap() }
+            val aspect = shot.bitmap.width.toFloat() / max(1, shot.bitmap.height)
+            val shape = RoundedCornerShape(6.dp)
+            Box(Modifier.padding(top = 6.dp, end = 6.dp)) {
+                Image(
+                    thumb,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .height(THUMB_HEIGHT)
+                        .width(THUMB_HEIGHT * aspect)
+                        .clip(shape)
+                        .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.35f), shape)
+                        .graphicsAlpha(if (selected) 1f else 0.7f)
+                        .clickable { onBeforeChange(); model.select(i) }
+                        .semantics { contentDescription = "Screenshot ${i + 1} of ${shots.size}" + if (selected) ", selected" else "" },
+                )
+                if (selected && shots.size > 1) {
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 6.dp, y = (-6).dp)
+                            .size(22.dp)
+                            .background(FeedbackRed, CircleShape)
+                            .border(1.5.dp, Color.White, CircleShape)
+                            .clickable { onBeforeChange(); model.remove(i) }
+                            .semantics { contentDescription = "Remove screenshot ${i + 1}" },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Filled.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp)) }
+                }
+            }
+        }
+        if (model.canAddAnother) {
+            Column(
+                Modifier
+                    .padding(top = 6.dp)
+                    .height(THUMB_HEIGHT)
+                    .clip(RoundedCornerShape(6.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                    .clickable { onBeforeChange(); model.addAnother() }
+                    .padding(horizontal = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Text("Add another", color = Color.White, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+private fun Modifier.graphicsAlpha(alpha: Float) = this.then(Modifier.graphicsLayer { this.alpha = alpha })
 
 @Composable
 private fun LocalConfigurationHeightPx(): Float {
@@ -428,7 +518,7 @@ private fun ExpandedBubble(model: FeedbackSheetModel, index: Int, onDone: () -> 
             TextField(
                 value = draft.focusedText,
                 onValueChange = { v -> model.edit { focusedText = v } },
-                placeholder = { Text("Comment ${index + 1}") },
+                placeholder = { Text("Comment ${draft.numberOffset + index + 1}") },
                 minLines = 2,
                 maxLines = 5,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -447,7 +537,7 @@ private fun ExpandedBubble(model: FeedbackSheetModel, index: Int, onDone: () -> 
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "More for comment ${index + 1}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Icons.Filled.MoreVert, contentDescription = "More for comment ${draft.numberOffset + index + 1}", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
@@ -470,9 +560,9 @@ private fun ExpandedBubble(model: FeedbackSheetModel, index: Int, onDone: () -> 
 @Composable
 internal fun FeedbackConfirmScreen(model: FeedbackSheetModel) {
     val draft = model.draft
-    val image = remember(model.screenshot) { model.screenshot.asImageBitmap() }
     val keyboard = LocalSoftwareKeyboardController.current
     BackHandler(enabled = !model.sending) { model.backToEdit() }
+    val sent = draft.pagesToSend(model.maxScreenshots).filter { it in model.shots.indices }
     Scaffold(
         containerColor = SheetColors.background(),
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -522,44 +612,53 @@ internal fun FeedbackConfirmScreen(model: FeedbackSheetModel) {
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            // The summary, rounded like the display at the size it's drawn.
-            BoxWithConstraints(Modifier.fillMaxWidth().height(230.dp).padding(top = 4.dp), contentAlignment = Alignment.Center) {
+            // The summary: each screenshot sent, rounded like the display at the size it's drawn.
+            Row(
+                Modifier.fillMaxWidth().height(230.dp).padding(top = 4.dp).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 val density = LocalDensity.current
-                val aspect = model.screenshot.width.toFloat() / max(1, model.screenshot.height)
-                val maxW = constraints.maxWidth.toFloat()
-                val maxH = constraints.maxHeight.toFloat()
-                val w = min(maxW, maxH * aspect)
-                val h = w / aspect
-                val shape = RoundedCornerShape(with(density) { model.corner(w).toDp() })
-                AnnotatedScreenshot(
-                    image = image,
-                    draft = draft,
-                    badge = 18.dp,
-                    showFocus = false,
-                    modifier = Modifier
-                        .size(with(density) { w.toDp() }, with(density) { h.toDp() })
-                        .shadow(8.dp, shape)
-                        .clip(shape)
-                        .border(1.dp, Color.Gray.copy(alpha = 0.3f), shape)
-                        .semantics { contentDescription = "Screenshot with ${draft.comments.size} comments and ${draft.markup.size} drawings" },
-                )
+                for (page in sent) {
+                    val bitmap = model.shots[page].bitmap
+                    val image = remember(bitmap) { bitmap.asImageBitmap() }
+                    val aspect = bitmap.width.toFloat() / max(1, bitmap.height)
+                    val h = with(density) { 226.dp.toPx() }
+                    val w = h * aspect
+                    val shape = RoundedCornerShape(with(density) { model.corner(w).toDp() })
+                    val p = draft.pages[page]
+                    AnnotatedScreenshot(
+                        image = image,
+                        draft = draft,
+                        badge = 18.dp,
+                        showFocus = false,
+                        page = page,
+                        modifier = Modifier
+                            .size(with(density) { w.toDp() }, with(density) { h.toDp() })
+                            .shadow(8.dp, shape)
+                            .clip(shape)
+                            .border(1.dp, Color.Gray.copy(alpha = 0.3f), shape)
+                            .semantics { contentDescription = "Screenshot with ${p.comments.size} comments and ${p.markup.size} drawings" },
+                    )
+                }
             }
-            if (draft.comments.isNotEmpty()) {
+            val listed = sent.flatMap { page -> draft.pages[page].comments.mapIndexed { i, c -> (draft.numberOffset(page) + i + 1) to c } }
+            if (listed.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth().background(SheetColors.card(), RoundedCornerShape(12.dp))) {
-                    draft.comments.forEachIndexed { i, comment ->
+                    listed.forEachIndexed { i, (number, comment) ->
                         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.Top) {
-                            CommentBadge(number = i + 1, size = 22.dp)
+                            CommentBadge(number = number, size = 22.dp)
                             Spacer(Modifier.width(10.dp))
                             Text(comment.text, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(top = 1.dp))
                         }
-                        if (i < draft.comments.size - 1) HorizontalDivider(Modifier.padding(start = 46.dp))
+                        if (i < listed.size - 1) HorizontalDivider(Modifier.padding(start = 46.dp))
                     }
                 }
             }
             TextField(
                 value = draft.message,
                 onValueChange = { v -> model.edit { message = v } },
-                placeholder = { Text(if (draft.comments.isEmpty()) "What happened?" else "Anything about the whole screen?") },
+                placeholder = { Text(if (listed.isEmpty()) "What happened?" else "Anything about the whole screen?") },
                 minLines = 3,
                 maxLines = 8,
                 shape = RoundedCornerShape(12.dp),

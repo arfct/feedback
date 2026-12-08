@@ -83,7 +83,8 @@ import kotlin.math.roundToInt
 /**
  * The floating feedback button: a round red button a shake puts over the app.
  * It drags anywhere and settles against the nearer side edge; a tap turns it
- * into a menu (take a screenshot, feedback settings, hide the button).
+ * into a menu (add this screen, send feedback, feedback settings, hide the
+ * button). Once the tray has screenshots, a badge on the button counts them.
  *
  * It's a view added to the resumed activity's decor view, so it needs no
  * overlay permission, and it follows the tester from activity to activity.
@@ -240,17 +241,26 @@ private val MenuRowHeight = 52.dp
 private val MenuPadding = 8.dp
 private val EdgeMargin = 12.dp
 
-private class MenuItem(val label: String, val icon: ImageVector, val action: () -> Unit)
+private class MenuItem(val label: String, val icon: ImageVector, val enabled: Boolean = true, val action: () -> Unit)
+
+/** "Send feedback", with the tray's count once it has any. */
+internal fun sendFeedbackLabel(count: Int) = if (count == 0) "Send feedback" else "Send feedback ($count)"
+
+/** "Add this screen", or why it can't once the tray is full. */
+internal fun addScreenLabel(count: Int) = if (count >= FeedbackLimits.MAX_SCREENSHOTS) "${FeedbackLimits.MAX_SCREENSHOTS} screenshots added" else "Add this screen"
 
 @Composable
 internal fun FloatingFeedbackButton(controller: FloatingButtonController) {
-    val items = remember {
-        listOf(
-            MenuItem("Take screenshot", FeedbackIcons.Camera) { controller.menuOpen = false; Feedback.presenter.present("feedback button") },
-            MenuItem("Feedback settings", Icons.Filled.Settings) { controller.menuOpen = false; Feedback.presentSettings() },
-            MenuItem("Hide button", Icons.Filled.Close) { controller.hide() },
-        )
-    }
+    val count = Feedback.tray.items.size
+    val items = listOf(
+        MenuItem(addScreenLabel(count), FeedbackIcons.Camera, enabled = count < FeedbackLimits.MAX_SCREENSHOTS) {
+            controller.menuOpen = false
+            Feedback.addScreen("feedback button")
+        },
+        MenuItem(sendFeedbackLabel(count), FeedbackIcons.ChatBubble) { controller.menuOpen = false; Feedback.presenter.presentTray("feedback button") },
+        MenuItem("Feedback settings", Icons.Filled.Settings) { controller.menuOpen = false; Feedback.presentSettings() },
+        MenuItem("Hide button", Icons.Filled.Close) { controller.hide() },
+    )
     val progress by animateFloatAsState(
         targetValue = if (controller.menuOpen) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
@@ -267,13 +277,13 @@ internal fun FloatingFeedbackButton(controller: FloatingButtonController) {
                         .pointerInput(Unit) { detectTapGestures { controller.menuOpen = false } },
                 )
             }
-            ButtonAndMenu(controller, items, progress)
+            ButtonAndMenu(controller, items, progress, count)
         }
     }
 }
 
 @Composable
-private fun ButtonAndMenu(controller: FloatingButtonController, items: List<MenuItem>, progress: Float) {
+private fun ButtonAndMenu(controller: FloatingButtonController, items: List<MenuItem>, progress: Float, count: Int) {
     val density = LocalDensity.current
     val context = androidx.compose.ui.platform.LocalContext.current
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(EdgeMargin)) {
@@ -360,7 +370,7 @@ private fun ButtonAndMenu(controller: FloatingButtonController, items: List<Menu
                 .then(
                     if (controller.menuOpen) Modifier
                     else Modifier
-                        .semantics { contentDescription = "Feedback" }
+                        .semantics { contentDescription = if (count == 0) "Feedback" else "Feedback, $count screenshots" }
                         .clickable(role = Role.Button) { controller.openMenu() }
                         .pointerInput(Unit) {
                             detectDragGestures(
@@ -403,6 +413,22 @@ private fun ButtonAndMenu(controller: FloatingButtonController, items: List<Menu
                 }
             }
         }
+        // The tray's count, on the button's top corner toward the screen's middle.
+        if (count > 0 && progress < 0.5f) {
+            val badge = with(density) { 22.dp.toPx() }
+            val bx = if (anchorRight) origin.x - badge * 0.25 else origin.x + button - badge * 0.75
+            val by = origin.y - badge * 0.25
+            Box(
+                Modifier
+                    .offset { IntOffset(bx.roundToInt(), by.roundToInt()) }
+                    .size(22.dp)
+                    .graphicsLayer { alpha = 1f - progress * 2f }
+                    .background(Color.White, androidx.compose.foundation.shape.CircleShape)
+                    .padding(1.5.dp)
+                    .background(FeedbackRed, androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Text("$count", color = Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+        }
     }
 }
 
@@ -413,8 +439,9 @@ private fun MenuRow(item: MenuItem) {
             .fillMaxWidth()
             .height(MenuRowHeight)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = item.action)
-            .padding(horizontal = 16.dp),
+            .clickable(role = Role.Button, enabled = item.enabled, onClick = item.action)
+            .padding(horizontal = 16.dp)
+            .graphicsLayer { alpha = if (item.enabled) 1f else 0.45f },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(item.icon, contentDescription = null, tint = FeedbackRed, modifier = Modifier.size(22.dp))

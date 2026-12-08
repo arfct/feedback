@@ -26,6 +26,11 @@ data class FeedbackSettings(
     val autoCreateIssues: Boolean?,
     /** `"github"` when the relay doesn't say, as on relays from before the inbox. */
     val destination: FeedbackDestination = FeedbackDestination.GitHub,
+    /**
+     * How many screenshots one report may carry. Null from a relay that takes one,
+     * which keeps only the first `image` and files every comment on it.
+     */
+    val maxScreenshots: Int? = null,
 ) {
     companion object {
         val DEFAULT = FeedbackSettings(FeedbackReviewMode.Pins, webReview = true, autoCreateIssues = null)
@@ -33,7 +38,8 @@ data class FeedbackSettings(
         internal fun from(obj: JsonObject): FeedbackSettings {
             val mode = FeedbackReviewMode.entries.firstOrNull { it.raw == JsonText.string(obj["reviewMode"]) } ?: FeedbackReviewMode.Pins
             val destination = FeedbackDestination.entries.firstOrNull { it.raw == JsonText.string(obj["destination"]) } ?: FeedbackDestination.GitHub
-            return FeedbackSettings(mode, bool(obj["webReview"]) ?: true, bool(obj["autoCreateIssues"]), destination)
+            val maxScreenshots = JsonText.number(obj["maxScreenshots"])?.toInt()?.takeIf { it >= 1 }
+            return FeedbackSettings(mode, bool(obj["webReview"]) ?: true, bool(obj["autoCreateIssues"]), destination, maxScreenshots)
         }
     }
 }

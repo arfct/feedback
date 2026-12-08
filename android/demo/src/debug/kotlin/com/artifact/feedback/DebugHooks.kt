@@ -39,8 +39,13 @@ import kotlin.math.sin
  * - feedback_settings=1: opens Feedback settings.
  * - feedback_capture=<seconds>: calls Feedback.captureScreen after that long and
  *   writes the result to the app's cache as capture.png.
+ * - feedback_screens=today,trips,settings: shows each tab in turn and adds it to
+ *   Feedback.screenshots, as a shake or "Add this screen" does.
+ * - feedback_after=menu|sheet: once those screens are added, opens the button's
+ *   menu, or the sheet on the screenshots (Send feedback). Without it the
+ *   button shows with its count.
  *
- * Every shake's capture is written to the app's cache as shake.png.
+ * Every capture added to Feedback.screenshots is written to the app's cache as shake.png.
  */
 object DebugHooks {
     private const val TAG = "FeedbackDemo"
@@ -60,6 +65,27 @@ object DebugHooks {
             Handler(Looper.getMainLooper()).postDelayed({
                 Feedback.captureScreen { bitmap -> bitmap?.let { save(activity, "capture.png", it) } }
             }, (seconds * 1000).toLong())
+        }
+        extra("feedback_screens")?.let { list ->
+            val tabs = list.split(",").mapNotNull { name -> DemoTab.entries.firstOrNull { it.route == name.trim() } }
+            val after = extra("feedback_after")
+            Log.i(TAG, "hooks screens=${tabs.joinToString { it.route }} after=${after ?: "-"}")
+            val main = Handler(Looper.getMainLooper())
+            fun step(i: Int) {
+                if (i >= tabs.size) {
+                    main.postDelayed({
+                        when (after) {
+                            "menu" -> Feedback.openButtonMenu()
+                            "sheet" -> Feedback.presentScreenshots()
+                            else -> Feedback.showButton()
+                        }
+                    }, 600)
+                    return
+                }
+                selectTab(tabs[i])
+                main.postDelayed({ Feedback.addThisScreen { step(i + 1) } }, 900)
+            }
+            main.postDelayed({ Feedback.clearScreenshots(); step(0) }, 1200)
         }
         val shake = flag("feedback_shake")
         val buttonMenu = extra("feedback_button") == "menu"

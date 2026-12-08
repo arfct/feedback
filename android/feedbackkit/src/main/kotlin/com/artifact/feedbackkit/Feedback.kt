@@ -18,13 +18,13 @@ enum class FeedbackTrigger {
     Screenshot,
 
     /**
-     * The tester shakes the phone. It doesn't open the sheet: it puts the
-     * floating feedback button over the app, which stays until it's hidden.
-     * Tapping the button opens its menu: take a screenshot (the sheet, as
-     * from [Feedback.present]), Feedback settings, or hide the button. Each
-     * shake also captures the app's window, without the button, as
-     * [Feedback.lastShakeScreenshot]. Uses the accelerometer, which needs no
-     * permission. On by default.
+     * The tester shakes the phone. It doesn't open the sheet: it captures the
+     * app's window, without the button, into [Feedback.screenshots] (up to five)
+     * and puts the floating feedback button over the app, which stays until it's
+     * hidden. Tapping the button opens its menu: add this screen, send feedback
+     * (the sheet on the collected screenshots), Feedback settings, or hide the
+     * button. With five collected, a shake opens the menu instead of capturing.
+     * Uses the accelerometer, which needs no permission. On by default.
      */
     Shake,
 }
@@ -57,6 +57,7 @@ object Feedback {
     internal val presenter = FeedbackPresenter()
     internal val tracker = ActivityTracker()
     internal val button = FloatingButtonController()
+    internal val tray = FeedbackTray()
 
     /**
      * The ways in the app offers. Defaults to `Screenshot` and `Shake`; set it
@@ -113,7 +114,11 @@ object Feedback {
         Log.i(TAG, "configured product=$product relay=$relay screenshotTrigger=$screenshotTriggerAvailable shakeTrigger=$shakeTriggerAvailable")
     }
 
-    /** Captures the current activity's window and opens the sheet over it. */
+    /**
+     * Captures the current activity's window into [screenshots] and opens the sheet
+     * on them, with the new capture selected. With five already collected it opens
+     * on those without capturing.
+     */
     @JvmStatic
     fun present() = presenter.present("present")
 
@@ -131,11 +136,14 @@ object Feedback {
         button.captureWithout(activity, done)
     }
 
-    /** The window as it was at the last shake, without the button; null until a shake. Kept in memory only. */
-    var lastShakeScreenshot: FeedbackShakeScreenshot? = null
-        private set
+    /**
+     * The screenshots collected for the next report, oldest first: one per shake or
+     * "Add this screen", up to [FeedbackLimits.MAX_SCREENSHOTS], without the button.
+     * Kept in memory only, and cleared when the report is sent or discarded.
+     */
+    val screenshots: List<FeedbackShakeScreenshot> get() = tray.items.toList()
 
-    /** Called on the main thread with each shake's capture. */
+    /** Called on the main thread with each capture added to [screenshots]. */
     var onShakeScreenshot: ((FeedbackShakeScreenshot) -> Unit)? = null
 
     /** Closes the sheet without sending. */
@@ -179,19 +187,41 @@ object Feedback {
         }
     }
 
-    /** Captures the screen as the tester shook it, then shows the button, so the capture never has it. */
+    /**
+     * Captures the screen as the tester shook it into the tray, then shows the button,
+     * so the capture never has it. With a full tray it doesn't capture: it opens the
+     * button's menu, which shows the count.
+     */
     private fun captureShake(reason: String) {
+        if (tray.isFull) {
+            Log.i(TAG, "$reason: the tray is full (${tray.count}); opening the menu")
+            button.openMenu()
+            return
+        }
+        addScreen(reason) { button.show() }
+    }
+
+    /** Captures the current screen without the button into the tray, as a shake does. */
+    internal fun addScreen(reason: String, then: () -> Unit = {}) {
+        if (tray.isFull) {
+            Log.i(TAG, "$reason ignored: the tray is full (${tray.count})")
+            return then()
+        }
         val route = route?.invoke()
         captureScreen { bitmap ->
             if (bitmap != null) {
                 val shot = FeedbackShakeScreenshot(bitmap, System.currentTimeMillis(), route)
-                lastShakeScreenshot = shot
-                Log.i(TAG, "$reason captured ${bitmap.width}x${bitmap.height}")
+                tray.add(shot)
+                Log.i(TAG, "$reason captured ${bitmap.width}x${bitmap.height} route=${route ?: "-"} tray=${tray.count}")
                 onShakeScreenshot?.invoke(shot)
             }
-            button.show()
+            then()
         }
     }
+
+    /** Opens the sheet on [screenshots]; with none, captures the screen first as [present] does. */
+    @JvmStatic
+    fun presentScreenshots() = presenter.presentTray("present screenshots")
 
     internal val currentActivity: Activity? get() = tracker.current
 
@@ -220,6 +250,14 @@ object Feedback {
     /** Shows the floating button with its menu open, for scripts. */
     @FeedbackDebugApi
     fun openButtonMenu() = button.openMenu()
+
+    /** Adds the current screen to [screenshots], as "Add this screen" does, for scripts. */
+    @FeedbackDebugApi
+    fun addThisScreen(done: () -> Unit = {}) = addScreen("debug add screen", done)
+
+    /** Empties [screenshots] and any kept draft, for scripts. */
+    @FeedbackDebugApi
+    fun clearScreenshots() = tray.clear()
 }
 
 /** Marks the hooks for scripted screenshots and end-to-end runs. Apps use them in debug builds only. */

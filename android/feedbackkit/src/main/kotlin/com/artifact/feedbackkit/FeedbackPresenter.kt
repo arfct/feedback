@@ -73,7 +73,17 @@ internal class FeedbackPresenter {
             Log.e(TAG, "no resumed activity to capture")
             return
         }
+        val tray = Feedback.tray
         capturing = true
+        if (tray.isFull) {
+            Log.i(TAG, "$reason: the tray is full (${tray.count}); opening on it without a capture")
+            Feedback.button.hideForCapture {
+                capturing = false
+                if (!activity.isFinishing && !activity.isDestroyed) show(activity, config, reason, select = null) else Feedback.button.restore()
+            }
+            return
+        }
+        val route = Feedback.route?.invoke()
         // The capture happens before anything of the sheet is on screen, and
         // without the floating button.
         Feedback.button.hideForCapture {
@@ -83,7 +93,8 @@ internal class FeedbackPresenter {
                     Log.e(TAG, "the window could not be captured")
                     Feedback.button.restore()
                 } else if (!activity.isFinishing && !activity.isDestroyed) {
-                    show(activity, bitmap, config, reason)
+                    tray.add(FeedbackShakeScreenshot(bitmap, System.currentTimeMillis(), route))
+                    show(activity, config, reason, select = tray.count - 1)
                 } else {
                     Feedback.button.restore()
                 }
@@ -91,14 +102,38 @@ internal class FeedbackPresenter {
         }
     }
 
+    /** Opens the sheet on the tray as it is; with an empty tray, as [present]. */
+    fun presentTray(reason: String) {
+        val tray = Feedback.tray
+        if (tray.count == 0) return present(reason)
+        if (isPresenting) {
+            Log.i(TAG, "$reason ignored: the sheet is already open")
+            return
+        }
+        val config = Feedback.configuration ?: run {
+            Log.e(TAG, "Feedback.presentScreenshots() before Feedback.configure(context, product)")
+            return
+        }
+        val activity = Feedback.currentActivity ?: run {
+            Log.e(TAG, "no resumed activity to show the sheet over")
+            return
+        }
+        capturing = true
+        Feedback.button.hideForCapture {
+            capturing = false
+            if (!activity.isFinishing && !activity.isDestroyed) show(activity, config, reason, select = null) else Feedback.button.restore()
+        }
+    }
+
     @OptIn(FeedbackDebugApi::class)
-    private fun show(activity: Activity, screenshot: Bitmap, config: Feedback.Configuration, reason: String) {
+    private fun show(activity: Activity, config: Feedback.Configuration, reason: String, select: Int?) {
         val corner = WindowCapture.cornerRadius(activity)
         val script = nextScript
         nextScript = null
         val route = Feedback.route?.invoke()
         val model = FeedbackSheetModel(
-            screenshot = screenshot,
+            tray = Feedback.tray,
+            select = select,
             relay = config.relay,
             tokens = config.tokens,
             route = route,
@@ -124,7 +159,7 @@ internal class FeedbackPresenter {
         dialog = sheet
         host = activity
         sheet.show()
-        Log.i(TAG, "sheet opened by $reason screenshot=${screenshot.width}x${screenshot.height} cornerRadius=$corner${if (Feedback.screenCornerRadius == null) "" else " (override)"}")
+        Log.i(TAG, "sheet opened by $reason screenshots=${Feedback.tray.count} selected=${model.draft.selected} screenshot=${model.screenshot.width}x${model.screenshot.height} cornerRadius=$corner${if (Feedback.screenCornerRadius == null) "" else " (override)"}")
     }
 
     fun dismiss() {

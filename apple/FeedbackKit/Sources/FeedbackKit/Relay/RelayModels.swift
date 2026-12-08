@@ -24,10 +24,14 @@ public struct FeedbackSettings: Decodable, Equatable, Sendable {
     public var assignee: String?
     /// nil when the relay doesn't say (a relay from before the inbox) or names a destination this version doesn't know.
     public var destination: FeedbackDestination?
+    /// How many screenshots one report may carry. nil from a relay that takes one,
+    /// which keeps only the first `image` and files every comment on it.
+    public var maxScreenshots: Int?
 
     public static let `default` = FeedbackSettings(reviewMode: .pins, webReview: true, autoCreateIssues: nil)
 
-    public init(reviewMode: FeedbackReviewMode, webReview: Bool, autoCreateIssues: Bool?, assignee: String? = nil, destination: FeedbackDestination? = nil) {
+    public init(reviewMode: FeedbackReviewMode, webReview: Bool, autoCreateIssues: Bool?, assignee: String? = nil, destination: FeedbackDestination? = nil, maxScreenshots: Int? = nil) {
+        self.maxScreenshots = maxScreenshots
         self.reviewMode = reviewMode
         self.webReview = webReview
         self.autoCreateIssues = autoCreateIssues
@@ -42,9 +46,10 @@ public struct FeedbackSettings: Decodable, Equatable, Sendable {
         autoCreateIssues = try? c.decode(Bool.self, forKey: .autoCreateIssues)
         assignee = (try? c.decode(String.self, forKey: .assignee)).flatMap { $0.isEmpty ? nil : $0 }
         destination = try? c.decode(FeedbackDestination.self, forKey: .destination)
+        maxScreenshots = (try? c.decode(Int.self, forKey: .maxScreenshots)).flatMap { $0 >= 1 ? $0 : nil }
     }
 
-    enum CodingKeys: String, CodingKey { case reviewMode, webReview, autoCreateIssues, assignee, destination }
+    enum CodingKeys: String, CodingKey { case reviewMode, webReview, autoCreateIssues, assignee, destination, maxScreenshots }
 }
 
 /// What `POST /v1/reports` answers with `201`.
