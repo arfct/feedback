@@ -16,10 +16,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The sheet's state across its steps: edit, confirm, sent. */
+/**
+ * The sheet's state across its steps: edit, confirm, sent. It works on the
+ * tray's screenshots, one draft page each, with [FeedbackDraft.selected] on the canvas.
+ */
 @OptIn(FeedbackDebugApi::class)
 internal class FeedbackSheetModel(
-    val screenshot: Bitmap,
+    val tray: FeedbackTray,
+    /** The screenshot to show first; null keeps the kept draft's selection. */
+    select: Int? = null,
     val relay: FeedbackRelay,
     val tokens: FeedbackTokenStore,
     val route: String?,
@@ -42,7 +47,14 @@ internal class FeedbackSheetModel(
         data class Failed(val message: String) : SignIn
     }
 
-    var draft by mutableStateOf(FeedbackDraft())
+    var draft by mutableStateOf(
+        (tray.draft?.copy() ?: FeedbackDraft()).also { d ->
+            d.syncPages(tray.count)
+            if (select != null) d.selectPage(select)
+        },
+    )
+    /** `maxScreenshots` from the relay's settings; null sends only the selected screenshot. */
+    var maxScreenshots by mutableStateOf<Int?>(null)
     var step by mutableStateOf<Step>(Step.Edit)
     var mode by mutableStateOf(FeedbackReviewMode.Pins)
     var sending by mutableStateOf(false)
@@ -63,6 +75,12 @@ internal class FeedbackSheetModel(
         return result
     }
 
+    /** The tray's screenshots, one per draft page. */
+    val shots: List<FeedbackShakeScreenshot> get() = tray.items
+
+    /** The selected screenshot. */
+    val screenshot: Bitmap get() = shots[draft.selected.coerceIn(0, shots.size - 1)].bitmap
+
     /** The corner radius in pixels for the screenshot drawn [drawnWidth] pixels wide. */
     fun corner(drawnWidth: Float): Float =
         DisplayCorner.scaled(cornerRadius.toDouble(), drawnWidth.toDouble(), screenshot.width.toDouble()).toFloat()
@@ -72,12 +90,15 @@ internal class FeedbackSheetModel(
     /** Runs once the sheet is on screen. */
     suspend fun start() {
         script?.let { run(it) }
-        if (script?.mode != null) return
         try {
             val settings = relay.settings()
-            mode = settings.reviewMode
-            if (mode == FeedbackReviewMode.Markup && draft.comments.isEmpty() && draft.markup.isEmpty()) {
-                edit { tool = FeedbackDraft.Tool.Draw(FeedbackMarkup.Tool.Pen) }
+            maxScreenshots = settings.maxScreenshots
+            Log.i(TAG, "settings maxScreenshots=${settings.maxScreenshots ?: "-"}")
+            if (script?.mode == null) {
+                mode = settings.reviewMode
+                if (mode == FeedbackReviewMode.Markup && draft.commentCount == 0 && !draft.hasMarkup) {
+                    edit { tool = FeedbackDraft.Tool.Draw(FeedbackMarkup.Tool.Pen) }
+                }
             }
         } catch (e: FeedbackError) {
             Log.i(TAG, "settings unavailable: ${e.description}")
@@ -100,7 +121,10 @@ internal class FeedbackSheetModel(
         }
         script.draft?.let { preset ->
             val tool = draft.tool
-            draft = preset.copy().also { if (it.tool == FeedbackDraft.Tool.Comment) it.tool = tool }
+            draft = preset.copy().also {
+                if (it.tool == FeedbackDraft.Tool.Comment) it.tool = tool
+                it.syncPages(tray.count)
+            }
         }
         script.message?.let { m -> edit { message = m } }
         if (script.sampleSignIn) {
@@ -111,7 +135,7 @@ internal class FeedbackSheetModel(
             step = Step.Sent(r)
             return
         }
-        Log.i(TAG, "debug script comments=${draft.comments.size} markup=${draft.markup.size} mode=${mode.raw} signIn=${script.sampleSignIn} autoSend=${script.autoSend}")
+        Log.i(TAG, "debug script comments=${draft.commentCount} markup=${draft.markup.size} mode=${mode.raw} signIn=${script.sampleSignIn} autoSend=${script.autoSend}")
         if (script.step == FeedbackDebugScript.Step.Confirm || script.autoSend) {
             if (script.autoSend) delay(1500)
             goToConfirm()
@@ -134,10 +158,37 @@ internal class FeedbackSheetModel(
         step = Step.Edit
     }
 
+    /** Closes the sheet and discards the report: the tray and draft are emptied. */
     fun close() {
+        tray.clear()
         signInJob?.cancel()
         scope.cancel()
         onClose()
+    }
+
+    /** "Add another": closes the sheet and keeps the draft with the tray, for the next screen. */
+    fun addAnother() {
+        edit { collapse() }
+        tray.draft = draft.copy()
+        Log.i(TAG, "sheet closed to add another; tray=${tray.count} comments=${draft.commentCount}")
+        signInJob?.cancel()
+        scope.cancel()
+        onClose()
+    }
+
+    val canAddAnother: Boolean get() = !tray.isFull
+
+    /** Shows another screenshot on the canvas. */
+    fun select(page: Int) {
+        edit { selectPage(page) }
+    }
+
+    /** Removes a screenshot with its comments and drawings. The last one stays. */
+    fun remove(page: Int) {
+        if (shots.size <= 1 || page !in shots.indices) return
+        edit { removePage(page) }
+        tray.items.removeAt(page)
+        Log.i(TAG, "removed screenshot ${page + 1}; tray=${tray.count}")
     }
 
     // Sending
@@ -153,16 +204,25 @@ internal class FeedbackSheetModel(
         sending = true
         error = null
         try {
-            val markup = draft.markup.toList()
-            val encoded = withContext(Dispatchers.Default) { FeedbackImageEncoder.encode(AndroidBitmapCodec(screenshot, markup)) }
-            if (encoded == null) {
+            val current = draft
+            val pages = current.pagesToSend(maxScreenshots).filter { it in shots.indices }
+            val limit = FeedbackLimits.imageBytes(pages.size)
+            val bitmaps = pages.map { shots[it] }
+            val images = withContext(Dispatchers.Default) {
+                pages.mapIndexed { i, page -> FeedbackImageEncoder.encode(AndroidBitmapCodec(bitmaps[i].bitmap, current.pages[page].markup.toList()), limit) }
+            }
+            if (images.any { it == null }) {
                 error = FeedbackError.ImageTooLarge.description
-                Log.e(TAG, "send failed: the screenshot could not be encoded")
+                Log.e(TAG, "send failed: a screenshot could not be encoded under $limit bytes")
                 return
             }
-            val report = draft.report(encoded, pinMode = mode == FeedbackReviewMode.Pins, meta = meta())
+            val report = current.report(
+                images.filterNotNull(), bitmaps.map { FeedbackShot(it.route, it.capturedAt) },
+                pinMode = mode == FeedbackReviewMode.Pins, meta = meta(), maxScreenshots = maxScreenshots,
+            )
             val receipt = relay.send(report, tokens.token())
-            Log.i(TAG, "sent number=${receipt.number} as=${receipt.filer} issue=${receipt.issue} image=${encoded.mimeType} bytes=${encoded.data.size} comments=${report.comments.size} markup=${markup.size} review=${report.review}")
+            Log.i(TAG, "sent number=${receipt.number} as=${receipt.filer} issue=${receipt.issue} images=${report.images.size} bytes=${report.images.sumOf { it.data.size }} comments=${report.comments.size} review=${report.review} maxScreenshots=${maxScreenshots ?: "-"}")
+            tray.clear()
             step = Step.Sent(receipt)
         } catch (e: CancellationException) {
             throw e

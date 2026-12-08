@@ -67,17 +67,22 @@ internal fun AnnotatedScreenshot(
     badge: Dp = 26.dp,
     showFocus: Boolean = true,
     badges: BadgeMode = BadgeMode.All,
+    /** The page to draw; the selected one by default. */
+    page: Int = draft.selected,
 ) {
-    val focused = if (showFocus) draft.focused else null
+    val comments = draft.pages.getOrNull(page)?.comments ?: emptyList<FeedbackComment>()
+    val markup = draft.pages.getOrNull(page)?.markup ?: emptyList<FeedbackMarkup>()
+    val numberOffset = draft.numberOffset(page)
+    val focused = if (showFocus && page == draft.selected) draft.focused else null
     val density = LocalDensity.current
     BoxWithConstraints(modifier) {
         val w = constraints.maxWidth.toDouble()
         val h = constraints.maxHeight.toDouble()
         Canvas(Modifier.fillMaxSize()) {
             drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.High)
-            drawMarkup(draft.markup + listOfNotNull(liveMarkup), image.width)
+            drawMarkup(markup + listOfNotNull(liveMarkup), image.width)
             val corner = CornerRadius(4.dp.toPx())
-            draft.comments.forEachIndexed { i, c ->
+            comments.forEachIndexed { i, c ->
                 val cw = c.w ?: return@forEachIndexed
                 val ch = c.h ?: return@forEachIndexed
                 val topLeft = Offset((c.x * size.width).toFloat(), (c.y * size.height).toFloat())
@@ -98,11 +103,11 @@ internal fun AnnotatedScreenshot(
             }
         }
         val px = with(density) { badge.toPx().toDouble() }
-        draft.comments.forEachIndexed { i, c ->
+        comments.forEachIndexed { i, c ->
             if (badges == BadgeMode.All || i == focused) {
                 val placed = BubbleLayout.pin(Point(c.x * w, c.y * h), Size(px, px), Rect(0.0, 0.0, w, h))
                 CommentBadge(
-                    number = i + 1,
+                    number = numberOffset + i + 1,
                     size = badge,
                     focused = i == focused,
                     corner = placed.corner,
