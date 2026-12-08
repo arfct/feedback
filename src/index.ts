@@ -8,7 +8,7 @@ import inboxPage from "./generated/inbox-page";
 import { useGitHubStub } from "./github";
 import { handleInbox, sweep } from "./inbox";
 import { productSettings, findProduct } from "./products";
-import { handleReview } from "./review";
+import { handleReview, MAX_SCREENSHOTS } from "./review";
 import { handleReport } from "./reports";
 
 /** The ES module reads import.meta.url so the browser uses the actual serving origin. */
@@ -74,7 +74,8 @@ async function route(request: Request, env: Env): Promise<Response> {
     case "GET /v1/settings": {
       const product = findProduct(env, url.searchParams.get("product"));
       if (!product) return failure(404, "unknown_product", "Unknown product.");
-      return json(productSettings(env, product), 200, { "Cache-Control": "no-store" });
+      // maxScreenshots tells a client this relay files every `image` of a report.
+      return json({ ...productSettings(env, product), maxScreenshots: MAX_SCREENSHOTS }, 200, { "Cache-Control": "no-store" });
     }
     case "GET /review":
       return new Response(reviewPage, { headers: PAGE_HEADERS });

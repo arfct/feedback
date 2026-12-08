@@ -1,12 +1,12 @@
 // The inbox destination (docs/plans/2026-12-07-inbox.md): a report kept in D1 (record)
 // and R2 (screenshot) until someone who can push to the product's repo accepts it.
-import { store, type Image } from "./assets";
+import { store, type Image, type Stored } from "./assets";
 import { body, defuseMentions, title, type Meta } from "./body";
 import { api, createIssue, ensureLabel, InvalidToken, login, repo, type Repo } from "./github";
 import { failure, json, senderToken } from "./http";
 import { findProduct, productSettings, type Product } from "./products";
 import { existingIssue } from "./promotion";
-import { commentList, postReviewLinks, readComments, reviewBody, reviewUrl, sha256Hex, type Point } from "./review";
+import { imageIndex, postReviewLinks, readComments, reviewBody, reviewUrl, screenshotParts, sha256Hex, type Point, type Shot } from "./review";
 
 const DAY = 86_400_000;
 /** A declined or duplicate entry's screenshot is kept this long after the decision. */
@@ -32,7 +32,10 @@ const problem = (status: number, error: string, message: string) => failure(stat
 
 export interface NewEntry {
   message: string;
-  image: Image | null;
+  /** The report's screenshots in order, none to MAX_SCREENSHOTS. */
+  images: Image[];
+  /** Each screenshot's route and capture time, kept with the entry's meta. */
+  shots?: Shot[];
   pins: Point[];
   meta: Meta;
   sender: string | null;
@@ -59,7 +62,12 @@ interface Row {
   decided_at: string | null;
   note: string | null;
   duplicate_of: string | null;
+  /** Screenshots whose R2 object still exists; the list query adds it. */
+  image_count?: number;
 }
+
+/** One screenshot of an entry (migrations/0002_entry_images.sql). key is null once swept. */
+interface ImageRow { idx: number; key: string | null; type: string; sha256: string | null }
 
 export const inboxMarker = (id: string) => `<!-- feedback-inbox:v1 ${id} -->`;
 
@@ -68,36 +76,50 @@ function entryTitle(message: string, pins: Point[], meta: Meta, product: string)
   return title(message || pins[0]?.text || "", meta, product);
 }
 
-/** Stores one report: the screenshot in R2, then the row, its number and its created event in one D1 batch. */
+/**
+ * Stores one report: each screenshot in R2, then the row, its screenshots, its number and
+ * its created event in one D1 batch. A failure removes the R2 objects already written.
+ */
 export async function storeEntry(env: Env, product: Product, entry: NewEntry): Promise<Response> {
   if (!env.DB || !env.CAPTURES) return failure(503, "inbox_unavailable", "This relay has no inbox storage. Try again later.");
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  const image = entry.image;
-  const key = image ? `${product.id}/${now.slice(0, 10)}/${id}.${image.ext}` : null;
-  const sha = image ? await sha256Hex(image.bytes) : null;
-  if (image && key) {
-    await env.CAPTURES.put(key, image.bytes, { httpMetadata: { contentType: image.type }, sha256: sha!, customMetadata: { entry: id } });
-  }
+  const images: (ImageRow & { type: Image["type"] })[] = [];
   let seq: number;
   try {
+    for (const [idx, image] of entry.images.entries()) {
+      const key = `${product.id}/${now.slice(0, 10)}/${id}-${idx}.${image.ext}`;
+      const sha = await sha256Hex(image.bytes);
+      await env.CAPTURES.put(key, image.bytes, { httpMetadata: { contentType: image.type }, sha256: sha, customMetadata: { entry: id, index: String(idx) } });
+      images.push({ idx, key, type: image.type, sha256: sha });
+    }
+    // The shots ride in meta under a key parseMeta never keeps, so a report body never shows them as a field.
+    const meta = entry.shots?.some((s) => Object.keys(s).length) ? { ...entry.meta, shots: entry.shots } : entry.meta;
     const results = await env.DB.batch<{ seq: number }>([
       env.DB.prepare("INSERT INTO counters (product, next_seq) VALUES (?1, 2) ON CONFLICT (product) DO UPDATE SET next_seq = next_seq + 1").bind(product.id),
       env.DB.prepare(
-        `INSERT INTO entries (id, product, seq, created_at, status, message, pins, meta, sender, origin, image_key, image_type, image_sha256)
-         VALUES (?1, ?2, (SELECT next_seq - 1 FROM counters WHERE product = ?2), ?3, 'new', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) RETURNING seq`,
-      ).bind(id, product.id, now, entry.message, JSON.stringify(entry.pins), JSON.stringify(entry.meta), entry.sender, entry.origin, key, image?.type ?? null, sha),
+        `INSERT INTO entries (id, product, seq, created_at, status, message, pins, meta, sender, origin)
+         VALUES (?1, ?2, (SELECT next_seq - 1 FROM counters WHERE product = ?2), ?3, 'new', ?4, ?5, ?6, ?7, ?8) RETURNING seq`,
+      ).bind(id, product.id, now, entry.message, JSON.stringify(entry.pins), JSON.stringify(meta), entry.sender, entry.origin),
+      ...images.map((image) => env.DB.prepare("INSERT INTO entry_images (entry_id, idx, key, type, sha256) VALUES (?1, ?2, ?3, ?4, ?5)")
+        .bind(id, image.idx, image.key, image.type, image.sha256)),
       event(env, id, now, entry.sender, "created", {}),
     ]);
     seq = results[1].results[0].seq;
   } catch (e) {
-    if (key) await env.CAPTURES.delete(key).catch(() => undefined);
+    if (images.length) await env.CAPTURES.delete(images.map((i) => i.key!)).catch(() => undefined);
     throw e;
   }
   const name = entryTitle(entry.message, entry.pins, entry.meta, product.id);
-  console.log(JSON.stringify({ event: "report", product: product.id, outcome: "inbox", number: seq, screenshot: image ? "stored" : "none" }));
+  const screenshot = images.length ? "stored" : "none";
+  console.log(JSON.stringify({ event: "report", product: product.id, outcome: "inbox", number: seq, screenshot, screenshots: images.length }));
   await notify(env, product, seq, name);
-  return json({ entry: id, number: seq, title: name, as: "inbox", screenshot: image ? "stored" : "none" }, 201);
+  return json({ entry: id, number: seq, title: name, as: "inbox", screenshot }, 201);
+}
+
+async function readImages(env: Env, id: string): Promise<ImageRow[]> {
+  const { results } = await env.DB.prepare("SELECT idx, key, type, sha256 FROM entry_images WHERE entry_id = ?1 ORDER BY idx").bind(id).all<ImageRow>();
+  return results;
 }
 
 function event(env: Env, entryId: string, at: string, actor: string | null, kind: string, detail: Record<string, unknown>): D1PreparedStatement {
@@ -148,9 +170,10 @@ async function notify(env: Env, product: Product, number: number, entryTitle: st
   }
 }
 
-function view(row: Row) {
+function view(row: Row, images: ImageRow[]) {
   const pins = JSON.parse(row.pins) as Point[];
-  const meta = JSON.parse(row.meta) as Meta;
+  const { shots, ...meta } = JSON.parse(row.meta) as Meta & { shots?: Shot[] };
+  const first = images.find((i) => i.idx === 0);
   return {
     id: row.id,
     number: row.seq,
@@ -163,9 +186,11 @@ function view(row: Row) {
     meta,
     sender: row.sender,
     origin: row.origin,
-    hasImage: row.image_key !== null,
-    image_type: row.image_type,
-    image_sha256: row.image_sha256,
+    hasImage: images.some((i) => i.key !== null),
+    image_type: first?.type ?? null,
+    image_sha256: first?.sha256 ?? null,
+    /** One per screenshot in report order; `stored` is false once the sweep deleted it. */
+    images: images.map((i) => ({ index: i.idx, type: i.type, sha256: i.sha256, stored: i.key !== null, ...(shots?.[i.idx] ? shots[i.idx] : {}) })),
     issue_url: row.issue_url,
     issue_number: row.issue_number,
     decided_by: row.decided_by,
@@ -177,8 +202,9 @@ function view(row: Row) {
 
 /** A list row: no message body or pins, only what the list shows. */
 function summary(row: Row) {
-  const { id, number, product, title, status, created_at, sender, hasImage, issue_url, issue_number, decided_by, decided_at, note, duplicate_of } = view(row);
-  return { id, number, product, title, status, created_at, sender, hasImage, issue_url, issue_number, decided_by, decided_at, note, duplicate_of, comments: (JSON.parse(row.pins) as unknown[]).length };
+  const { id, number, product, title, status, created_at, sender, issue_url, issue_number, decided_by, decided_at, note, duplicate_of } = view(row, []);
+  const screenshots = row.image_count ?? 0;
+  return { id, number, product, title, status, created_at, sender, hasImage: screenshots > 0, screenshots, issue_url, issue_number, decided_by, decided_at, note, duplicate_of, comments: (JSON.parse(row.pins) as unknown[]).length };
 }
 
 /** The triager's view of the product's repo; null with a response when they may not triage. */
@@ -218,9 +244,10 @@ export async function handleInbox(request: Request, env: Env): Promise<Response>
     if (access instanceof Response) return access;
     const status = url.searchParams.get("status") ?? "new";
     if (status !== "all" && !(STATUSES as readonly string[]).includes(status)) return problem(400, "bad_status", "Status is new, accepted, declined, duplicate or all.");
+    const count = "(SELECT COUNT(*) FROM entry_images i WHERE i.entry_id = entries.id AND i.key IS NOT NULL) AS image_count";
     const query = status === "all"
-      ? env.DB.prepare("SELECT * FROM entries WHERE product = ?1 ORDER BY seq DESC LIMIT 500").bind(product.id)
-      : env.DB.prepare("SELECT * FROM entries WHERE product = ?1 AND status = ?2 ORDER BY seq DESC LIMIT 500").bind(product.id, status);
+      ? env.DB.prepare(`SELECT *, ${count} FROM entries WHERE product = ?1 ORDER BY seq DESC LIMIT 500`).bind(product.id)
+      : env.DB.prepare(`SELECT *, ${count} FROM entries WHERE product = ?1 AND status = ?2 ORDER BY seq DESC LIMIT 500`).bind(product.id, status);
     const { results } = await query.all<Row>();
     const counts = await env.DB.prepare("SELECT status, COUNT(*) AS n FROM entries WHERE product = ?1 GROUP BY status").bind(product.id).all<{ status: Status; n: number }>();
     return json({
@@ -240,13 +267,16 @@ export async function handleInbox(request: Request, env: Env): Promise<Response>
 
   if (extra === "image") {
     if (request.method !== "GET") return problem(405, "method_not_allowed", "Method not allowed.");
-    const object = row.image_key ? await env.CAPTURES.get(row.image_key) : null;
-    if (!object) return problem(404, "no_image", "This entry has no screenshot.");
+    const index = imageIndex(url);
+    if (index === null) return problem(400, "bad_index", "Name a screenshot by its 0-based index.");
+    const image = (await readImages(env, row.id)).find((i) => i.idx === index);
+    const object = image?.key ? await env.CAPTURES.get(image.key) : null;
+    if (!image || !object) return problem(404, "no_image", "This entry has no such screenshot.");
     return new Response(object.body, {
-      headers: { ...privateHeaders, "Content-Type": row.image_type ?? "application/octet-stream", "Content-Security-Policy": "default-src 'none'; sandbox" },
+      headers: { ...privateHeaders, "Content-Type": image.type, "Content-Security-Policy": "default-src 'none'; sandbox" },
     });
   }
-  if (request.method === "GET") return json({ entry: view(row) }, 200, privateHeaders);
+  if (request.method === "GET") return json({ entry: view(row, await readImages(env, row.id)) }, 200, privateHeaders);
   if (request.method !== "POST") return problem(405, "method_not_allowed", "Method not allowed.");
 
   const input = await request.json().catch(() => null) as Record<string, unknown> | null;
@@ -291,7 +321,7 @@ async function resolveEntry(env: Env, product: Product, of: unknown): Promise<Ro
 
 async function updated(env: Env, id: string): Promise<Response> {
   const row = await readRow(env, id);
-  return json({ entry: view(row!) }, 200, privateHeaders);
+  return json({ entry: view(row!, await readImages(env, id)) }, 200, privateHeaders);
 }
 
 async function decide(env: Env, row: Row, actor: string, status: "declined" | "duplicate", note: string | null, duplicateOf: string | null): Promise<Response> {
@@ -317,20 +347,39 @@ async function reopen(env: Env, row: Row, actor: string): Promise<Response> {
   return updated(env, row.id);
 }
 
-async function entryImage(env: Env, row: Row): Promise<Image | null> {
-  if (!row.image_key) return null;
-  const object = await env.CAPTURES.get(row.image_key);
+async function entryImage(env: Env, image: ImageRow): Promise<Image | null> {
+  const object = image.key ? await env.CAPTURES.get(image.key) : null;
   if (!object) return null;
-  const png = row.image_type === "image/png";
+  const png = image.type === "image/png";
   return { bytes: await object.arrayBuffer(), type: png ? "image/png" : "image/jpeg", ext: png ? "png" : "jpg" };
 }
 
+/**
+ * Puts every screenshot the entry had on GitHub through store(), one after another, in
+ * report order. A screenshot already swept from R2 has a slot with no URL, so the body
+ * says it couldn't be stored.
+ */
+async function storeImages(env: Env, token: string, target: Repo, row: Row, forReview: boolean): Promise<(Stored | null)[]> {
+  const stored: (Stored | null)[] = [];
+  for (const image of await readImages(env, row.id)) {
+    const bytes = await entryImage(env, image);
+    stored[image.idx] = bytes ? await store(token, target, bytes, forReview) : null;
+  }
+  return Array.from(stored, (s) => s ?? null);
+}
+
 /** The issue or comment text: the report as body() writes it for a filer who isn't the sender, then the marker. */
-function entryBody(row: Row, imageUrl: string | null, imageFailed: boolean): string {
+function entryBody(row: Row, stored: (Stored | null)[]): string {
   const pins = JSON.parse(row.pins) as Point[];
-  const meta = JSON.parse(row.meta) as Meta;
-  const comments = pins.length ? commentList(pins, true) : undefined;
-  return body({ message: defuseMentions(row.message), comments, imageUrl, imageFailed, from: row.sender, meta }) + "\n" + inboxMarker(row.id);
+  const { shots, ...meta } = JSON.parse(row.meta) as Meta & { shots?: Shot[] };
+  const parts = screenshotParts(pins, stored.map((s) => ({ url: s?.url ?? null })), shots ?? [], true);
+  return body({ message: defuseMentions(row.message), ...parts, from: row.sender, meta }) + "\n" + inboxMarker(row.id);
+}
+
+function uploads(stored: (Stored | null)[]): string | string[] {
+  if (!stored.length) return "skipped";
+  const each = stored.map((s) => s?.upload ?? "none");
+  return each.length === 1 ? each[0] : each;
 }
 
 async function markAccepted(env: Env, row: Row, actor: string, issue: { url: string; number: number }, detail: Record<string, unknown>): Promise<Response> {
@@ -362,16 +411,15 @@ async function accept(env: Env, token: string, target: Repo, product: Product, r
   const pins = JSON.parse(row.pins) as Point[];
   const meta = JSON.parse(row.meta) as Meta;
   const web = productSettings(env, product).webReview && pins.length > 0;
-  const image = await entryImage(env, row);
-  const stored = image ? await store(token, target, image, web) : null;
-  let description = entryBody(row, stored?.url ?? null, row.image_sha256 !== null && !stored?.url);
-  if (web) description += "\n" + reviewBody({ image: stored?.ref ?? null, message: row.message, pins }, product.id, origin);
+  const stored = await storeImages(env, token, target, row, web);
+  let description = entryBody(row, stored);
+  if (web) description += "\n" + reviewBody({ images: stored.map((s) => s?.ref ?? null), message: row.message, pins }, product.id, origin);
   await ensureLabel(token, target.fullName, LABEL.name, LABEL.color);
   const issue = await createIssue(token, target.fullName, entryTitle(row.message, pins, meta, product.id), description, [LABEL.name], assignee ? [assignee] : []);
   if (!issue) return problem(502, "github_failed", "GitHub didn't accept the issue. Try again.");
   if (web) await postReviewLinks(token, target.fullName, issue.number, product.id, reviewUrl(product.id, issue.number, origin)).catch(() => false);
-  console.log(JSON.stringify({ event: "inbox", product: product.id, outcome: "accepted", number: row.seq, issue: issue.number, upload: stored?.upload ?? "skipped" }));
-  return markAccepted(env, row, actor, issue, { upload: stored?.upload ?? "skipped", ...(assignee ? { assignee } : {}) });
+  console.log(JSON.stringify({ event: "inbox", product: product.id, outcome: "accepted", number: row.seq, issue: issue.number, upload: uploads(stored) }));
+  return markAccepted(env, row, actor, issue, { upload: uploads(stored), ...(assignee ? { assignee } : {}) });
 }
 
 /** Adds the entry as a comment on an existing issue, for a second report of a known bug. */
@@ -389,19 +437,18 @@ async function acceptInto(env: Env, token: string, target: Repo, row: Row, actor
   if (comments instanceof Response) return comments;
   const marker = inboxMarker(row.id);
   if (!comments.some((c) => c.body.split("\n").includes(marker))) {
-    const image = await entryImage(env, row);
-    const stored = image ? await store(token, target, image, false) : null;
-    const posted = await api(token, `${issuePath}/comments`, { method: "POST", body: JSON.stringify({ body: entryBody(row, stored?.url ?? null, row.image_sha256 !== null && !stored?.url) }) });
+    const stored = await storeImages(env, token, target, row, false);
+    const posted = await api(token, `${issuePath}/comments`, { method: "POST", body: JSON.stringify({ body: entryBody(row, stored) }) });
     if (!posted.ok) return problem(502, "github_failed", "GitHub didn't accept the comment. Try again.");
   }
   return markAccepted(env, row, actor, { url: issue.html_url, number: issue.number }, { into: true });
 }
 
 /**
- * The daily sweep. Deletes the R2 screenshot of entries declined or marked duplicate
- * more than 30 days ago and of entries accepted more than 30 days ago (the row stays,
- * with image_key null and an image_deleted event), and declines entries still new
- * after 180 days with the note "expired". Returns the deleted keys.
+ * The daily sweep. Deletes every R2 screenshot of entries declined or marked duplicate
+ * more than 30 days ago and of entries accepted more than 30 days ago (the rows stay,
+ * with key null, and one image_deleted event lists the indexes), and declines entries
+ * still new after 180 days with the note "expired". Returns the deleted keys.
  */
 export async function sweep(env: Env, now = new Date()): Promise<{ deleted: string[]; expired: number }> {
   if (!env.DB || !env.CAPTURES) return { deleted: [], expired: 0 };
@@ -410,19 +457,27 @@ export async function sweep(env: Env, now = new Date()): Promise<{ deleted: stri
   const acceptedBefore = new Date(now.getTime() - ACCEPTED_IMAGE_DAYS * DAY).toISOString();
   const expireBefore = new Date(now.getTime() - EXPIRE_DAYS * DAY).toISOString();
 
-  const { results: stale } = await env.DB.prepare(
-    `SELECT id, image_key FROM entries WHERE image_key IS NOT NULL AND decided_at IS NOT NULL AND (
-       (status IN ('declined', 'duplicate') AND decided_at < ?1) OR (status = 'accepted' AND decided_at < ?2))`,
-  ).bind(decidedBefore, acceptedBefore).all<{ id: string; image_key: string }>();
+  const { results: rows } = await env.DB.prepare(
+    `SELECT i.entry_id AS id, i.idx, i.key FROM entry_images i JOIN entries e ON e.id = i.entry_id
+     WHERE i.key IS NOT NULL AND e.decided_at IS NOT NULL AND (
+       (e.status IN ('declined', 'duplicate') AND e.decided_at < ?1) OR (e.status = 'accepted' AND e.decided_at < ?2))
+     ORDER BY i.entry_id, i.idx`,
+  ).bind(decidedBefore, acceptedBefore).all<{ id: string; idx: number; key: string }>();
+  // One group per entry, so its screenshots go together and one event lists them.
+  const stale = new Map<string, { idx: number; key: string }[]>();
+  for (const r of rows) stale.set(r.id, [...(stale.get(r.id) ?? []), { idx: r.idx, key: r.key }]);
+  const entries = [...stale.entries()];
   const deleted: string[] = [];
-  for (let i = 0; i < stale.length; i += 500) {
-    const batch = stale.slice(i, i + 500);
-    await env.CAPTURES.delete(batch.map((r) => r.image_key));
-    await env.DB.batch(batch.flatMap((r) => [
-      env.DB.prepare("UPDATE entries SET image_key = NULL WHERE id = ?1 AND image_key = ?2").bind(r.id, r.image_key),
-      event(env, r.id, at, "relay", "image_deleted", { key: r.image_key }),
+  // R2 deletes up to 1,000 keys at once; five screenshots each keeps a batch of 100 entries under it.
+  for (let i = 0; i < entries.length; i += 100) {
+    const batch = entries.slice(i, i + 100);
+    const keys = batch.flatMap(([, images]) => images.map((m) => m.key));
+    await env.CAPTURES.delete(keys);
+    await env.DB.batch(batch.flatMap(([id, images]) => [
+      ...images.map((m) => env.DB.prepare("UPDATE entry_images SET key = NULL WHERE entry_id = ?1 AND idx = ?2 AND key = ?3").bind(id, m.idx, m.key)),
+      event(env, id, at, "relay", "image_deleted", { indexes: images.map((m) => m.idx), keys: images.map((m) => m.key) }),
     ]));
-    deleted.push(...batch.map((r) => r.image_key));
+    deleted.push(...keys);
   }
 
   const { results: old } = await env.DB.prepare("SELECT id FROM entries WHERE status = 'new' AND created_at < ?1").bind(expireBefore).all<{ id: string }>();

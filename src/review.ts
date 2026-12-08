@@ -1,16 +1,22 @@
-import { defuseMentions } from "./body";
+import { defuseMentions, type BodyInput } from "./body";
 import { api, GITHUB_USER_AGENT } from "./github";
 import { failure, json, senderToken } from "./http";
 import { findProduct, productAllowsOrigin, productSettings } from "./products";
 
-/** A comment on the screenshot: a point, or a region when it has a size. Coordinates are normalized 0..1. */
-export interface Point { x: number; y: number; w?: number; h?: number; text: string }
+/**
+ * A comment on a screenshot: a point, or a region when it has a size. Coordinates are normalized 0..1.
+ * `image` is the 0-based index of its screenshot in the report, omitted for screenshot 0.
+ */
+export interface Point { x: number; y: number; w?: number; h?: number; text: string; image?: number }
 /** An issue attachment checked by its SHA-256, or an immutable commit on the assets branch. */
 export type ImageRef = { url: string; sha256: string } | { path: string; sha: string };
-export interface ReviewRecord { image: ImageRef | null; message: string; pins: Point[]; pinAuthor?: string }
+/** `images` keeps one slot per screenshot in report order; null where GitHub refused to store it. */
+export interface ReviewRecord { images: (ImageRef | null)[]; message: string; pins: Point[]; pinAuthor?: string }
 export interface Comment { text: string; author: string }
 export interface Pin extends Point { author?: string; id: string; resolved: boolean; replies: Comment[] }
 interface GithubComment { id: number; body: string; user: { login: string } | null }
+/** A report carries at most this many screenshots. */
+export const MAX_SCREENSHOTS = 5;
 type Event = ({ kind: "pin" } & Point)
   | { kind: "reply"; pin: string; text: string }
   | { kind: "resolve" | "reopen"; pin: string }
@@ -27,6 +33,7 @@ const validSha256 = (v: unknown): v is string => typeof v === "string" && /^[a-f
 /** The only form of attachment URL a review record may name. */
 export const attachmentUrl = /^https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f-]{36}$/;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const validIndex = (v: unknown, count: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < count;
 
 export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
@@ -59,8 +66,14 @@ function placement(value: { x?: unknown; y?: unknown; w?: unknown; h?: unknown }
   return { x, y, w, h };
 }
 
-/** Up to 20 point or region comments with 3,000 characters in total. Point-only records still parse. */
-export function parsePoints(value: unknown): Point[] | null {
+/**
+ * Up to 20 point or region comments with 3,000 characters in total, across every screenshot
+ * of the report. Point-only records still parse. A comment's `image` must name one of the
+ * report's `images` screenshots; a comment without one belongs to screenshot 0. The comments
+ * come back grouped by screenshot, keeping their order within each, so p1 to pN run across
+ * the report screenshot by screenshot.
+ */
+export function parsePoints(value: unknown, images = 1): Point[] | null {
   if (!Array.isArray(value) || value.length > 20) return null;
   const points: Point[] = [];
   let total = 0;
@@ -68,11 +81,13 @@ export function parsePoints(value: unknown): Point[] | null {
     if (!object(point) || !validText(point.text)) return null;
     const at = placement(point);
     if (!at) return null;
+    if (point.image !== undefined && !validIndex(point.image, Math.max(images, 1))) return null;
     total += point.text.length;
     if (total > 3000) return null;
-    points.push({ ...at, text: point.text.trim() });
+    points.push({ ...at, text: point.text.trim(), ...(point.image ? { image: point.image as number } : {}) });
   }
-  return points;
+  // A stable sort: comments keep their order within a screenshot.
+  return points.sort((a, b) => (a.image ?? 0) - (b.image ?? 0));
 }
 
 /** Where a comment sits, for people reading the issue: "25%, 70%" or "region 10%, 20%, 30% × 40%". */
@@ -83,7 +98,36 @@ export function describePlacement(point: Pick<Point, "x" | "y" | "w" | "h">): st
 
 /** The numbered comments of a review as Markdown, one line each. */
 export function commentList(points: Point[], bot: boolean): string {
-  return points.map((point, index) => `${index + 1}. **p${index + 1}** (${describePlacement(point)}): ${(bot ? defuseMentions(point.text) : point.text).replace(/\s*\n\s*/g, " ")}`).join("\n");
+  return commentLines(points, bot).join("\n");
+}
+
+function commentLines(points: Point[], bot: boolean): string[] {
+  return points.map((point, index) => `${index + 1}. **p${index + 1}** (${describePlacement(point)}): ${(bot ? defuseMentions(point.text) : point.text).replace(/\s*\n\s*/g, " ")}`);
+}
+
+/** A screenshot's optional context from the form's `shots` field. */
+export interface Shot { route?: string; capturedAt?: string }
+
+/**
+ * The comments and screenshot parts of an issue body. One screenshot (or none) keeps
+ * today's layout: the comment list, then the image. Several get one section each, with
+ * the comments numbered across the report.
+ */
+export function screenshotParts(points: Point[], stored: { url: string | null }[], shots: Shot[], bot: boolean): Pick<BodyInput, "comments" | "imageUrl" | "imageFailed" | "sections"> {
+  if (stored.length <= 1) {
+    const url = stored[0]?.url ?? null;
+    return { comments: points.length ? commentList(points, bot) : undefined, imageUrl: url, imageFailed: stored.length === 1 && !url };
+  }
+  const lines = commentLines(points, bot);
+  return {
+    imageUrl: null,
+    imageFailed: false,
+    sections: stored.map((image, index) => ({
+      imageUrl: image.url,
+      route: shots[index]?.route,
+      comments: lines.filter((_, i) => (points[i].image ?? 0) === index).join("\n") || undefined,
+    })),
+  };
 }
 
 // Base64 keeps arbitrary Unicode and Markdown out of the HTML comment delimiters.
@@ -105,8 +149,7 @@ const percent = (n: number) => `${Math.round(n * 1000) / 10}%`;
 export function reviewBody(record: ReviewRecord, product: string, origin: string): string {
   const url = new URL("/review", origin);
   url.searchParams.set("product", product);
-  const { image, ...rest } = record;
-  const stored = { ...(image ?? { path: null, sha: null }), ...rest };
+  const stored = { images: record.images, message: record.message, pins: record.pins, ...(record.pinAuthor === undefined ? {} : { pinAuthor: record.pinAuthor }) };
   return [`Review at \`${url.href}&issue=NUMBER\` using this issue's number. To reply to a point on GitHub, start a comment with \`@pin p1\` on its own line, substituting the point's ID.`, marker("review", stored)].join("\n\n");
 }
 
@@ -135,29 +178,56 @@ function readImageRef(value: Record<string, unknown>): ImageRef | null | undefin
   return undefined;
 }
 
+/** A record's screenshots: `images`, or the single image of a record written before reports had several. */
+function readImages(value: Record<string, unknown>): (ImageRef | null)[] | undefined {
+  if (value.images === undefined) {
+    const image = readImageRef(value);
+    return image === undefined ? undefined : image ? [image] : [];
+  }
+  if (!Array.isArray(value.images) || value.images.length > MAX_SCREENSHOTS) return undefined;
+  const images: (ImageRef | null)[] = [];
+  for (const entry of value.images) {
+    if (entry === null) { images.push(null); continue; }
+    const image = object(entry) ? readImageRef(entry) : undefined;
+    // An entry is a stored image or null; a {path: null} placeholder only belongs to old records.
+    if (!image) return undefined;
+    images.push(image);
+  }
+  return images;
+}
+
+/** The `index` query parameter of an image request: 0 when absent, null when malformed. */
+export function imageIndex(url: URL): number | null {
+  const raw = url.searchParams.get("index");
+  if (raw === null || raw === "") return 0;
+  return /^[0-9]$/.test(raw) && Number(raw) < MAX_SCREENSHOTS ? Number(raw) : null;
+}
+
 function readRecord(body: string): ReviewRecord | null {
   const value = decode(body, "review");
   // The general message is optional when the review has comments.
   if (!object(value) || typeof value.message !== "string" || value.message.length > 5000) return null;
-  const image = readImageRef(value);
-  if (image === undefined) return null;
-  let pins = parsePoints(value.pins);
+  const images = readImages(value);
+  if (images === undefined) return null;
+  let pins = parsePoints(value.pins, images.length);
   // An individual point added after capture may contain the full event text limit.
   if (!pins && Array.isArray(value.pins) && value.pins.length === 1) {
     const point = parseEvent({ ...value.pins[0], kind: "pin" });
-    if (point?.kind === "pin") pins = [{ ...placement(point)!, text: point.text }];
+    if (point?.kind === "pin" && validIndex(point.image ?? 0, Math.max(images.length, 1))) pins = [{ ...placement(point)!, text: point.text, ...(point.image ? { image: point.image } : {}) }];
   }
   // GitHub may have refused to store the screenshot; the points then stay as text threads.
   if (!pins) return null;
-  return { image, message: value.message, pins, pinAuthor: typeof value.pinAuthor === "string" ? value.pinAuthor : undefined };
+  return { images, message: value.message, pins, pinAuthor: typeof value.pinAuthor === "string" ? value.pinAuthor : undefined };
 }
 
 export function parseEvent(value: unknown): Event | null {
   if (!object(value)) return null;
-  const { kind, pin, x, y, text } = value;
+  const { kind, pin, x, y, text, image } = value;
   if (kind === "pin" && coordinate(x) && coordinate(y) && validText(text)) {
     const at = placement(value);
-    return at && { kind, ...at, text: text.trim() };
+    // The screenshot a pin was placed on; checked against the review's screenshots by the caller.
+    if (image !== undefined && !validIndex(image, MAX_SCREENSHOTS)) return null;
+    return at && { kind, ...at, text: text.trim(), ...(image ? { image: image as number } : {}) };
   }
   if (kind === "comment" && validText(text)) return { kind, text: text.trim() };
   if (!validPinId(pin)) return null;
@@ -220,7 +290,7 @@ function project(record: ReviewRecord, thread: GithubComment[]) {
     const author = imported?.author ?? entry.user?.login ?? "ghost";
     if (event?.kind === "pin") {
       const id = `c${entry.id}`;
-      pins.set(id, { x: event.x, y: event.y, text: event.text, author, id, resolved: false, replies: [] });
+      pins.set(id, { x: event.x, y: event.y, text: event.text, ...(event.image ? { image: event.image } : {}), author, id, resolved: false, replies: [] });
     } else if (event && "pin" in event && pins.has(event.pin)) {
       const pin = pins.get(event.pin)!;
       if (event.kind === "reply") pin.replies.push({ author, text: event.text });
@@ -319,8 +389,10 @@ export async function handleReview(request: Request, env: Env): Promise<Response
   if (!record) return failure(404, "not_a_review", "This issue has no interactive screenshot review.", privateHeaders);
 
   if (url.pathname === "/v1/review/image") {
-    const image = record.image;
-    if (!image) return failure(404, "no_image", "This review contains text only.", privateHeaders);
+    const index = imageIndex(url);
+    if (index === null) return failure(400, "bad_index", "Name a screenshot by its 0-based index.", privateHeaders);
+    const image = record.images[index];
+    if (!image) return failure(404, "no_image", record.images.length ? "This review has no such screenshot." : "This review contains text only.", privateHeaders);
     if ("url" in image) return attachmentImage(token, image);
     // Issue bodies are editable. Only request an immutable image path in this repository.
     let raw = await api(token, `/repos/${product.repo}/contents/${image.path}?ref=${image.sha}`, { headers: { Accept: "application/vnd.github.raw+json" }, redirect: "manual" });
@@ -339,14 +411,16 @@ export async function handleReview(request: Request, env: Env): Promise<Response
   let event: Event | null = null;
   if (request.method === "POST") {
     event = await readRequestEvent(request);
-    if (!record.image && event?.kind === "pin") return failure(400, "no_image", "This review contains text only.", privateHeaders);
+    if (!record.images.some(Boolean) && event?.kind === "pin") return failure(400, "no_image", "This review contains text only.", privateHeaders);
+    if (event?.kind === "pin" && (event.image ?? 0) >= record.images.length) return failure(400, "bad_event", "Place the point on one of the review's screenshots.", privateHeaders);
     if (!event) return failure(400, "bad_event", "Enter a valid screenshot point, comment, or reply.", privateHeaders);
   }
   if (!event || "pin" in event) {
     const comments = await readComments(token, issuePath);
     if (comments instanceof Response) return comments;
     const review = project(record, comments);
-    if (!event) return json({ ...review, hasImage: !!record.image, issue: issue.html_url }, 200, privateHeaders);
+    // `images` has one entry per screenshot, false where GitHub couldn't store it.
+    if (!event) return json({ ...review, hasImage: record.images.some(Boolean), images: record.images.map(Boolean), issue: issue.html_url }, 200, privateHeaders);
     if ("pin" in event && !review.pins.some(pin => pin.id === event.pin))
       return failure(404, "unknown_pin", "This point no longer exists.", privateHeaders);
   }
