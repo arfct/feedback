@@ -59,13 +59,28 @@ export interface BodyInput {
   promoted?: boolean;
   /** The numbered screenshot comments as Markdown, listed after the general message. */
   comments?: string;
+  /**
+   * A report with several screenshots: one section each, in place of `comments` and the
+   * single image. A null `imageUrl` is a screenshot that couldn't be stored.
+   */
+  sections?: ScreenshotSection[];
   meta: Meta;
 }
 
-export function body({ message, imageUrl, imageFailed, from, meta, promoted, comments }: BodyInput): string {
+export interface ScreenshotSection { imageUrl: string | null; route?: string; comments?: string }
+
+export function body({ message, imageUrl, imageFailed, from, meta, promoted, comments, sections }: BodyInput): string {
   // A review may carry only screenshot comments, with no general message.
   const parts = [message.trim(), comments?.trim() ?? ""].filter(Boolean);
-  if (imageUrl) parts.push(`![Screenshot](${imageUrl})`);
+  if (sections?.length) {
+    sections.forEach((section, index) => {
+      parts.push(`### Screenshot ${index + 1} of ${sections.length}`);
+      const route = section.route?.trim();
+      if (route) parts.push(`Route: ${cell(route)}`);
+      if (section.comments?.trim()) parts.push(section.comments.trim());
+      parts.push(section.imageUrl ? `![Screenshot ${index + 1}](${section.imageUrl})` : `_Screenshot ${index + 1} couldn't be stored._`);
+    });
+  } else if (imageUrl) parts.push(`![Screenshot](${imageUrl})`);
   else if (imageFailed) parts.push("_The screenshot couldn't be stored._");
   parts.push(promoted ? "Promoted from a local review" : from ? `From @${from}` : "From an anonymous sender");
   const rows = detailRows(meta);

@@ -89,6 +89,8 @@ struct CommentMarkers: View {
     var badges: BadgeMode = .all
     var live: CGRect?
     var badge: CGFloat = 26
+    /// Comments on earlier screenshots: numbers run across the report.
+    var numberOffset = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -122,7 +124,7 @@ struct CommentMarkers: View {
 
     func pin(_ index: Int, at point: CGPoint, in size: CGSize) -> some View {
         let placed = BubbleLayout.pin(anchor: point, size: CGSize(width: badge, height: badge), in: CGRect(origin: .zero, size: size))
-        return CommentBadge(number: index + 1, size: badge, focused: index == focused, corner: placed.corner)
+        return CommentBadge(number: numberOffset + index + 1, size: badge, focused: index == focused, corner: placed.corner)
             .offset(x: placed.frame.minX, y: placed.frame.minY)
     }
 }
@@ -136,12 +138,17 @@ struct AnnotatedScreenshot: View {
     var badge: CGFloat = 26
     var showFocus = true
     var badges: BadgeMode = .all
+    /// The draft's page to draw; nil draws the selected one.
+    var page: Int?
 
     var body: some View {
+        let index = page ?? draft.selected
+        let shown = draft.pages.indices.contains(index) ? draft.pages[index] : FeedbackDraft.Page()
+        let selected = index == draft.selected
         Image(platformImage: image)
             .resizable()
-            .overlay { MarkupLayer(shapes: draft.markup + (liveMarkup.map { [$0] } ?? []), imageWidth: image.pixelWidth) }
-            .overlay { CommentMarkers(comments: draft.comments, focused: showFocus ? draft.focused : nil, badges: badges, live: liveRegion, badge: badge) }
+            .overlay { MarkupLayer(shapes: shown.markup + (selected ? liveMarkup.map { [$0] } ?? [] : []), imageWidth: image.pixelWidth) }
+            .overlay { CommentMarkers(comments: shown.comments, focused: showFocus && selected ? draft.focused : nil, badges: badges, live: selected ? liveRegion : nil, badge: badge, numberOffset: draft.number(offsetOf: index)) }
     }
 }
 

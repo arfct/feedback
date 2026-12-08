@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * A comment on the screenshot: a point, or a region when it has a size.
+ * A comment on a screenshot: a point, or a region when it has a size.
  * Coordinates are normalized to 0...1 of the image, as the relay expects.
  */
 data class FeedbackComment(
@@ -15,6 +15,8 @@ data class FeedbackComment(
     val w: Double? = null,
     val h: Double? = null,
     val text: String,
+    /** The 0-based index of the report's screenshot it's placed on; null means screenshot 0. */
+    val image: Int? = null,
 ) {
     val isRegion: Boolean get() = w != null && h != null
 
@@ -27,11 +29,24 @@ data class FeedbackComment(
 
 /** The relay's limits on a report (src/reports.ts and src/review.ts). */
 object FeedbackLimits {
+    /** Spoken for a screenshot on the confirm step, e.g. "Screenshot, 1 comment, 0 drawings". */
+    fun screenshotSummary(comments: Int, drawings: Int): String =
+        "Screenshot, $comments comment${if (comments == 1) "" else "s"}, $drawings drawing${if (drawings == 1) "" else "s"}"
+
+    /** Comments per report, across all its screenshots. */
     const val MAX_COMMENTS = 20
+    /** Characters of comment text per report, across all its screenshots. */
     const val MAX_COMMENT_CHARACTERS = 3000
     const val MAX_MESSAGE_CHARACTERS = 5000
     /** The relay accepts 10 MB; the client stays under 9.5 MB as the web sheet does. */
     const val MAX_IMAGE_BYTES = (9.5 * 1024 * 1024).toInt()
+    /** Screenshots per report; the relay refuses a sixth with `too_many_images`. */
+    const val MAX_SCREENSHOTS = 5
+    /** The images of one report together (the relay's request budget less room for the rest of the form). */
+    const val MAX_REPORT_IMAGE_BYTES = 25 * 1024 * 1024
+
+    /** What each image of a report with [count] screenshots may weigh: its share of the budget, or the single-image limit. */
+    fun imageBytes(count: Int): Int = minOf(MAX_IMAGE_BYTES, MAX_REPORT_IMAGE_BYTES / maxOf(1, count))
 }
 
 /**
@@ -56,6 +71,11 @@ object CommentRules {
             val y = JsonText.number(obj["y"]) ?: return null
             if (!coordinate(x) || !coordinate(y)) return null
             var comment = FeedbackComment(x = x, y = y, text = jsTrim(text))
+            if (obj.containsKey("image")) {
+                val index = JsonText.number(obj["image"]) ?: return null
+                if (index < 0 || index >= FeedbackLimits.MAX_SCREENSHOTS || index != Math.floor(index)) return null
+                comment = comment.copy(image = index.toInt())
+            }
             if (obj.containsKey("w") || obj.containsKey("h")) {
                 val w = JsonText.number(obj["w"]) ?: return null
                 val h = JsonText.number(obj["h"]) ?: return null
@@ -76,6 +96,7 @@ object CommentRules {
         val map = linkedMapOf<String, JsonElement>("x" to JsonPrimitive(c.x), "y" to JsonPrimitive(c.y), "text" to JsonPrimitive(c.text))
         c.w?.let { map["w"] = JsonPrimitive(it) }
         c.h?.let { map["h"] = JsonPrimitive(it) }
+        c.image?.let { map["image"] = JsonPrimitive(it) }
         JsonObject(map)
     })
 
@@ -84,6 +105,7 @@ object CommentRules {
         val map = linkedMapOf<String, Any>("x" to c.x, "y" to c.y, "text" to c.text)
         c.w?.let { map["w"] = it }
         c.h?.let { map["h"] = it }
+        c.image?.let { map["image"] = it }
         JsonText.sortedObject(map)
     }
 

@@ -1,0 +1,371 @@
+#if os(iOS)
+import SwiftUI
+import UIKit
+
+/// The tester's own choices from Feedback settings, kept on the device.
+@MainActor
+enum FeedbackPreferences {
+    static let defaults = UserDefaults.standard
+    private static let prefix = "com.artifact.feedback."
+
+    /// Triggers the tester turned off. They can only narrow what the app enables.
+    static var disabledTriggers: FeedbackTriggers {
+        get { FeedbackTriggers(rawValue: defaults.integer(forKey: prefix + "disabledTriggers")) }
+        set { defaults.set(newValue.rawValue, forKey: prefix + "disabledTriggers") }
+    }
+
+    static var placement: FloatingButtonLayout.Placement {
+        get {
+            let fallback = FloatingButtonLayout.Placement.default
+            let side = defaults.string(forKey: prefix + "buttonSide").flatMap(FloatingButtonLayout.Side.init(rawValue:)) ?? fallback.side
+            let fraction = defaults.object(forKey: prefix + "buttonFraction") as? Double
+            return .init(side: side, fraction: fraction.map { CGFloat($0) } ?? fallback.fraction)
+        }
+        set {
+            defaults.set(newValue.side.rawValue, forKey: prefix + "buttonSide")
+            defaults.set(Double(newValue.fraction), forKey: prefix + "buttonFraction")
+        }
+    }
+}
+
+/// The floating feedback button: a round red button a shake puts over the
+/// app. It drags anywhere and settles against the nearer side edge; a tap
+/// turns it into a menu (take a screenshot, feedback settings, hide the
+/// button).
+///
+/// Each time it appears from hidden it flies in fast from a side of the
+/// screen, ricochets, falls to the bottom, and opens its menu (`FloatingButtonEntrance`),
+/// unless Reduce Motion is on.
+///
+/// It lives in a window of its own above the app's, which never becomes key
+/// and passes every touch outside the button through. The capture draws only
+/// the app's key window, so the button is never in the screenshot.
+@MainActor
+@Observable
+final class FloatingButtonController {
+    private(set) var shown = false
+    var menuOpen = false
+    var placement = FeedbackPreferences.placement
+    /// The button's frame, or the menu's while it's open, in window coordinates; touches elsewhere pass through.
+    @ObservationIgnored var hitFrame: CGRect = .zero
+
+    @ObservationIgnored private var window: PassthroughWindow?
+    /// Bumped when the button appears from hidden; the view plays the entrance once per bump.
+    private(set) var entrances = 0
+    /// Cleared when an entrance finishes or the tester takes the button; a rotation leaves it set.
+    @ObservationIgnored var entrancePending = false
+
+    func show() {
+        if !shown {
+            log.info("feedback button shown")
+            if !UIAccessibility.isReduceMotionEnabled {
+                entrancePending = true
+                entrances += 1
+            }
+        }
+        shown = true
+        guard window == nil else {
+            window?.isHidden = Feedback.presenter.isPresenting || FeedbackSettingsPresenter.shared.isPresenting
+            return
+        }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else {
+            log.error("no scene to show the feedback button in")
+            return
+        }
+        let host = UIHostingController(rootView: FloatingFeedbackButton(controller: self))
+        host.view.backgroundColor = .clear
+        let overlay = PassthroughWindow(windowScene: scene)
+        overlay.controller = self
+        overlay.windowLevel = .alert
+        overlay.tintColor = .feedbackRed
+        overlay.rootViewController = host
+        overlay.isHidden = Feedback.presenter.isPresenting
+        window = overlay
+    }
+
+    func hide() {
+        if shown { log.info("feedback button hidden") }
+        shown = false
+        menuOpen = false
+        window?.isHidden = true
+        window?.rootViewController = nil
+        window = nil
+    }
+
+    func openMenu() {
+        if !shown { show() }
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) { menuOpen = true }
+        log.info("feedback button menu opened")
+    }
+
+    func closeMenu() {
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.9)) { menuOpen = false }
+    }
+
+    func place(_ placement: FloatingButtonLayout.Placement) {
+        self.placement = placement
+        FeedbackPreferences.placement = placement
+    }
+
+    /// Steps aside while the sheet or settings are up.
+    func setCovered(_ covered: Bool) {
+        menuOpen = false
+        window?.isHidden = covered || !shown
+    }
+
+    /// "Add this screen": captures the app as a shake does. The button lives in
+    /// a window of its own, so it's never in the capture.
+    func addThisScreen() {
+        Feedback.addScreen(reason: "feedback button")
+        closeMenu()
+    }
+
+    /// "Send feedback": the sheet on the screenshots collected so far.
+    func sendFeedback() {
+        menuOpen = false
+        window?.isHidden = true
+        Feedback.presenter.presentTray(reason: "feedback button")
+        if !Feedback.presenter.isPresenting { setCovered(false) }
+    }
+
+    func openSettings() {
+        menuOpen = false
+        Feedback.presentSettings()
+    }
+}
+
+final class PassthroughWindow: UIWindow {
+    weak var controller: FloatingButtonController?
+
+    override var canBecomeKey: Bool { false }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let controller, controller.menuOpen || controller.hitFrame.contains(point) else { return nil }
+        return super.hitTest(point, with: event)
+    }
+}
+
+private let buttonSize: CGFloat = 56
+private let edgeMargin: CGFloat = 12
+private let menuWidth: CGFloat = 236
+private let rowHeight: CGFloat = 50
+private let menuPadding: CGFloat = 6
+
+struct FloatingFeedbackButton: View {
+    @Bindable var controller: FloatingButtonController
+    @State private var dragOrigin: CGPoint?
+    @State private var dragStart: CGPoint?
+    @State private var bounceOrigin: CGPoint?
+    @State private var area: CGRect = .zero
+
+    private struct Item: Identifiable {
+        let id: String
+        let symbol: String
+        var enabled = true
+        let action: @MainActor (FloatingButtonController) -> Void
+    }
+
+    /// "Send feedback", with the count once there are screenshots.
+    static func sendFeedbackLabel(count: Int) -> String {
+        count == 0 ? "Send feedback" : "Send feedback (\(count))"
+    }
+
+    /// "Add this screen", or why it can't once five are collected.
+    static func addScreenLabel(count: Int) -> String {
+        count >= FeedbackLimits.maxScreenshots ? "Limit reached: \(FeedbackLimits.maxScreenshots) screenshots" : "Add this screen"
+    }
+
+    private var count: Int { Feedback.tray.count }
+
+    private var items: [Item] {
+        [
+            Item(id: Self.addScreenLabel(count: count), symbol: "camera", enabled: count < FeedbackLimits.maxScreenshots) { $0.addThisScreen() },
+            Item(id: Self.sendFeedbackLabel(count: count), symbol: "bubble.left") { $0.sendFeedback() },
+            Item(id: "Feedback settings", symbol: "gearshape") { $0.openSettings() },
+            Item(id: "Hide button", symbol: "xmark") { $0.hide() },
+        ]
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let area = CGRect(origin: .zero, size: geo.size).insetBy(dx: edgeMargin, dy: edgeMargin)
+            let rest = FloatingButtonLayout.origin(in: area, button: buttonSize, placement: controller.placement)
+            let origin = dragOrigin ?? bounceOrigin ?? (controller.entrancePending ? CGPoint(x: area.minX - buttonSize * 2, y: area.minY) : rest)
+            let menuSize = CGSize(width: menuWidth, height: rowHeight * CGFloat(items.count) + menuPadding * 2)
+            let menu = FloatingButtonLayout.menu(in: area, button: buttonSize, origin: origin, size: menuSize)
+            let open = controller.menuOpen
+            let frame = open ? menu : CGRect(origin: origin, size: CGSize(width: buttonSize, height: buttonSize))
+            let global = geo.frame(in: .global).origin
+            let alignment = Self.anchor(origin: origin, area: area)
+
+            ZStack(alignment: .topLeading) {
+                if open {
+                    Color.black.opacity(0.18)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture { controller.closeMenu() }
+                        .transition(.opacity)
+                }
+                ZStack(alignment: alignment) {
+                    RoundedRectangle(cornerRadius: open ? 20 : buttonSize / 2, style: .continuous)
+                        .fill(open ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(Color(uiColor: .feedbackRed)))
+                        .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
+                    if open {
+                        VStack(spacing: 0) {
+                            ForEach(items) { item in
+                                Button {
+                                    item.action(controller)
+                                } label: {
+                                    Label(item.id, systemImage: item.symbol)
+                                        .font(.body)
+                                        .foregroundStyle(.primary)
+                                        .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
+                                        .padding(.horizontal, 16)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .labelStyle(MenuLabelStyle())
+                                .disabled(!item.enabled)
+                                .opacity(item.enabled ? 1 : 0.45)
+                            }
+                        }
+                        .padding(.vertical, menuPadding)
+                        .frame(width: menuSize.width, height: menuSize.height)
+                        .transition(.opacity)
+                    } else {
+                        Image(systemName: "bubble.left.fill")
+                            .font(.system(size: 24, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: buttonSize, height: buttonSize)
+                            .transition(.opacity)
+                    }
+                }
+                .frame(width: frame.width, height: frame.height, alignment: alignment)
+                .clipShape(RoundedRectangle(cornerRadius: open ? 20 : buttonSize / 2, style: .continuous))
+                .offset(x: frame.minX, y: frame.minY)
+                .accessibilityElement(children: open ? .contain : .ignore)
+                .accessibilityLabel(open ? "" : count == 0 ? "Feedback" : "Feedback, \(count) screenshot\(count == 1 ? "" : "s")")
+                .accessibilityAddTraits(open ? [] : .isButton)
+                .gesture(open ? nil : drag(area: area, rest: rest))
+                .onTapGesture { if !open { controller.openMenu() } }
+                if !open && count > 0 {
+                    // The count, on the button's top corner toward the middle of the screen.
+                    let left = origin.x + buttonSize / 2 > area.midX
+                    Text("\(count)")
+                        .font(.caption.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .frame(minWidth: 22, minHeight: 22)
+                        .background(Circle().fill(Color(uiColor: .feedbackRed)))
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                        .offset(x: left ? origin.x - 6 : origin.x + buttonSize - 16, y: origin.y - 6)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                }
+            }
+            .onChange(of: frame, initial: true) { _, new in
+                controller.hitFrame = new.offsetBy(dx: global.x, dy: global.y)
+            }
+            .onChange(of: area, initial: true) { _, new in self.area = new }
+        }
+        .task(id: controller.entrances) { await playEntrance() }
+    }
+
+    /// Flies the button in from a side and lets it bounce to the bottom,
+    /// a frame at a time, then settles it against the nearer edge.
+    @MainActor
+    private func playEntrance() async {
+        guard controller.entrancePending else { return }
+        // Wait for the first layout.
+        while area.isEmpty {
+            try? await Task.sleep(for: .milliseconds(16))
+            if Task.isCancelled { return }
+        }
+        var entrance = FloatingButtonEntrance(area: area, button: buttonSize)
+        log.info("feedback button entrance")
+        bounceOrigin = entrance.position
+        let clock = ContinuousClock()
+        var last = clock.now
+        while !entrance.done && dragStart == nil && !controller.menuOpen && controller.shown {
+            try? await Task.sleep(for: .milliseconds(8))
+            if Task.isCancelled {
+                bounceOrigin = nil
+                return
+            }
+            let now = clock.now
+            let seconds = Double((now - last).components.attoseconds) / 1e18 + Double((now - last).components.seconds)
+            last = now
+            entrance.step(seconds, in: area)
+            bounceOrigin = entrance.position
+        }
+        controller.entrancePending = false
+        if dragStart != nil {
+            bounceOrigin = nil
+            return
+        }
+        log.info("feedback button entrance done after \(String(format: "%.2f", entrance.elapsed), privacy: .public)s, \(entrance.bounces, privacy: .public) bounces")
+        controller.place(entrance.placement)
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.72)) { bounceOrigin = nil }
+        // The entrance ends with the menu open, so the tester sees what the button does.
+        try? await Task.sleep(for: .milliseconds(350))
+        if !Task.isCancelled && dragStart == nil && controller.shown && !controller.menuOpen { controller.openMenu() }
+    }
+
+    private func drag(area: CGRect, rest: CGPoint) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .global)
+            .onChanged { value in
+                let start = dragStart ?? bounceOrigin ?? rest
+                bounceOrigin = nil
+                if dragStart == nil { dragStart = start }
+                dragOrigin = FloatingButtonLayout.clamp(
+                    in: area, button: buttonSize,
+                    origin: CGPoint(x: start.x + value.translation.width, y: start.y + value.translation.height)
+                )
+            }
+            .onEnded { value in
+                let released = dragOrigin ?? rest
+                let placement = FloatingButtonLayout.drop(in: area, button: buttonSize, origin: released, velocityX: value.velocity.width)
+                controller.place(placement)
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.72)) { dragOrigin = nil }
+                dragStart = nil
+            }
+    }
+
+    /// The corner the menu keeps from the button, so the morph grows out of it.
+    static func anchor(origin: CGPoint, area: CGRect) -> Alignment {
+        let right = origin.x + buttonSize / 2 >= area.midX
+        let bottom = origin.y + buttonSize / 2 > area.midY
+        switch (right, bottom) {
+        case (true, true): return .bottomTrailing
+        case (true, false): return .topTrailing
+        case (false, true): return .bottomLeading
+        case (false, false): return .topLeading
+        }
+    }
+}
+
+private struct MenuLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 14) {
+            configuration.icon
+                .foregroundStyle(Color(uiColor: .feedbackRed))
+                .frame(width: 24)
+            configuration.title
+        }
+    }
+}
+
+extension UIWindow {
+    /// Turns a shake into `Feedback`'s shake trigger, which shows the floating
+    /// button when `Feedback.activeTriggers` contains `.shake`.
+    override open func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
+        super.motionEnded(motion, with: event)
+        if motion == .motionShake {
+            log.info("shake detected")
+            Feedback.trigger(.shake, reason: "shake")
+        }
+    }
+}
+#endif

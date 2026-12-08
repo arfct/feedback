@@ -87,7 +87,9 @@ Known limits: `cacheDisplay(in:to:)` doesn't draw Liquid Glass or other vibrancy
 
 ## What the sheet does
 
-1. **Capture.** The key window is captured before anything of the sheet is drawn. The sheet opens in its own window above the app.
+1. **Capture.** The key window is captured before anything of the sheet is drawn, into `Feedback.screenshots` (up to five, memory only, emptied when the report is sent or discarded). Shakes and the floating button's Add this screen add to the same list; the button shows the count, and its Send feedback opens the sheet on them. With five collected, a shake opens the button's menu instead of capturing. The sheet opens in its own window above the app.
+   - A strip of thumbnails sits above the canvas: tap one to edit it, the selected one's × removes it with its comments and drawings, and Add another closes the sheet keeping the draft. Comments are numbered across the report, and each pin carries its screenshot's index (`image`).
+   - Each screenshot's drawings are burned into its own image, encoded under min(25 MB / count, 9.5 MB). When the relay's settings name `maxScreenshots`, all of them are sent with a `shots` field (route and time of each); without it only the selected screenshot and its comments go.
 2. **Edit.** The screenshot fills the space the system's bars leave free, less a 12 pt margin, keeping its aspect and centred, over a blurred, dimmed copy of the app. Wherever the sheet shows the screenshot (the edit canvas and the confirmation summary), its corners are the device's display corners scaled to the size it's drawn at, continuous style; square-screened phones such as the SE get square corners. The uploaded image is never rounded. UIKit has no public API for the radius. `DisplayCorner` looks the screen up in `DisplayCorners.swift`, the table measured in arfct/squircle (`displays/`, copied unchanged), and reads `UIScreen`'s private `_displayCornerRadius` with a guarded key-value lookup only for screens the table doesn't know, falling back to 55 pt if neither answers; set `Feedback.screenCornerRadius` to override it. The bars are the system's: the navigation bar holds Close (the system close button) and Send (a paper plane), and the bottom bar holds Comment (selected), pen, box, redact and Undo. On iPhone Duo the system puts both down the right side. The bars hide while the keyboard is up.
    - With Comment selected, a tap places a numbered pin and a drag a numbered region.
    - Each comment is a numbered badge on its spot, kept on screen near the edges. Collapsed, it shows only its number. Tapping it opens it: a field with the placeholder "Comment N", and down its top-right a ⋯ menu with Delete comment above a checkmark that closes it. One comment is open at a time; tapping elsewhere closes it. When the keyboard would cover the open comment, the canvas moves up.
@@ -164,12 +166,14 @@ xcrun simctl spawn $SIM log show --last 1m --info --predicate 'subsystem == "com
 | `FEEDBACK_TAB` | `today`, `trips` or `settings`. |
 | `FEEDBACK_OPEN=1` | Opens the sheet once the first screen is up. |
 | `FEEDBACK_SIMULATE_SCREENSHOT=1` | Opens it through the screenshot trigger instead. `simctl io screenshot` doesn't post the notification. |
-| `FEEDBACK_SAMPLE` | Preloads comments and drawings. `pins` is a point plus a region, with the region's bubble open and the keyboard up; `pins-collapsed` is the same with both bubbles closed; `markup` is a box, a pen stroke and a redaction; `all` is both. |
+| `FEEDBACK_SAMPLE` | Preloads comments and drawings. `pins` is a point plus a region, with the region's bubble open and the keyboard up; `pins-collapsed` is the same with both bubbles closed; `markup` is a box, a pen stroke and a redaction; `all` is both; `multi` (with `FEEDBACK_SCREENS`) is a pin on the first screenshot and a pin and a box on the third. |
 | `FEEDBACK_MODE` | `pins` or `markup`, instead of asking the relay. |
 | `FEEDBACK_STEP=confirm` | Opens on the confirmation step. |
 | `FEEDBACK_MESSAGE` | The whole-screen message. |
 | `FEEDBACK_SAMPLE_SIGNIN=1` | Shows the device-code sign-in state with a made-up code. No request is made. |
 | `FEEDBACK_AUTOSEND=1` | Goes to the confirmation step and sends. |
+| `FEEDBACK_SCREENS=today,trips,settings` | Shows each tab in turn and adds it to `Feedback.screenshots`, as a shake does. |
+| `FEEDBACK_AFTER=menu` or `sheet` | After `FEEDBACK_SCREENS`: opens the button's menu, or the sheet on the screenshots (with `FEEDBACK_SAMPLE`, `FEEDBACK_STEP`, `FEEDBACK_AUTOSEND`). Without it the button shows with its count, menu closed. |
 | `FEEDBACK_DARK=1` | Dark mode. `xcrun simctl ui $SIM appearance dark` does the same for the whole simulator. |
 
 ## Minimal demo

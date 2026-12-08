@@ -278,8 +278,10 @@ test("a GitHub promotion stores the screenshot as an attachment and the viewer r
   assert.ok(!calls.some(c => c.method === "PUT" || c.url.pathname.includes("/contents/") || c.url.pathname.includes("/git/")));
   const encoded = /<!-- feedback-review:v1 ([A-Za-z0-9+/=]+) -->$/.exec(issueBody.trimEnd())[1];
   const record = JSON.parse(Buffer.from(encoded, "base64").toString("utf8"));
-  assert.equal(record.url, asset);
-  assert.equal(record.sha256, createHash("sha256").update(png).digest("hex"));
+  // Promotion writes the record's single screenshot as `images`.
+  assert.equal(record.images.length, 1);
+  assert.equal(record.images[0].url, asset);
+  assert.equal(record.images[0].sha256, createHash("sha256").update(png).digest("hex"));
   const image = await fetch(local.origin + "/v1/review/image?product=project&issue=5");
   assert.equal(image.status, 200);
   assert.equal(image.headers.get("Content-Type"), "image/png");

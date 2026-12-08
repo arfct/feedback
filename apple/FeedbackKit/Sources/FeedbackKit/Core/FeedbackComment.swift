@@ -1,6 +1,6 @@
 import Foundation
 
-/// A comment on the screenshot: a point, or a region when it has a size.
+/// A comment on a screenshot: a point, or a region when it has a size.
 /// Coordinates are normalized to 0...1 of the image, as the relay expects.
 public struct FeedbackComment: Codable, Equatable, Sendable {
     public var x: Double
@@ -8,13 +8,16 @@ public struct FeedbackComment: Codable, Equatable, Sendable {
     public var w: Double?
     public var h: Double?
     public var text: String
+    /// The 0-based index of the report's screenshot it's placed on; nil means screenshot 0.
+    public var image: Int?
 
-    public init(x: Double, y: Double, w: Double? = nil, h: Double? = nil, text: String) {
+    public init(x: Double, y: Double, w: Double? = nil, h: Double? = nil, text: String, image: Int? = nil) {
         self.x = x
         self.y = y
         self.w = w
         self.h = h
         self.text = text
+        self.image = image
     }
 
     public var isRegion: Bool { w != nil && h != nil }
@@ -27,11 +30,28 @@ public struct FeedbackComment: Codable, Equatable, Sendable {
 
 /// The relay's limits on a report (src/reports.ts and src/review.ts).
 public enum FeedbackLimits {
+    /// Spoken for a screenshot on the confirm step, e.g. "Screenshot, 1 comment, 0 drawings".
+    static func screenshotSummary(comments: Int, drawings: Int) -> String {
+        "Screenshot, \(comments) comment\(comments == 1 ? "" : "s"), \(drawings) drawing\(drawings == 1 ? "" : "s")"
+    }
+
+    /// Comments per report, across all its screenshots.
     public static let maxComments = 20
+    /// Characters of comment text per report, across all its screenshots.
     public static let maxCommentCharacters = 3000
     public static let maxMessageCharacters = 5000
     /// The relay accepts 10 MB; the client stays under 9.5 MB as the web sheet does.
     public static let maxImageBytes = Int(9.5 * 1024 * 1024)
+    /// Screenshots per report; the relay refuses a sixth with `too_many_images`.
+    public static let maxScreenshots = 5
+    /// The images of one report together (the relay's request budget less room for the rest of the form).
+    public static let maxReportImageBytes = 25 * 1024 * 1024
+
+    /// What each image of a report with `count` screenshots may weigh: its share of
+    /// the report's budget, or the single-image limit, whichever is smaller.
+    public static func imageBytes(screenshots count: Int) -> Int {
+        min(maxImageBytes, maxReportImageBytes / max(1, count))
+    }
 }
 
 /// The relay's `parsePoints`, so the sheet never sends a set the relay refuses.
@@ -49,6 +69,10 @@ public enum CommentRules {
             guard let object = item as? [String: Any], let text = object["text"] as? String, validText(text) else { return nil }
             guard let x = number(object["x"]), let y = number(object["y"]), coordinate(x), coordinate(y) else { return nil }
             var comment = FeedbackComment(x: x, y: y, text: trim(text))
+            if let index = object["image"] {
+                guard let index = number(index), index >= 0, index < Double(FeedbackLimits.maxScreenshots), index == index.rounded() else { return nil }
+                comment.image = Int(index)
+            }
             let w = object["w"], h = object["h"]
             if w != nil || h != nil {
                 guard let w = number(w), let h = number(h), extent(w), extent(h), x + w <= edge, y + h <= edge else { return nil }
@@ -68,11 +92,12 @@ public enum CommentRules {
             var object: [String: Any] = ["x": comment.x, "y": comment.y, "text": comment.text]
             if let w = comment.w { object["w"] = w }
             if let h = comment.h { object["h"] = h }
+            if let image = comment.image { object["image"] = image }
             return object
         })
     }
 
-    /// The `pins` form field.
+    /// The `pins` form field. A comment's `image` is written only when it has one.
     public static func json(_ comments: [FeedbackComment]) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]

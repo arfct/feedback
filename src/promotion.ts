@@ -60,7 +60,8 @@ export async function promoteThread(token: string, repo: string, product: string
     const asset = await promotionImage(token, repo, input);
     const pin = input.pin;
     const pins = pin ? [{ x: pin.x, y: pin.y, ...(pin.w !== undefined && pin.h !== undefined ? { w: pin.w, h: pin.h } : {}), text: pin.text }] : [];
-    const record = { image: asset.image, message: input.message, pins, pinAuthor: input.pin?.author };
+    // A promoted local review keeps one screenshot.
+    const record = { images: asset.image ? [asset.image] : [], message: input.message, pins, pinAuthor: input.pin?.author };
     const meta = parseMeta(JSON.stringify(input.meta ?? {}));
     const comments = pins.length ? commentList(pins, true) : undefined;
     const description = [

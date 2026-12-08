@@ -12,13 +12,27 @@ import SwiftUI
 /// - FEEDBACK_SIMULATE_SCREENSHOT=1: posts the screenshot notification instead (the default trigger).
 /// - FEEDBACK_SAMPLE: preloads comments and drawings. `pins` (a point and an area, the
 ///   area's bubble open with the keyboard up), `pins-collapsed`, `markup` (a box, a pen
-///   stroke and a redaction), or `all`.
+///   stroke and a redaction), `all`, or `multi` (with FEEDBACK_SCREENS: a pin on the
+///   first screenshot, a pin and a box on the third, the first selected).
 /// - FEEDBACK_MODE: pins or markup, overriding the relay's settings.
 /// - FEEDBACK_STEP=confirm: opens on the confirmation step.
 /// - FEEDBACK_MESSAGE: the whole-screen message.
 /// - FEEDBACK_SAMPLE_SIGNIN=1: the device-code sign-in state with a made-up code (no request).
 /// - FEEDBACK_AUTOSEND=1: goes to the confirmation step and sends.
 /// - FEEDBACK_DARK=1: dark mode.
+/// - FEEDBACK_SHAKE=1: runs the shake trigger, which shows the floating button.
+/// - FEEDBACK_BUTTON=menu: shows the floating button with its menu open.
+/// - FEEDBACK_SETTINGS=1: opens Feedback settings.
+/// - FEEDBACK_CAPTURE=<seconds>: calls Feedback.captureScreen after that long and
+///   writes it to the app's Caches as capture.png.
+///
+/// - FEEDBACK_SCREENS=today,trips,settings: shows each tab in turn and adds it to
+///   Feedback.screenshots, as a shake or "Add this screen" does.
+/// - FEEDBACK_AFTER=menu|sheet: once those screens are added, opens the button's
+///   menu, or the sheet on the screenshots (Send feedback). Without it the
+///   button shows with its count, its menu closed after the entrance.
+///
+/// Every capture added to Feedback.screenshots is written to the app's Caches as shake.png.
 @MainActor
 enum DebugHooks {
     static let env = ProcessInfo.processInfo.environment
@@ -40,6 +54,49 @@ enum DebugHooks {
                 scene.windows.forEach { $0.overrideUserInterfaceStyle = .dark }
             }
         }
+        Feedback.onShakeScreenshot = { save("shake.png", $0.image) }
+        if let seconds = env["FEEDBACK_CAPTURE"].flatMap(Double.init) {
+            Task {
+                try? await Task.sleep(for: .seconds(seconds))
+                if let image = Feedback.captureScreen() { save("capture.png", image) }
+            }
+        }
+        if let list = env["FEEDBACK_SCREENS"] {
+            let tabs = list.split(separator: ",").compactMap { DemoTab(rawValue: $0.trimmingCharacters(in: .whitespaces)) }
+            let after = env["FEEDBACK_AFTER"]
+            demoLog.info("hooks screens=\(tabs.map(\.rawValue).joined(separator: ","), privacy: .public) after=\(after ?? "-", privacy: .public)")
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                Feedback.clearScreenshots()
+                for value in tabs {
+                    tab.wrappedValue = value
+                    try? await Task.sleep(for: .seconds(0.9))
+                    Feedback.addThisScreen()
+                }
+                try? await Task.sleep(for: .seconds(0.6))
+                switch after {
+                case "menu": Feedback.openButtonMenu()
+                case "sheet":
+                    Feedback.nextDebugScript = script()
+                    Feedback.presentScreenshots()
+                default:
+                    // The entrance ends with the menu open; close it to show the count.
+                    Feedback.showButton()
+                    try? await Task.sleep(for: .seconds(4))
+                    Feedback.closeButtonMenu()
+                }
+            }
+        }
+        let shake = flag("FEEDBACK_SHAKE"), menu = env["FEEDBACK_BUTTON"] == "menu", settings = flag("FEEDBACK_SETTINGS")
+        if shake || menu || settings {
+            demoLog.info("hooks shake=\(shake, privacy: .public) button=\(env["FEEDBACK_BUTTON"] ?? "-", privacy: .public) settings=\(settings, privacy: .public)")
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                if shake { Feedback.simulateShake() }
+                if menu { Feedback.openButtonMenu() }
+                if settings { Feedback.presentSettings() }
+            }
+        }
         let open = flag("FEEDBACK_OPEN"), simulate = flag("FEEDBACK_SIMULATE_SCREENSHOT")
         guard open || simulate else { return }
         Feedback.nextDebugScript = script()
@@ -49,6 +106,12 @@ enum DebugHooks {
             try? await Task.sleep(for: .seconds(1.2))
             if simulate { Feedback.simulateScreenshot() } else { Feedback.present() }
         }
+    }
+
+    static func save(_ name: String, _ image: UIImage) {
+        let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(name)
+        try? image.pngData()?.write(to: url)
+        demoLog.info("wrote \(url.path, privacy: .public) \(Int(image.size.width * image.scale), privacy: .public)x\(Int(image.size.height * image.scale), privacy: .public)")
     }
 
     static func script() -> FeedbackDebugScript {
@@ -74,6 +137,19 @@ enum DebugHooks {
             draft.drag(from: CGPoint(x: 0.06, y: 0.47), to: CGPoint(x: 0.94, y: 0.58))
             draft.focusedText = "These two rows should be swapped: lunch is before the review."
             if sample != "pins" { draft.collapse() }
+        }
+        if sample == "multi" {
+            draft.syncPages(count: 3)
+            _ = draft.select(page: 0)
+            draft.tap(x: 0.5, y: 0.2)
+            draft.focusedText = "First screen"
+            draft.collapse()
+            _ = draft.select(page: 2)
+            draft.tap(x: 0.4, y: 0.5)
+            draft.focusedText = "Third screen"
+            draft.collapse()
+            draft.addMarkup(FeedbackMarkup(tool: .box, points: [CGPoint(x: 0.05, y: 0.55), CGPoint(x: 0.95, y: 0.65)]))
+            _ = draft.select(page: 0)
         }
         if sample == "edges" {
             // One pin per anchored corner: open space, right edge, top edge, top-right.

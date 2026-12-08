@@ -55,6 +55,19 @@ textarea,input[type=number] { background: var(--surface); border: 1px solid var(
 textarea { min-height: 6rem; resize: vertical }
 #coordinates .fields { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem }
 #form-error { overflow-wrap: anywhere }
+/* One thumbnail per screenshot of the report, above the canvas, or beside it for portrait screenshots. */
+.strip { display: flex; gap: .5rem; overflow-x: auto; margin: 0 0 .75rem; padding: .15rem; justify-content: center }
+.strip button { position: relative; flex: none; padding: .2rem; width: 6.5rem; height: 5rem; display: grid; place-items: center; background: var(--bg) }
+.strip button[aria-current="true"] { border: 2px solid var(--accent); box-shadow: 0 0 0 1px var(--accent) }
+.strip img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: .2rem }
+.strip .missing { font-size: .75rem; color: var(--muted) }
+.strip .count { position: absolute; right: .2rem; bottom: .2rem; font-size: .72rem; font-weight: 650; padding: 0 .35rem; border-radius: 1rem; background: #293fa6; color: white }
+/* Portrait screenshots: the strip is a column to the left of the canvas, so the canvas keeps its height. */
+.shots.side { display: flex; align-items: flex-start; gap: .75rem }
+.shots.side .strip { flex-direction: column; flex: none; overflow-x: hidden; overflow-y: auto; max-height: 85svh; margin: 0; justify-content: flex-start }
+.shots.side .strip button { width: 4.5rem; height: auto }
+.shots.side .strip img { width: 100%; height: auto; max-height: none }
+.shots.side > :last-child { flex: 1; min-width: 0 }
 @media (max-width: 760px) { .grid { grid-template-columns: 1fr } }
 </style>
 </head>
@@ -72,7 +85,10 @@ textarea { min-height: 6rem; resize: vertical }
 <div class="grid">
 <figure id="shot-area" class="panel" aria-label="Review surface and discussion pins">
 <figcaption>Click or tap a spot to leave a pin. Select a numbered pin to read its thread.</figcaption>
+<div id="shots" class="shots">
+<div id="strip" class="strip" role="group" aria-label="Screenshots" hidden></div>
 <div id="stage"><img id="shot" alt="Saved screenshot for this review"><div id="markers"></div></div>
+</div>
 </figure>
 <section class="panel" aria-labelledby="points">
 <div class="bar"><h2 id="points">Discussion points</h2><button type="button" class="primary" id="add">Add pin</button></div>
@@ -126,6 +142,12 @@ const composer = byId("composer");
 const form = composer.querySelector("form");
 let current = null;
 let imageUrl = null;
+// The report's screenshots: one entry per index, true when it can be fetched. A local review has one.
+let images = [];
+let selected = 0;
+// Object URLs by screenshot index, fetched once each.
+const imageUrls = new Map();
+const imageOf = pin => pin.image ?? 0;
 let pending = false;
 let composing = null;
 if (local) {
@@ -153,21 +175,27 @@ function setAuthControls() {
 function clearReview() {
   current = null;
   review.hidden = true;
-  if (imageUrl) URL.revokeObjectURL(imageUrl);
+  for (const url of imageUrls.values()) URL.revokeObjectURL(url);
+  imageUrls.clear();
   imageUrl = null;
+  images = [];
+  selected = 0;
+  byId("strip").replaceChildren();
   shot.removeAttribute("src");
   byId("issue-link").hidden = true;
   for (const id of ["report","markers","threads","comments"]) byId(id).replaceChildren();
 }
-function api(suffix) {
+function api(suffix, index) {
   if (local) return "/local/reviews/" + encodeURIComponent(local) + suffix;
-  return "/v1/review" + suffix + "?" + hostedQuery;
+  const query = new URLSearchParams(hostedQuery);
+  if (index) query.set("index", String(index));
+  return "/v1/review" + suffix + "?" + query;
 }
-async function request(suffix, event, optionalImage = false) {
+async function request(suffix, event, optionalImage = false, index = 0) {
   const headers = new Headers();
   if (useOAuth && token) headers.set("Authorization", "token " + token);
   if (event) headers.set("Content-Type", "application/json");
-  const res = await fetch(api(suffix), { method: event ? "POST" : "GET", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30000), headers, body: event ? JSON.stringify(event) : undefined });
+  const res = await fetch(api(suffix, index), { method: event ? "POST" : "GET", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30000), headers, body: event ? JSON.stringify(event) : undefined });
   if (res.ok) return res;
   if (optionalImage && res.status === 404) return null;
   const failure = await res.json().catch(() => ({}));
@@ -244,14 +272,16 @@ function render() {
   const issueHref = current.issue && safeLink(current.issue);
   byId("issue-link").hidden = !issueHref;
   if (issueHref) byId("issue-link").href = issueHref;
-  byId("shot-area").hidden = !imageUrl;
+  // With several screenshots the strip stays, even on one that couldn't be stored.
+  byId("shot-area").hidden = !imageUrl && images.length < 2;
   byId("add").hidden = !imageUrl;
   byId("points").closest("section").hidden = !imageUrl && !current.pins.length;
-  byId("shot-area").parentElement.hidden = !imageUrl && !current.pins.length;
+  byId("shot-area").parentElement.hidden = byId("shot-area").hidden && !current.pins.length;
   const markers = byId("markers");
   const threads = byId("threads");
   const comments = byId("comments");
   markers.replaceChildren(); threads.replaceChildren(); comments.replaceChildren();
+  renderStrip();
   const states = current.pins.map(pointState);
   const open = states.filter(state => state === "Open").length;
   const resolved = states.filter(state => state === "Resolved").length;
@@ -261,6 +291,8 @@ function render() {
   current.pins.forEach((pin, i) => {
     const state = states[i];
     if (state === "Resolved" && !byId("resolved").checked) return;
+    // Numbers run across the report; the canvas and list show the selected screenshot's comments.
+    if (imageOf(pin) !== selected) return;
     const githubPin = !promotable ? pin.id : null;
     // A region comment has a size; its badge sits on the region's top-left corner.
     const isRegion = pin.w > 0 && pin.h > 0;
@@ -305,20 +337,68 @@ function render() {
   }
   review.hidden = false;
 }
+/** Puts the strip beside the canvas when the screenshot on it is portrait and there are several. */
+function layoutShots() {
+  const shot = byId("shot");
+  byId("shots").classList.toggle("side", !byId("strip").hidden && shot.naturalHeight > shot.naturalWidth);
+}
+byId("shot").addEventListener("load", layoutShots);
+function renderStrip() {
+  const strip = byId("strip");
+  strip.hidden = images.length < 2;
+  layoutShots();
+  if (strip.hidden) { strip.replaceChildren(); return; }
+  strip.replaceChildren(...images.map((available, index) => {
+    const count = current.pins.filter(pin => imageOf(pin) === index).length;
+    const b = button("", () => select(index));
+    b.setAttribute("aria-label", "Screenshot " + (index + 1) + " of " + images.length + (count ? ", " + count + (count === 1 ? " comment" : " comments") : "") + (available ? "" : ", not stored"));
+    b.setAttribute("aria-current", String(index === selected));
+    const url = imageUrls.get(index);
+    if (url) { const img = el("img"); img.src = url; img.alt = ""; b.append(img); }
+    else b.append(el("span", available ? String(index + 1) : "Not stored", "missing"));
+    if (count) b.append(el("span", String(count), "count"));
+    return b;
+  }));
+}
+/** Fetches a screenshot once and keeps its object URL; null when the review has none at that index. */
+async function fetchImage(index, optional) {
+  if (imageUrls.has(index)) return imageUrls.get(index);
+  const response = await request("/image", null, optional, index);
+  if (!response) return null;
+  const image = await response.blob();
+  if (!["image/png", "image/jpeg"].includes(image.type)) throw new Error("The review does not contain a supported screenshot.");
+  const url = URL.createObjectURL(image);
+  imageUrls.set(index, url);
+  return url;
+}
+async function show(index) {
+  const url = images[index] ? await fetchImage(index, promotable && current?.hasImage === undefined) : null;
+  selected = index;
+  if (!url) { shot.removeAttribute("src"); imageUrl = null; return; }
+  shot.src = url;
+  try { await shot.decode(); }
+  catch { shot.removeAttribute("src"); imageUrl = null; throw new Error("The screenshot could not be displayed."); }
+  imageUrl = url;
+}
+async function select(index) {
+  if (pending || index === selected) return;
+  busy(true);
+  try { await show(index); render(); status(""); }
+  catch (error) { status(error.message); }
+  finally { busy(false); }
+}
 async function load() {
   const data = await (await request("")).json();
-  if (!imageUrl && data.hasImage !== false) {
-    const response = await request("/image", null, promotable && data.hasImage === undefined);
-    if (!response) { current = data; render(); return; }
-    const image = await response.blob();
-    if (!["image/png", "image/jpeg"].includes(image.type)) throw new Error("The review does not contain a supported screenshot.");
-    const url = URL.createObjectURL(image);
-    shot.src = url;
-    try { await shot.decode(); }
-    catch { shot.removeAttribute("src"); URL.revokeObjectURL(url); throw new Error("The screenshot could not be displayed."); }
-    imageUrl = url;
-  }
   current = data;
+  // A relay before several screenshots, and the local server, answer hasImage only.
+  images = Array.isArray(data.images) ? data.images : data.hasImage === false ? [] : [true];
+  if (selected >= images.length) selected = 0;
+  if (!imageUrl && images.length) {
+    const first = images[selected] ? selected : images.findIndex(Boolean);
+    if (first >= 0) await show(first);
+    // The thumbnails of the other screenshots; one that fails stays a numbered button.
+    await Promise.all(images.map((available, index) => available && fetchImage(index, true).catch(() => null)));
+  }
   render();
 }
 function busy(value) {
@@ -388,7 +468,11 @@ form.onsubmit = e => {
   const text = byId("text").value.trim();
   if (!text) { byId("text").focus(); return; }
   const event = {...composing,text};
-  if (event.kind === "pin") { event.x = byId("x").valueAsNumber/100; event.y = byId("y").valueAsNumber/100; }
+  if (event.kind === "pin") {
+    event.x = byId("x").valueAsNumber/100; event.y = byId("y").valueAsNumber/100;
+    // The pin belongs to the screenshot it was placed on.
+    if (selected > 0) event.image = selected;
+  }
   submitEvent(event);
 };
 byId("resolved").onchange = render;

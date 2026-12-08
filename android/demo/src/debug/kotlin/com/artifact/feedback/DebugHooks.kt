@@ -34,6 +34,18 @@ import kotlin.math.sin
  * - feedback_sample_signin=1: the device-code sign-in state with a made-up code (no request).
  * - feedback_autosend=1: goes to the confirmation step and sends.
  * - feedback_corner: the screen's corner radius in dp, where the emulator reports none.
+ * - feedback_shake=1: runs the shake trigger, which shows the floating button.
+ * - feedback_button=menu: shows the floating button with its menu open.
+ * - feedback_settings=1: opens Feedback settings.
+ * - feedback_capture=<seconds>: calls Feedback.captureScreen after that long and
+ *   writes the result to the app's cache as capture.png.
+ * - feedback_screens=today,trips,settings: shows each tab in turn and adds it to
+ *   Feedback.screenshots, as a shake or "Add this screen" does.
+ * - feedback_after=menu|sheet: once those screens are added, opens the button's
+ *   menu, or the sheet on the screenshots (Send feedback). Without it the
+ *   button shows with its count.
+ *
+ * Every capture added to Feedback.screenshots is written to the app's cache as shake.png.
  */
 object DebugHooks {
     private const val TAG = "FeedbackDemo"
@@ -48,6 +60,44 @@ object DebugHooks {
         }
         extra("feedback_corner")?.toFloatOrNull()?.let { Feedback.screenCornerRadius = it }
         extra("feedback_tab")?.let { name -> DemoTab.entries.firstOrNull { it.route == name }?.let(selectTab) }
+        Feedback.onShakeScreenshot = { shot -> save(activity, "shake.png", shot.bitmap) }
+        extra("feedback_capture")?.toDoubleOrNull()?.let { seconds ->
+            Handler(Looper.getMainLooper()).postDelayed({
+                Feedback.captureScreen { bitmap -> bitmap?.let { save(activity, "capture.png", it) } }
+            }, (seconds * 1000).toLong())
+        }
+        extra("feedback_screens")?.let { list ->
+            val tabs = list.split(",").mapNotNull { name -> DemoTab.entries.firstOrNull { it.route == name.trim() } }
+            val after = extra("feedback_after")
+            Log.i(TAG, "hooks screens=${tabs.joinToString { it.route }} after=${after ?: "-"}")
+            val main = Handler(Looper.getMainLooper())
+            fun step(i: Int) {
+                if (i >= tabs.size) {
+                    main.postDelayed({
+                        when (after) {
+                            "menu" -> Feedback.openButtonMenu()
+                            "sheet" -> Feedback.presentScreenshots()
+                            else -> Feedback.showButton()
+                        }
+                    }, 600)
+                    return
+                }
+                selectTab(tabs[i])
+                main.postDelayed({ Feedback.addThisScreen { step(i + 1) } }, 900)
+            }
+            main.postDelayed({ Feedback.clearScreenshots(); step(0) }, 1200)
+        }
+        val shake = flag("feedback_shake")
+        val buttonMenu = extra("feedback_button") == "menu"
+        val settings = flag("feedback_settings")
+        if (shake || buttonMenu || settings) {
+            Log.i(TAG, "hooks shake=$shake button=${extra("feedback_button") ?: "-"} settings=$settings")
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (shake) Feedback.simulateShake()
+                if (buttonMenu) Feedback.openButtonMenu()
+                if (settings) Feedback.presentSettings()
+            }, 1500)
+        }
         val open = flag("feedback_open")
         val simulate = flag("feedback_simulate_screenshot")
         if (!open && !simulate) return
@@ -57,6 +107,12 @@ object DebugHooks {
         Handler(Looper.getMainLooper()).postDelayed({
             if (simulate) Feedback.simulateScreenshot() else Feedback.present()
         }, 1500)
+    }
+
+    private fun save(activity: Activity, name: String, bitmap: android.graphics.Bitmap) {
+        val file = java.io.File(activity.cacheDir, name)
+        file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        Log.i(TAG, "wrote ${file.path} ${bitmap.width}x${bitmap.height}")
     }
 
     private fun script(extra: (String) -> String?, flag: (String) -> Boolean): FeedbackDebugScript {

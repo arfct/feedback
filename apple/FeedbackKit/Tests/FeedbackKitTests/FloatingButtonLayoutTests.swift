@@ -1,0 +1,112 @@
+import CoreGraphics
+import Testing
+@testable import FeedbackKit
+
+@Suite struct FloatingButtonLayoutTests {
+    let area = CGRect(x: 16, y: 40, width: 368, height: 720)
+    let button: CGFloat = 56
+
+    @Test func restsAgainstAnEdgeAtItsFraction() {
+        let rest = FloatingButtonLayout.origin(in: area, button: button, placement: .default)
+        #expect(rest.x == 328)
+        #expect(abs(rest.y - (40 + 664 * 2 / 3)) < 1e-9)
+        #expect(FloatingButtonLayout.origin(in: area, button: button, placement: .init(side: .left, fraction: 0)) == CGPoint(x: 16, y: 40))
+        #expect(FloatingButtonLayout.origin(in: area, button: button, placement: .init(side: .left, fraction: 1.5)) == CGPoint(x: 16, y: 704))
+    }
+
+    @Test func dropsOnTheNearerEdge() {
+        let left = FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 100, y: 372))
+        #expect(left.side == .left)
+        #expect(abs(left.fraction - 0.5) < 1e-9)
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 220, y: 372)).side == .right)
+    }
+
+    @Test func aFlingWinsOverTheNearerEdge() {
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 40, y: 300), velocityX: 600).side == .right)
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 300, y: 300), velocityX: -600).side == .left)
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 40, y: 300), velocityX: 300).side == .left)
+    }
+
+    @Test func dropsOffscreenComeBackInside() {
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: -200, y: 2000)) == .init(side: .left, fraction: 1))
+    }
+
+    @Test func theMenuGrowsFromTheButton() {
+        let size = CGSize(width: 240, height: 180)
+        #expect(FloatingButtonLayout.menu(in: area, button: button, origin: CGPoint(x: 328, y: 600), size: size) == CGRect(x: 144, y: 476, width: 240, height: 180))
+        #expect(FloatingButtonLayout.menu(in: area, button: button, origin: CGPoint(x: 16, y: 60), size: size) == CGRect(x: 16, y: 60, width: 240, height: 180))
+        let clamped = FloatingButtonLayout.menu(in: area, button: button, origin: CGPoint(x: 16, y: 704), size: CGSize(width: 240, height: 900))
+        #expect(area.contains(clamped))
+    }
+}
+
+/// A seeded generator, so a failure names the run that failed.
+private struct SplitMix: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
+@Suite struct FloatingButtonEntranceTests {
+    let area = CGRect(x: 16, y: 40, width: 368, height: 720)
+    let button: CGFloat = 56
+
+    private func play(seed: UInt64, frame: Double = 1.0 / 60) -> FloatingButtonEntrance {
+        var random = SplitMix(state: seed)
+        var entrance = FloatingButtonEntrance(area: area, button: button, random: &random)
+        var frames = 0
+        while !entrance.done && frames < 600 {
+            entrance.step(frame)
+            if entrance.entered { #expect(entrance.position.x >= area.minX && entrance.position.x <= area.maxX - button) }
+            #expect(entrance.position.y >= area.minY && entrance.position.y <= area.maxY - button)
+            frames += 1
+        }
+        return entrance
+    }
+
+    @Test(arguments: 0..<20 as Range<UInt64>)
+    func fliesInFastFromOffASide(seed: UInt64) {
+        var random = SplitMix(state: seed)
+        var entrance = FloatingButtonEntrance(area: area, button: button, random: &random)
+        let fromLeft = entrance.position.x == area.minX - button
+        #expect(fromLeft || entrance.position.x == area.maxX)
+        #expect(fromLeft ? entrance.velocity.dx >= 2.6 * area.width : entrance.velocity.dx <= -2.6 * area.width)
+        #expect(entrance.position.y < area.midY)
+        #expect(!entrance.entered)
+        entrance.step(0.2)
+        #expect(entrance.entered)
+    }
+
+    @Test(arguments: 0..<50 as Range<UInt64>)
+    func ricochetsAndComesToRestOnTheFloor(seed: UInt64) {
+        let entrance = play(seed: seed)
+        #expect(entrance.done)
+        #expect(entrance.elapsed < FloatingButtonEntrance.maxSeconds)
+        #expect(entrance.bounces >= 3)
+        #expect(entrance.position.y == area.maxY - button)
+        #expect(entrance.placement.fraction == 1)
+        #expect(entrance.position.x == area.maxX - button)
+        #expect(entrance.placement.side == .right)
+    }
+
+    @Test func aLongFrameDoesNotTunnelThroughAWall() {
+        #expect(play(seed: 7, frame: 0.25).done)
+    }
+
+    @Test func staysInsideAnAreaThatShrinks() {
+        var random = SplitMix(state: 2)
+        var entrance = FloatingButtonEntrance(area: CGRect(x: 0, y: 0, width: 400, height: 844), button: button, random: &random)
+        entrance.step(1.0 / 60)
+        while !entrance.done {
+            entrance.step(1.0 / 60, in: area)
+            #expect(entrance.position.y <= area.maxY - button)
+            if entrance.entered { #expect(entrance.position.x <= area.maxX - button) }
+        }
+        #expect(entrance.position.y == area.maxY - button)
+    }
+}
