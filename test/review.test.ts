@@ -12,7 +12,12 @@ const path = "feedback/2026-11-21/6b24db4f-f644-429f-9485-ed273e9e3af4.png";
 const point = { x: .25, y: .7, text: "Spacing?" };
 const asset = "https://github.com/user-attachments/assets/6b24db4f-f644-429f-9485-ed273e9e3af4";
 const signed = "https://github-production-user-asset-6210df.s3.amazonaws.com/42/6b24db4f.png?X-Amz-Signature=abc";
-const description = (image: ImageRef | null = { path, sha }) => reviewBody({ image, message: "Settings", pins: [point] }, "menagerie", host);
+const description = (image: ImageRef | null = { path, sha }) => reviewBody({ images: image ? [image] : [], message: "Settings", pins: [point] }, "menagerie", host);
+/** An issue body as the relay wrote it before reports had several screenshots: one `image`, flattened into the record. */
+function legacyDescription(record: Record<string, unknown>): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(record));
+  return `Review at \`${host}/review?product=menagerie&issue=NUMBER\` using this issue's number.\n\n<!-- feedback-review:v1 ${btoa(String.fromCharCode(...bytes))} -->`;
+}
 /** The review record a test issue body carries in its last line. */
 function recordIn(body: string): Record<string, unknown> {
   const encoded = /<!-- feedback-review:v1 ([A-Za-z0-9+/=]+) -->$/.exec(body.trimEnd())![1];
@@ -51,7 +56,7 @@ it("files a new review with an attachment screenshot and hosted/local links, wit
   const { body } = issueBody(router);
   expect(body).toContain(`![Screenshot](${asset})`);
   expect(body).toContain("Spacing?");
-  expect(recordIn(body)).toEqual({ url: asset, sha256: await sha256Hex(PNG.slice().buffer), message: "Settings", pins: [point] });
+  expect(recordIn(body)).toEqual({ images: [{ url: asset, sha256: await sha256Hex(PNG.slice().buffer) }], message: "Settings", pins: [point] });
   expect(router.calls.some(c => c.method === "PUT" || c.url.pathname.includes("/contents/") || c.url.pathname.includes("/git/"))).toBe(false);
   expect(router.calls.at(-1)!.body).toContain("http://127.0.0.1:5184/review?product=menagerie&issue=42&cli=1");
   router.assertAllUsed();
@@ -77,6 +82,17 @@ describe("parsePoints", () => {
     expect(parsePoints(Array(20).fill(point))).toHaveLength(20);
     expect(parsePoints([{ ...point, text: "x".repeat(2000) }, { ...point, text: "x".repeat(1001) }])).toBeNull();
   });
+});
+
+it("opens records written before reports had several screenshots", async () => {
+  const hash = await sha256Hex(PNG.slice().buffer);
+  const router = new FetchRouter()
+    .json("attachment record", api(issue), record(legacyDescription({ url: asset, sha256: hash, message: "Settings", pins: [point] })))
+    .json("comments", api(issue + "/comments"), [], 2)
+    .json("text-only record", api(issue), record(legacyDescription({ path: null, sha: null, message: "Settings", pins: [point] })));
+  expect(await (await request()).json()).toMatchObject({ hasImage: true, images: [true], pins: [{ id: "p1", ...point }] });
+  expect(await (await request()).json()).toMatchObject({ hasImage: false, images: [], pins: [{ id: "p1", ...point }] });
+  router.assertAllUsed();
 });
 
 describe("with webReview off", () => {
@@ -144,7 +160,7 @@ describe("one issue per review", () => {
   });
 
   it("reads a comments-only record back with its regions", async () => {
-    const body = reviewBody({ image: { path, sha }, message: "", pins: [region] }, "menagerie", host);
+    const body = reviewBody({ images: [{ path, sha }], message: "", pins: [region] }, "menagerie", host);
     const router = new FetchRouter().json("issue", api(issue), record(body)).json("comments", api(issue + "/comments"), []);
     expect(await (await request()).json()).toMatchObject({ message: "", pins: [{ id: "p1", ...region }] });
     router.assertAllUsed();
@@ -170,9 +186,9 @@ it("commits the review screenshot to the assets branch when the attachment store
   expect(await result.json()).toMatchObject({ screenshot: "branch", reviewLinked: true });
   const { body } = issueBody(router);
   expect(body).toContain(`/blob/${sha}/feedback/`);
-  const saved = recordIn(body);
-  expect(saved).toMatchObject({ sha, message: "Settings", pins: [point] });
-  expect(saved.path).toMatch(/^feedback\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\.png$/);
+  const saved = recordIn(body) as { images: { path: string; sha: string }[] };
+  expect(saved).toMatchObject({ images: [{ sha }], message: "Settings", pins: [point] });
+  expect(saved.images[0].path).toMatch(/^feedback\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\.png$/);
   expect(saved).not.toHaveProperty("url");
   router.assertAllUsed();
 });
@@ -191,7 +207,7 @@ it("still files the issue with a note when GitHub cannot store the screenshot", 
   const { body } = issueBody(router);
   expect(body).toContain("_The screenshot couldn't be stored._");
   // The points remain as threads without a screenshot.
-  expect(recordIn(body)).toEqual({ path: null, sha: null, message: "Settings", pins: [point] });
+  expect(recordIn(body)).toEqual({ images: [null], message: "Settings", pins: [point] });
   router.assertAllUsed();
 });
 

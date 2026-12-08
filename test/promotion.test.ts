@@ -72,7 +72,7 @@ it("promotes only the selected point, preserves its original discussion and reso
   expect(posts).toContain("Resolved p1");
   expect(posts).not.toContain("Unrelated discussion");
   const created = router.calls.find(c => c.method === "POST" && c.url.pathname === repoPath + "/issues")!;
-  expect(recordIn(JSON.parse(created.body!).body)).toMatchObject({ path: `feedback/${new Date().toISOString().slice(0, 10)}/${key}.png`, sha: "a".repeat(40) });
+  expect(recordIn(JSON.parse(created.body!).body)).toMatchObject({ images: [{ path: `feedback/${new Date().toISOString().slice(0, 10)}/${key}.png`, sha: "a".repeat(40) }] });
   router.assertAllUsed();
 });
 
@@ -97,7 +97,7 @@ it("stores a promoted screenshot as an attachment without writing repository con
   const created = router.calls.find(c => c.method === "POST" && c.url.pathname === repoPath + "/issues")!;
   const { body } = JSON.parse(created.body!);
   expect(body).toContain(`![Screenshot](${asset})`);
-  expect(recordIn(body)).toMatchObject({ url: asset, sha256: await sha256Hex(image.slice().buffer), pins: [{ x: .5, y: .5, w: .25, h: .125, text: "Fix title" }] });
+  expect(recordIn(body)).toMatchObject({ images: [{ url: asset, sha256: await sha256Hex(image.slice().buffer) }], pins: [{ x: .5, y: .5, w: .25, h: .125, text: "Fix title" }] });
   expect(body).toContain("1. **p1** (region 50%, 50%, 25% × 12.5%): Fix title");
   expect(router.calls.some(c => c.method === "PUT" || c.url.pathname.includes("/git/") || c.url.pathname.includes("/contents/"))).toBe(false);
 });

@@ -1,4 +1,5 @@
 import { SELF } from "cloudflare:test";
+import multiFixture from "../fixtures/report-multi.json";
 import { FetchRouter, type Call } from "./fetch-router";
 
 export const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
@@ -58,3 +59,29 @@ export function issueBody(router: FetchRouter): { title: string; body: string; l
   if (!call?.body) throw new Error("no issue was created");
   return JSON.parse(call.body);
 }
+
+/** A different, still valid PNG for each screenshot, so the tests can tell them apart. */
+export const shot = (index: number) => new Uint8Array([...PNG, index]);
+
+/** The form exactly as fixtures/report-multi.json lists its fields, in that order. */
+export function multiForm(product = multiFixture.product, images = multiFixture.images): FormData {
+  const form = new FormData();
+  const values: Record<string, string> = {
+    product,
+    message: multiFixture.message,
+    meta: JSON.stringify(multiFixture.meta),
+    review: "1",
+    pins: JSON.stringify(multiFixture.pins),
+    shots: JSON.stringify(multiFixture.shots),
+  };
+  let index = 0;
+  for (const field of multiFixture.expect.fields) {
+    if (field === "image") {
+      if (index < images) form.append("image", new File([shot(index)], `shot-${index}.png`, { type: "image/png" }));
+      index += 1;
+    } else form.append(field, values[field]);
+  }
+  for (; index < images; index += 1) form.append("image", new File([shot(index)], `shot-${index}.png`, { type: "image/png" }));
+  return form;
+}
+
