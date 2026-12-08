@@ -1,0 +1,35 @@
+{
+  "description": "A native report with three screenshots as FeedbackKit sends it: no Origin header, `image` repeated three times in this order, review=1 with pins that carry `image` (the 0-based screenshot index), `shots` with one object per image, and meta. Screenshot 1 has no comments. The Worker's tests file it and check the issue and the review record; FeedbackKit's tests encode it and check the form fields and their order. See docs/plans/2026-12-07-multi-screenshot-reports.md.",
+  "product": "menagerie",
+  "message": "Sorting and filters are broken",
+  "review": true,
+  "images": 3,
+  "shots": [
+    { "route": "/settings", "capturedAt": "2026-12-07T18:00:00.000Z" },
+    { "route": "/list", "capturedAt": "2026-12-07T18:00:20.000Z" },
+    { "route": "/filters", "capturedAt": "2026-12-07T18:00:45.000Z" }
+  ],
+  "pins": [
+    { "image": 0, "x": 0.25, "y": 0.7, "text": "This label is cut off" },
+    { "image": 2, "x": 0.1, "y": 0.2, "w": 0.3, "h": 0.4, "text": "Too much space here" },
+    { "image": 2, "x": 0.5, "y": 0.5, "text": "This toggle does nothing" }
+  ],
+  "meta": { "version": "1.4.0", "build": "212", "platform": "iOS", "osVersion": "26.1", "device": "iPhone18,1", "locale": "en_US", "route": "/filters", "uptime": 184 },
+  "expect": {
+    "title": "Sorting and filters are broken",
+    "fields": ["product", "message", "meta", "review", "pins", "shots", "image", "image", "image"],
+    "lines": [
+      "### Screenshot 1 of 3",
+      "Route: `/settings`",
+      "1. **p1** (25%, 70%): This label is cut off",
+      "### Screenshot 2 of 3",
+      "Route: `/list`",
+      "### Screenshot 3 of 3",
+      "Route: `/filters`",
+      "2. **p2** (region 10%, 20%, 30% × 40%): Too much space here",
+      "3. **p3** (50%, 50%): This toggle does nothing",
+      "| App | `1.4.0 (212)` |",
+      "From an anonymous sender"
+    ]
+  }
+}
