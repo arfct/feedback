@@ -114,11 +114,18 @@ final class FloatingButtonController {
         window?.isHidden = covered || !shown
     }
 
-    func takeScreenshot() {
+    /// "Add this screen": captures the app as a shake does. The button lives in
+    /// a window of its own, so it's never in the capture.
+    func addThisScreen() {
+        Feedback.addScreen(reason: "feedback button")
+        closeMenu()
+    }
+
+    /// "Send feedback": the sheet on the screenshots collected so far.
+    func sendFeedback() {
         menuOpen = false
-        // The menu leaves the screen before the capture.
         window?.isHidden = true
-        Feedback.presenter.present(reason: "feedback button")
+        Feedback.presenter.presentTray(reason: "feedback button")
         if !Feedback.presenter.isPresenting { setCovered(false) }
     }
 
@@ -155,14 +162,30 @@ struct FloatingFeedbackButton: View {
     private struct Item: Identifiable {
         let id: String
         let symbol: String
+        var enabled = true
         let action: @MainActor (FloatingButtonController) -> Void
     }
 
-    private let items: [Item] = [
-        Item(id: "Take screenshot", symbol: "camera") { $0.takeScreenshot() },
-        Item(id: "Feedback settings", symbol: "gearshape") { $0.openSettings() },
-        Item(id: "Hide button", symbol: "xmark") { $0.hide() },
-    ]
+    /// "Send feedback", with the count once there are screenshots.
+    static func sendFeedbackLabel(count: Int) -> String {
+        count == 0 ? "Send feedback" : "Send feedback (\(count))"
+    }
+
+    /// "Add this screen", or why it can't once five are collected.
+    static func addScreenLabel(count: Int) -> String {
+        count >= FeedbackLimits.maxScreenshots ? "\(FeedbackLimits.maxScreenshots) screenshots added" : "Add this screen"
+    }
+
+    private var count: Int { Feedback.tray.count }
+
+    private var items: [Item] {
+        [
+            Item(id: Self.addScreenLabel(count: count), symbol: "camera", enabled: count < FeedbackLimits.maxScreenshots) { $0.addThisScreen() },
+            Item(id: Self.sendFeedbackLabel(count: count), symbol: "bubble.left") { $0.sendFeedback() },
+            Item(id: "Feedback settings", symbol: "gearshape") { $0.openSettings() },
+            Item(id: "Hide button", symbol: "xmark") { $0.hide() },
+        ]
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -203,6 +226,8 @@ struct FloatingFeedbackButton: View {
                                 }
                                 .buttonStyle(.plain)
                                 .labelStyle(MenuLabelStyle())
+                                .disabled(!item.enabled)
+                                .opacity(item.enabled ? 1 : 0.45)
                             }
                         }
                         .padding(.vertical, menuPadding)
@@ -220,10 +245,25 @@ struct FloatingFeedbackButton: View {
                 .clipShape(RoundedRectangle(cornerRadius: open ? 20 : buttonSize / 2, style: .continuous))
                 .offset(x: frame.minX, y: frame.minY)
                 .accessibilityElement(children: open ? .contain : .ignore)
-                .accessibilityLabel(open ? "" : "Feedback")
+                .accessibilityLabel(open ? "" : count == 0 ? "Feedback" : "Feedback, \(count) screenshots")
                 .accessibilityAddTraits(open ? [] : .isButton)
                 .gesture(open ? nil : drag(area: area, rest: rest))
                 .onTapGesture { if !open { controller.openMenu() } }
+                if !open && count > 0 {
+                    // The count, on the button's top corner toward the middle of the screen.
+                    let left = origin.x + buttonSize / 2 > area.midX
+                    Text("\(count)")
+                        .font(.caption.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .frame(minWidth: 22, minHeight: 22)
+                        .background(Circle().fill(Color(uiColor: .feedbackRed)))
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                        .offset(x: left ? origin.x - 6 : origin.x + buttonSize - 16, y: origin.y - 6)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                }
             }
             .onChange(of: frame, initial: true) { _, new in
                 controller.hitFrame = new.offsetBy(dx: global.x, dy: global.y)

@@ -34,8 +34,8 @@ final class KeyboardTracker {
 }
 #endif
 
-/// The edit screen: the screenshot at 90% over the dimmed app, comments as
-/// numbered pins, and the system's bars: Close and Send in the navigation bar,
+/// The edit screen: the report's screenshots in a strip at the top, the
+/// selected one at 90% over the dimmed app, comments as numbered pins, and the system's bars: Close and Send in the navigation bar,
 /// the tools in the bottom bar (down the side where the system puts it there).
 struct FeedbackEditView: View {
     @Bindable var model: FeedbackSheetModel
@@ -96,6 +96,10 @@ struct FeedbackEditView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { collapse() }
                 .accessibilityHidden(true)
+            ScreenshotStrip(model: model, onBeforeChange: { collapse() })
+                .frame(width: layout.free.width, height: Layout.stripHeight)
+                .offset(x: layout.free.minX, y: layout.free.minY)
+                .opacity(keyboard.top == nil ? 1 : 0)
             Group {
                 canvas(layout)
                 ForEach(Array(draft.comments.enumerated()), id: \.offset) { index, _ in
@@ -129,10 +133,16 @@ struct FeedbackEditView: View {
         let image: CGRect
         let bubbles: CGRect
 
+        /// The thumbnails above the canvas.
+        static let stripHeight: CGFloat = 76
+
         init(size: CGSize, free: CGRect, image: CGSize) {
             self.size = size
             self.free = free
-            self.image = EditLayout.screenshot(image: image, in: free)
+            var canvas = free
+            canvas.origin.y += Self.stripHeight
+            canvas.size.height = max(0, canvas.height - Self.stripHeight)
+            self.image = EditLayout.screenshot(image: image, in: canvas)
             bubbles = free.insetBy(dx: 10, dy: 0)
         }
     }
@@ -271,11 +281,11 @@ struct FeedbackEditView: View {
             model.draft.focus(index)
             editing = model.draft.focused != nil
         } label: {
-            CommentBadge(number: index + 1, size: Self.pinSize, corner: corner)
+            CommentBadge(number: draft.numberOffset + index + 1, size: Self.pinSize, corner: corner)
                 .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Comment \(index + 1)\(text.isEmpty ? "" : ": \(text)")")
+        .accessibilityLabel("Comment \(draft.numberOffset + index + 1)\(text.isEmpty ? "" : ": \(text)")")
         .accessibilityHint("Edit")
     }
 
@@ -285,7 +295,7 @@ struct FeedbackEditView: View {
     func expandedBubble(_ index: Int) -> some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 6) {
-                TextField("Comment \(index + 1)", text: $model.draft.focusedText, axis: .vertical)
+                TextField("Comment \(draft.numberOffset + index + 1)", text: $model.draft.focusedText, axis: .vertical)
                     .lineLimit(2...5)
                     .focused($editing)
                     .submitLabel(.done)
@@ -306,7 +316,7 @@ struct FeedbackEditView: View {
                         .contentShape(Rectangle())
                 }
                 .foregroundStyle(.secondary)
-                .accessibilityLabel("More for comment \(index + 1)")
+                .accessibilityLabel("More for comment \(draft.numberOffset + index + 1)")
                 Button { collapse() } label: {
                     Image(systemName: "checkmark")
                         .font(.body.weight(.semibold))
@@ -368,6 +378,86 @@ struct FeedbackEditView: View {
         .tint(selected ? Color.feedbackPin : nil)
         .foregroundStyle(selected ? Color.feedbackPin : Color.primary)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The report's screenshots above the canvas: tap one to show it, the
+/// selected one's x removes it with its comments, and "Add another" closes
+/// the sheet keeping the draft so the tester can go to another screen.
+struct ScreenshotStrip: View {
+    @Bindable var model: FeedbackSheetModel
+    var onBeforeChange: () -> Void = {}
+
+    static let thumbHeight: CGFloat = 60
+
+    var body: some View {
+        let shots = model.shots
+        let selected = model.draft.selected
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(Array(shots.enumerated()), id: \.offset) { index, shot in
+                    thumbnail(index, shot: shot, count: shots.count, selected: index == selected)
+                }
+                if model.canAddAnother {
+                    Button {
+                        onBeforeChange()
+                        model.addAnother()
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: "plus").font(.body.weight(.semibold))
+                            Text("Add another").font(.caption2)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .frame(height: Self.thumbHeight)
+                        .background(RoundedRectangle(cornerRadius: 6).strokeBorder(.white.opacity(0.5), lineWidth: 1))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 6)
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(maxHeight: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    func thumbnail(_ index: Int, shot: FeedbackTray.Shot, count: Int, selected: Bool) -> some View {
+        let aspect = shot.image.size.width / max(1, shot.image.size.height)
+        return ZStack(alignment: .topTrailing) {
+            Button {
+                onBeforeChange()
+                model.select(index)
+            } label: {
+                Image(platformImage: shot.image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: Self.thumbHeight * aspect, height: Self.thumbHeight)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(selected ? .white : .white.opacity(0.35), lineWidth: selected ? 2 : 1))
+                    .opacity(selected ? 1 : 0.7)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Screenshot \(index + 1) of \(count)")
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .padding(.top, 6).padding(.trailing, 6)
+            if selected && count > 1 {
+                Button {
+                    onBeforeChange()
+                    model.remove(index)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(Color.feedbackPin))
+                        .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove screenshot \(index + 1)")
+            }
+        }
     }
 }
 #endif

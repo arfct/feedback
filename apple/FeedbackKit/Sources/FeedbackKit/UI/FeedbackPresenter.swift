@@ -51,13 +51,43 @@ final class FeedbackPresenter {
             log.error("no window to capture")
             return
         }
-        // The capture happens before anything of the sheet is on screen.
-        let screenshot = WindowCapture.capture(key)
+        let tray = Feedback.tray
+        var select: Int?
+        if tray.isFull {
+            log.info("\(reason, privacy: .public): the tray is full (\(tray.count, privacy: .public)); opening on it without a capture")
+        } else {
+            // The capture happens before anything of the sheet is on screen.
+            tray.add(FeedbackTray.Shot(image: WindowCapture.capture(key), capturedAt: Date(), route: Feedback.route?()))
+            select = tray.count - 1
+        }
+        show(over: key, scene: scene, config: config, select: select, reason: reason)
+    }
+
+    /// Opens the sheet on the tray as it is; with an empty tray, as `present`.
+    func presentTray(reason: String) {
+        guard Feedback.tray.count > 0 else { return present(reason: reason) }
+        guard window == nil else {
+            log.info("\(reason, privacy: .public) ignored: the sheet is already open")
+            return
+        }
+        guard let config = Feedback.configuration else {
+            log.error("Feedback.presentScreenshots() before Feedback.configure(product:)")
+            return
+        }
+        guard let key = WindowCapture.appWindow(), let scene = key.windowScene else {
+            log.error("no window to show the sheet over")
+            return
+        }
+        show(over: key, scene: scene, config: config, select: nil, reason: reason)
+    }
+
+    private func show(over key: UIWindow, scene: UIWindowScene, config: Feedback.Configuration, select: Int?, reason: String) {
         let corner = Feedback.screenCornerRadius ?? DisplayCorner.radius(of: key.windowScene?.screen)
         let script = nextScript
         nextScript = nil
         let model = FeedbackSheetModel(
-            screenshot: screenshot,
+            tray: Feedback.tray,
+            select: select,
             relay: config.relay,
             tokens: config.tokens,
             route: Feedback.route?(),
@@ -78,7 +108,8 @@ final class FeedbackPresenter {
         window = overlay
         Feedback.button.setCovered(true)
         overlay.makeKeyAndVisible()
-        log.info("sheet opened by \(reason, privacy: .public) screenshot=\(Int(screenshot.size.width * screenshot.scale), privacy: .public)x\(Int(screenshot.size.height * screenshot.scale), privacy: .public) cornerRadius=\(Double(corner), privacy: .public)\(Feedback.screenCornerRadius == nil ? "" : " (override)", privacy: .public)")
+        let screenshot = model.screenshot
+        log.info("sheet opened by \(reason, privacy: .public) screenshots=\(model.shots.count, privacy: .public) selected=\(model.draft.selected, privacy: .public) screenshot=\(Int(screenshot.size.width * screenshot.scale), privacy: .public)x\(Int(screenshot.size.height * screenshot.scale), privacy: .public) cornerRadius=\(Double(corner), privacy: .public)\(Feedback.screenCornerRadius == nil ? "" : " (override)", privacy: .public)")
     }
 
     func dismiss() {
@@ -130,9 +161,15 @@ final class FeedbackPresenter: NSObject, NSWindowDelegate {
         present(capturing: nil, reason: reason)
     }
 
+    /// Opens the sheet on the tray as it is; with an empty tray, as `present`.
+    func presentTray(reason: String) {
+        guard Feedback.tray.count > 0 else { return present(reason: reason) }
+        present(capturing: nil, reason: reason, capture: false)
+    }
+
     /// - Parameter target: The window to capture; nil takes the key window,
     ///   else the main window, else the frontmost visible one.
-    func present(capturing target: NSWindow?, reason: String) {
+    func present(capturing target: NSWindow?, reason: String, capture: Bool = true) {
         if let window {
             log.info("\(reason, privacy: .public) ignored: the sheet is already open")
             window.makeKeyAndOrderFront(nil)
@@ -146,16 +183,24 @@ final class FeedbackPresenter: NSObject, NSWindowDelegate {
             log.error("no window to capture")
             return
         }
-        // The capture happens before anything of the sheet is on screen.
-        guard let screenshot = WindowCapture.capture(key) else {
-            log.error("the window could not be captured")
-            return
+        let tray = Feedback.tray
+        var select: Int?
+        if capture && !tray.isFull {
+            // The capture happens before anything of the sheet is on screen.
+            guard let image = WindowCapture.capture(key) else {
+                log.error("the window could not be captured")
+                return
+            }
+            tray.add(FeedbackTray.Shot(image: image, capturedAt: Date(), route: Feedback.route?()))
+            select = tray.count - 1
         }
+        guard tray.count > 0 else { return }
         let corner = Feedback.screenCornerRadius ?? 0
         let script = nextScript
         nextScript = nil
         let model = FeedbackSheetModel(
-            screenshot: screenshot,
+            tray: tray,
+            select: select,
             relay: config.relay,
             tokens: config.tokens,
             route: Feedback.route?(),
@@ -164,6 +209,7 @@ final class FeedbackPresenter: NSObject, NSWindowDelegate {
             script: script
         )
         model.onClose = { [weak self] in self?.dismiss() }
+        let screenshot = model.screenshot
         let host = NSHostingController(rootView: FeedbackSheetView(model: model))
         host.sizingOptions = []
         host.sceneBridgingOptions = [.toolbars]
@@ -186,7 +232,7 @@ final class FeedbackPresenter: NSObject, NSWindowDelegate {
         NSApp.activate()
         sheet.orderFrontRegardless()
         sheet.makeKey()
-        log.info("sheet opened by \(reason, privacy: .public) screenshot=\(screenshot.pixelWidth, privacy: .public)x\(screenshot.pixelHeight, privacy: .public) cornerRadius=\(Double(corner), privacy: .public)")
+        log.info("sheet opened by \(reason, privacy: .public) screenshots=\(tray.count, privacy: .public) screenshot=\(screenshot.pixelWidth, privacy: .public)x\(screenshot.pixelHeight, privacy: .public) cornerRadius=\(Double(corner), privacy: .public)")
     }
 
     func dismiss() {
@@ -201,6 +247,8 @@ final class FeedbackPresenter: NSObject, NSWindowDelegate {
         guard window != nil else { return }
         window?.delegate = nil
         window = nil
+        // Closed with the window's own button: the report is discarded.
+        if model?.kept == false { Feedback.tray.clear() }
         model = nil
         if let previousKey, previousKey.isVisible { previousKey.makeKeyAndOrderFront(nil) }
         log.info("sheet closed")

@@ -12,7 +12,8 @@ import SwiftUI
 /// - FEEDBACK_SIMULATE_SCREENSHOT=1: posts the screenshot notification instead (the default trigger).
 /// - FEEDBACK_SAMPLE: preloads comments and drawings. `pins` (a point and an area, the
 ///   area's bubble open with the keyboard up), `pins-collapsed`, `markup` (a box, a pen
-///   stroke and a redaction), or `all`.
+///   stroke and a redaction), `all`, or `multi` (with FEEDBACK_SCREENS: a pin on the
+///   first screenshot, a pin and a box on the third, the first selected).
 /// - FEEDBACK_MODE: pins or markup, overriding the relay's settings.
 /// - FEEDBACK_STEP=confirm: opens on the confirmation step.
 /// - FEEDBACK_MESSAGE: the whole-screen message.
@@ -25,7 +26,13 @@ import SwiftUI
 /// - FEEDBACK_CAPTURE=<seconds>: calls Feedback.captureScreen after that long and
 ///   writes it to the app's Caches as capture.png.
 ///
-/// Every shake's capture is written to the app's Caches as shake.png.
+/// - FEEDBACK_SCREENS=today,trips,settings: shows each tab in turn and adds it to
+///   Feedback.screenshots, as a shake or "Add this screen" does.
+/// - FEEDBACK_AFTER=menu|sheet: once those screens are added, opens the button's
+///   menu, or the sheet on the screenshots (Send feedback). Without it the
+///   button shows with its count, its menu closed after the entrance.
+///
+/// Every capture added to Feedback.screenshots is written to the app's Caches as shake.png.
 @MainActor
 enum DebugHooks {
     static let env = ProcessInfo.processInfo.environment
@@ -52,6 +59,32 @@ enum DebugHooks {
             Task {
                 try? await Task.sleep(for: .seconds(seconds))
                 if let image = Feedback.captureScreen() { save("capture.png", image) }
+            }
+        }
+        if let list = env["FEEDBACK_SCREENS"] {
+            let tabs = list.split(separator: ",").compactMap { DemoTab(rawValue: $0.trimmingCharacters(in: .whitespaces)) }
+            let after = env["FEEDBACK_AFTER"]
+            demoLog.info("hooks screens=\(tabs.map(\.rawValue).joined(separator: ","), privacy: .public) after=\(after ?? "-", privacy: .public)")
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                Feedback.clearScreenshots()
+                for value in tabs {
+                    tab.wrappedValue = value
+                    try? await Task.sleep(for: .seconds(0.9))
+                    Feedback.addThisScreen()
+                }
+                try? await Task.sleep(for: .seconds(0.6))
+                switch after {
+                case "menu": Feedback.openButtonMenu()
+                case "sheet":
+                    Feedback.nextDebugScript = script()
+                    Feedback.presentScreenshots()
+                default:
+                    // The entrance ends with the menu open; close it to show the count.
+                    Feedback.showButton()
+                    try? await Task.sleep(for: .seconds(4))
+                    Feedback.closeButtonMenu()
+                }
             }
         }
         let shake = flag("FEEDBACK_SHAKE"), menu = env["FEEDBACK_BUTTON"] == "menu", settings = flag("FEEDBACK_SETTINGS")
@@ -104,6 +137,19 @@ enum DebugHooks {
             draft.drag(from: CGPoint(x: 0.06, y: 0.47), to: CGPoint(x: 0.94, y: 0.58))
             draft.focusedText = "These two rows should be swapped: lunch is before the review."
             if sample != "pins" { draft.collapse() }
+        }
+        if sample == "multi" {
+            draft.syncPages(count: 3)
+            _ = draft.select(page: 0)
+            draft.tap(x: 0.5, y: 0.2)
+            draft.focusedText = "First screen"
+            draft.collapse()
+            _ = draft.select(page: 2)
+            draft.tap(x: 0.4, y: 0.5)
+            draft.focusedText = "Third screen"
+            draft.collapse()
+            draft.addMarkup(FeedbackMarkup(tool: .box, points: [CGPoint(x: 0.05, y: 0.55), CGPoint(x: 0.95, y: 0.65)]))
+            _ = draft.select(page: 0)
         }
         if sample == "edges" {
             // One pin per anchored corner: open space, right edge, top edge, top-right.

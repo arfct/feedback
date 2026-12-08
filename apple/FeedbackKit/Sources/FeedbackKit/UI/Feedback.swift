@@ -17,10 +17,12 @@ public struct FeedbackTriggers: OptionSet, Sendable {
     public static let screenshot = FeedbackTriggers(rawValue: 1 << 0)
 
     /// The tester shakes the phone. Each shake captures the app's window,
-    /// without the floating button, as `Feedback.lastShakeScreenshot`. It doesn't open the sheet: it puts the
-    /// floating feedback button over the app, which stays until it's hidden.
-    /// Tapping the button opens its menu: take a screenshot (the sheet, as
-    /// from `Feedback.present()`), Feedback settings, or hide the button.
+    /// without the floating button, into `Feedback.screenshots` (up to five).
+    /// It doesn't open the sheet: it puts the floating feedback button over
+    /// the app, which stays until it's hidden. Tapping the button opens its
+    /// menu: add this screen, send feedback (the sheet on the collected
+    /// screenshots), Feedback settings, or hide the button. With five
+    /// collected, a shake opens the menu instead of capturing.
     /// On by default on iOS; macOS has no shake.
     public static let shake = FeedbackTriggers(rawValue: 1 << 1)
 }
@@ -42,6 +44,7 @@ public enum Feedback {
 
     static var configuration: Configuration?
     static let presenter = FeedbackPresenter()
+    static let tray = FeedbackTray()
     static var observers: [NSObjectProtocol] = []
 
     /// The ways in the app offers. Defaults to `[.screenshot, .shake]`; set `[]` to open the sheet
@@ -85,9 +88,17 @@ public enum Feedback {
         log.info("configured product=\(product, privacy: .public) relay=\(relay.absoluteString, privacy: .public)")
     }
 
-    /// Captures the key window and opens the sheet over it.
+    /// Captures the key window into the report's screenshots and opens the
+    /// sheet over it, with the new capture selected. With five already
+    /// collected it opens on those without capturing.
     public static func present() {
         presenter.present(reason: "present")
+    }
+
+    /// Opens the sheet on the screenshots collected so far (shakes, "Add this
+    /// screen"); with none, captures the key window first, as `present()`.
+    public static func presentScreenshots() {
+        presenter.presentTray(reason: "present screenshots")
     }
 
     /// Closes the sheet without sending.
@@ -114,13 +125,13 @@ public enum Feedback {
         #if os(iOS)
         if kind == .shake {
             if !button.shown { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
-            // Captured before the button appears; the capture never draws its window anyway.
-            if let image = captureScreen() {
-                let shot = FeedbackShakeScreenshot(image: image, capturedAt: Date(), route: route?())
-                lastShakeScreenshot = shot
-                log.info("\(reason, privacy: .public) captured \(Int(image.size.width * image.scale), privacy: .public)x\(Int(image.size.height * image.scale), privacy: .public)")
-                onShakeScreenshot?(shot)
+            if tray.isFull {
+                log.info("\(reason, privacy: .public): the tray is full (\(tray.count, privacy: .public)); opening the menu")
+                button.openMenu()
+                return
             }
+            // Captured before the button appears; the capture never draws its window anyway.
+            addScreen(reason: reason)
             button.show()
             return
         }
@@ -130,7 +141,7 @@ public enum Feedback {
 }
 
 #if os(iOS)
-/// The app's window as it was when the tester shook the phone, without the floating button.
+/// The app's window as it was at a shake or "Add this screen", without the floating button.
 public struct FeedbackShakeScreenshot: @unchecked Sendable {
     public let image: UIImage
     public let capturedAt: Date
@@ -154,10 +165,29 @@ extension Feedback {
         return WindowCapture.capture(window)
     }
 
-    /// The window as it was at the last shake, without the button; nil until a shake. Kept in memory only.
-    public private(set) static var lastShakeScreenshot: FeedbackShakeScreenshot?
+    /// The screenshots collected for the next report, oldest first: one per
+    /// shake or "Add this screen", up to `FeedbackLimits.maxScreenshots`,
+    /// without the button. Kept in memory only, and emptied when the report
+    /// is sent or discarded.
+    public static var screenshots: [FeedbackShakeScreenshot] {
+        tray.items.map { FeedbackShakeScreenshot(image: $0.image, capturedAt: $0.capturedAt, route: $0.route) }
+    }
 
-    /// Called with each shake's capture.
+    /// Captures the app's window without the button into `screenshots`, as a
+    /// shake does. Does nothing when five are collected.
+    static func addScreen(reason: String) {
+        guard !tray.isFull else {
+            log.info("\(reason, privacy: .public) ignored: the tray is full (\(tray.count, privacy: .public))")
+            return
+        }
+        guard let image = captureScreen() else { return }
+        let shot = FeedbackShakeScreenshot(image: image, capturedAt: Date(), route: route?())
+        tray.add(FeedbackTray.Shot(image: image, capturedAt: shot.capturedAt, route: shot.route))
+        log.info("\(reason, privacy: .public) captured \(Int(image.size.width * image.scale), privacy: .public)x\(Int(image.size.height * image.scale), privacy: .public) route=\(shot.route ?? "-", privacy: .public) tray=\(tray.count, privacy: .public)")
+        onShakeScreenshot?(shot)
+    }
+
+    /// Called with each capture added to `screenshots`.
     public static var onShakeScreenshot: (@MainActor (FeedbackShakeScreenshot) -> Void)?
 
     /// Puts the floating feedback button over the app, as a shake does.
@@ -223,6 +253,21 @@ extension Feedback {
     /// Shows the floating button with its menu open.
     public static func openButtonMenu() {
         button.openMenu()
+    }
+
+    /// Closes the floating button's menu, leaving the button.
+    public static func closeButtonMenu() {
+        button.closeMenu()
+    }
+
+    /// Adds the current screen to `screenshots`, as "Add this screen" does.
+    public static func addThisScreen() {
+        addScreen(reason: "debug add screen")
+    }
+
+    /// Empties `screenshots` and any kept draft.
+    public static func clearScreenshots() {
+        tray.clear()
     }
     #endif
 }

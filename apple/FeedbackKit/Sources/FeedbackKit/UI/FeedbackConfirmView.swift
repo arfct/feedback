@@ -1,8 +1,8 @@
 #if os(iOS) || os(macOS)
 import SwiftUI
 
-/// The confirmation step: a summary of the screenshot with its markers and
-/// drawing, the numbered comments, the optional whole-screen message, the
+/// The confirmation step: a summary of each screenshot sent with its markers
+/// and drawing, the numbered comments, the optional whole-screen message, the
 /// sender row and the final Send.
 struct FeedbackConfirmView: View {
     @Bindable var model: FeedbackSheetModel
@@ -11,13 +11,23 @@ struct FeedbackConfirmView: View {
 
     var draft: FeedbackDraft { model.draft }
 
+    /// The pages this report sends: all of them, or the selected one when the relay names no `maxScreenshots`.
+    var sent: [Int] { draft.pagesToSend(maxScreenshots: model.maxScreenshots).filter { model.shots.indices.contains($0) } }
+
+    /// The comments sent, numbered across the report.
+    var listed: [(number: Int, comment: FeedbackComment)] {
+        sent.flatMap { page in
+            draft.pages[page].comments.enumerated().map { (draft.number(offsetOf: page) + $0.offset + 1, $0.element) }
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             header
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     summary
-                    if !draft.comments.isEmpty { commentList }
+                    if !listed.isEmpty { commentList }
                     message
                     sender
                 }
@@ -68,23 +78,33 @@ struct FeedbackConfirmView: View {
         .frame(height: 48)
     }
 
+    /// Each screenshot sent, side by side, centred; scrolls when they don't fit.
     var summary: some View {
-        let image = model.screenshot
-        return AnnotatedScreenshot(image: image, draft: draft, badge: 18, showFocus: false)
-            .aspectRatio(image.size, contentMode: .fit)
-            .modifier(DeviceCorners(model: model))   // on the image itself, not the row
-            .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
-            .frame(maxHeight: 230)
-            .frame(maxWidth: .infinity)
-            .padding(.top, 4)
-            .accessibilityLabel("Screenshot with \(draft.comments.count) comments and \(draft.markup.count) drawings")
+        let row = HStack(spacing: 12) {
+            ForEach(sent, id: \.self) { page in
+                let image = model.shots[page].image
+                AnnotatedScreenshot(image: image, draft: draft, badge: 18, showFocus: false, page: page)
+                    .aspectRatio(image.size, contentMode: .fit)
+                    .modifier(DeviceCorners(model: model))   // on the image itself, not the row
+                    .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
+                    .frame(height: 230)
+                    .accessibilityLabel("Screenshot with \(draft.pages[page].comments.count) comments and \(draft.pages[page].markup.count) drawings")
+            }
+        }
+        .padding(.vertical, 8)
+        return ViewThatFits(in: .horizontal) {
+            row.frame(maxWidth: .infinity)
+            ScrollView(.horizontal, showsIndicators: false) { row }
+        }
+        .padding(.top, 4)
     }
 
     var commentList: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(draft.comments.enumerated()), id: \.offset) { index, comment in
+            ForEach(Array(listed.enumerated()), id: \.offset) { index, item in
+                let comment = item.comment
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    CommentBadge(number: index + 1, size: 22)
+                    CommentBadge(number: item.number, size: 22)
                         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
                     Text(comment.text)
                         .font(.body)
@@ -93,14 +113,14 @@ struct FeedbackConfirmView: View {
                 }
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)
-                if index < draft.comments.count - 1 { Divider().padding(.leading, 46) }
+                if index < listed.count - 1 { Divider().padding(.leading, 46) }
             }
         }
         .background(RoundedRectangle(cornerRadius: 12).fill(Color.feedbackCellBackground))
     }
 
     var message: some View {
-        TextField(draft.comments.isEmpty ? "What happened?" : "Anything about the whole screen?", text: $model.draft.message, axis: .vertical)
+        TextField(listed.isEmpty ? "What happened?" : "Anything about the whole screen?", text: $model.draft.message, axis: .vertical)
             .lineLimit(3...8)
             .focused($messageFocused)
             .padding(14)
