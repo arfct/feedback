@@ -96,6 +96,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -167,9 +168,6 @@ internal fun FeedbackEditScreen(model: FeedbackSheetModel) {
     val density = LocalDensity.current
     val imeBottom = WindowInsets.ime.getBottom(density)
     val keyboardUp = imeBottom > 0
-    // Portrait screenshots, the usual phone case, put their thumbnails in a
-    // column on the left so the canvas keeps the full height.
-    val column = model.shots.all { it.bitmap.height > it.bitmap.width }
 
     fun collapseBubble() {
         if (model.edit { this.collapse() }) keyboard?.hide()
@@ -181,7 +179,25 @@ internal fun FeedbackEditScreen(model: FeedbackSheetModel) {
         if (draft.focused != null) collapseBubble() else close()
     }
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The thumbnails go on whichever side of the canvas the selected screenshot,
+        // fitted, leaves room on: down the left on a portrait phone, across the top
+        // when the space is wider than the screenshot. Decided from the space inside
+        // the bars before the strip takes any of it, so it can't flip-flop.
+        val layoutDirection = LocalLayoutDirection.current
+        val bars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        val column = with(density) {
+            val left = bars.getLeft(this, layoutDirection).toDouble()
+            val top = bars.getTop(this) + 64.dp.toPx().toDouble()
+            val right = bars.getRight(this, layoutDirection).toDouble()
+            val bottom = bars.getBottom(this) + 80.dp.toPx().toDouble()
+            EditLayout.stripOnLeft(
+                Size(model.screenshot.width.toDouble(), model.screenshot.height.toDouble()),
+                Rect(left, top, max(0.0, constraints.maxWidth - left - right), max(0.0, constraints.maxHeight - top - bottom)),
+                stripHeight = STRIP_HEIGHT.toPx().toDouble(),
+                columnWidth = COLUMN_WIDTH.toPx().toDouble(),
+            )
+        }
         // The app, blurred and dimmed, behind everything.
         Image(
             image,
@@ -422,7 +438,9 @@ private val REMOVE_OVERHANG = 6.dp
 private val COLUMN_WIDTH = COLUMN_THUMB_WIDTH + 22.dp
 
 /**
- * The report's screenshots above the canvas, for landscape ones: tap one to show it, the selected
+ * The report's screenshots above the canvas, when that's the side with room
+ * to spare (a screenshot narrower than the space, as on the iPhone Duo, or a
+ * landscape one): tap one to show it, the selected
  * one's x removes it with its comments, and "Add another" closes the sheet
  * keeping the draft so the tester can go to another screen.
  */
@@ -461,7 +479,8 @@ private fun ScreenshotStrip(model: FeedbackSheetModel, onBeforeChange: () -> Uni
 }
 
 /**
- * The same for portrait screenshots, down the left of the canvas: thumbnails
+ * The same down the left of the canvas, when that's the side with room to
+ * spare (a tall screenshot in a wider space, as on a portrait phone): thumbnails
  * stacked top to bottom, scrolling when they don't fit, with a compact Add
  * another pinned below them.
  */
