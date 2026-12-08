@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -166,6 +167,9 @@ internal fun FeedbackEditScreen(model: FeedbackSheetModel) {
     val density = LocalDensity.current
     val imeBottom = WindowInsets.ime.getBottom(density)
     val keyboardUp = imeBottom > 0
+    // Portrait screenshots, the usual phone case, put their thumbnails in a
+    // column on the left so the canvas keeps the full height.
+    val column = model.shots.all { it.bitmap.height > it.bitmap.width }
 
     fun collapseBubble() {
         if (model.edit { this.collapse() }) keyboard?.hide()
@@ -195,7 +199,7 @@ internal fun FeedbackEditScreen(model: FeedbackSheetModel) {
                 Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
-                    .padding(top = 64.dp + STRIP_HEIGHT, bottom = 80.dp),
+                    .padding(top = 64.dp + if (column) 0.dp else STRIP_HEIGHT, bottom = 80.dp, start = if (column) COLUMN_WIDTH else 0.dp),
             ) {
                 val freeW = constraints.maxWidth.toDouble()
                 val freeH = constraints.maxHeight.toDouble()
@@ -357,7 +361,16 @@ internal fun FeedbackEditScreen(model: FeedbackSheetModel) {
                         },
                     )
                 }
-                if (!keyboardUp) {
+                if (!keyboardUp && column) {
+                    ScreenshotColumn(
+                        model,
+                        onBeforeChange = { collapseBubble() },
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+                            .padding(top = 64.dp, bottom = 80.dp),
+                    )
+                } else if (!keyboardUp) {
                     ScreenshotStrip(
                         model,
                         onBeforeChange = { collapseBubble() },
@@ -402,15 +415,19 @@ internal fun FeedbackEditScreen(model: FeedbackSheetModel) {
 
 private val STRIP_HEIGHT = 76.dp
 private val THUMB_HEIGHT = 60.dp
+/** A thumbnail's width in the column down the left. */
+private val COLUMN_THUMB_WIDTH = 46.dp
+/** How far the remove x reaches past a thumbnail's top-right corner. */
+private val REMOVE_OVERHANG = 6.dp
+private val COLUMN_WIDTH = COLUMN_THUMB_WIDTH + 22.dp
 
 /**
- * The report's screenshots above the canvas: tap one to show it, the selected
+ * The report's screenshots above the canvas, for landscape ones: tap one to show it, the selected
  * one's x removes it with its comments, and "Add another" closes the sheet
  * keeping the draft so the tester can go to another screen.
  */
 @Composable
 private fun ScreenshotStrip(model: FeedbackSheetModel, onBeforeChange: () -> Unit, modifier: Modifier = Modifier) {
-    val draft = model.draft
     val shots = model.shots
     Row(
         modifier
@@ -422,38 +439,7 @@ private fun ScreenshotStrip(model: FeedbackSheetModel, onBeforeChange: () -> Uni
         verticalAlignment = Alignment.CenterVertically,
     ) {
         shots.forEachIndexed { i, shot ->
-            val selected = i == draft.selected
-            val thumb = remember(shot.bitmap) { shot.bitmap.asImageBitmap() }
-            val aspect = shot.bitmap.width.toFloat() / max(1, shot.bitmap.height)
-            val shape = RoundedCornerShape(6.dp)
-            Box(Modifier.padding(top = 6.dp, end = 6.dp)) {
-                Image(
-                    thumb,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .height(THUMB_HEIGHT)
-                        .width(THUMB_HEIGHT * aspect)
-                        .clip(shape)
-                        .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.35f), shape)
-                        .graphicsAlpha(if (selected) 1f else 0.7f)
-                        .clickable { onBeforeChange(); model.select(i) }
-                        .semantics { contentDescription = "Screenshot ${i + 1} of ${shots.size}"; this.selected = selected },
-                )
-                if (selected && shots.size > 1) {
-                    Box(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = 6.dp, y = (-6).dp)
-                            .size(22.dp)
-                            .background(FeedbackRed, CircleShape)
-                            .border(1.5.dp, Color.White, CircleShape)
-                            .clickable { onBeforeChange(); model.remove(i) }
-                            .semantics { contentDescription = "Remove screenshot ${i + 1}" },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Filled.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp)) }
-                }
-            }
+            Thumbnail(model, i, shot, THUMB_HEIGHT * (shot.bitmap.width.toFloat() / max(1, shot.bitmap.height)), THUMB_HEIGHT, onBeforeChange)
         }
         if (model.canAddAnother) {
             Column(
@@ -470,6 +456,83 @@ private fun ScreenshotStrip(model: FeedbackSheetModel, onBeforeChange: () -> Uni
                 Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                 Text("Add another screen", color = Color.White, fontSize = 12.sp)
             }
+        }
+    }
+}
+
+/**
+ * The same for portrait screenshots, down the left of the canvas: thumbnails
+ * stacked top to bottom, scrolling when they don't fit, with a compact Add
+ * another pinned below them.
+ */
+@Composable
+private fun ScreenshotColumn(model: FeedbackSheetModel, onBeforeChange: () -> Unit, modifier: Modifier = Modifier) {
+    val shots = model.shots
+    Column(
+        modifier.width(COLUMN_WIDTH).fillMaxHeight().padding(start = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            shots.forEachIndexed { i, shot ->
+                Thumbnail(model, i, shot, COLUMN_THUMB_WIDTH, COLUMN_THUMB_WIDTH * (shot.bitmap.height.toFloat() / max(1, shot.bitmap.width)), onBeforeChange)
+            }
+        }
+        if (model.canAddAnother) {
+            Column(
+                Modifier
+                    // Lines up under the thumbnails, which leave room on the right for the x.
+                    .padding(end = REMOVE_OVERHANG, top = 8.dp, bottom = 8.dp)
+                    .size(COLUMN_THUMB_WIDTH, COLUMN_THUMB_WIDTH + 4.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                    .clickable { onBeforeChange(); model.addAnother() }
+                    .semantics { contentDescription = "Add another screen" },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Text("Add", color = Color.White, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+/** One screenshot's thumbnail, with the selected one's remove x inside the space it takes up. */
+@Composable
+private fun Thumbnail(model: FeedbackSheetModel, i: Int, shot: FeedbackShakeScreenshot, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, onBeforeChange: () -> Unit) {
+    val shots = model.shots
+    val selected = i == model.draft.selected
+    val thumb = remember(shot.bitmap) { shot.bitmap.asImageBitmap() }
+    val shape = RoundedCornerShape(6.dp)
+    Box(Modifier.padding(top = REMOVE_OVERHANG, end = REMOVE_OVERHANG)) {
+        Image(
+            thumb,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(width, height)
+                .clip(shape)
+                .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.35f), shape)
+                .graphicsAlpha(if (selected) 1f else 0.7f)
+                .clickable { onBeforeChange(); model.select(i) }
+                .semantics { contentDescription = "Screenshot ${i + 1} of ${shots.size}"; this.selected = selected },
+        )
+        if (selected && shots.size > 1) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = REMOVE_OVERHANG, y = -REMOVE_OVERHANG)
+                    .size(22.dp)
+                    .background(FeedbackRed, CircleShape)
+                    .border(1.5.dp, Color.White, CircleShape)
+                    .clickable { onBeforeChange(); model.remove(i) }
+                    .semantics { contentDescription = "Remove screenshot ${i + 1}" },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp)) }
         }
     }
 }
