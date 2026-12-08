@@ -29,6 +29,10 @@ data class FeedbackComment(
 
 /** The relay's limits on a report (src/reports.ts and src/review.ts). */
 object FeedbackLimits {
+    /** Spoken for a screenshot on the confirm step, e.g. "Screenshot, 1 comment, 0 drawings". */
+    fun screenshotSummary(comments: Int, drawings: Int): String =
+        "Screenshot, $comments comment${if (comments == 1) "" else "s"}, $drawings drawing${if (drawings == 1) "" else "s"}"
+
     /** Comments per report, across all its screenshots. */
     const val MAX_COMMENTS = 20
     /** Characters of comment text per report, across all its screenshots. */

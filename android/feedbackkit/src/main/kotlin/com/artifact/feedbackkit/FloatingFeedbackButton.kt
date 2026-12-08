@@ -247,7 +247,7 @@ private class MenuItem(val label: String, val icon: ImageVector, val enabled: Bo
 internal fun sendFeedbackLabel(count: Int) = if (count == 0) "Send feedback" else "Send feedback ($count)"
 
 /** "Add this screen", or why it can't once the tray is full. */
-internal fun addScreenLabel(count: Int) = if (count >= FeedbackLimits.MAX_SCREENSHOTS) "${FeedbackLimits.MAX_SCREENSHOTS} screenshots added" else "Add this screen"
+internal fun addScreenLabel(count: Int) = if (count >= FeedbackLimits.MAX_SCREENSHOTS) "Limit reached: ${FeedbackLimits.MAX_SCREENSHOTS} screenshots" else "Add this screen"
 
 @Composable
 internal fun FloatingFeedbackButton(controller: FloatingButtonController) {
@@ -370,7 +370,7 @@ private fun ButtonAndMenu(controller: FloatingButtonController, items: List<Menu
                 .then(
                     if (controller.menuOpen) Modifier
                     else Modifier
-                        .semantics { contentDescription = if (count == 0) "Feedback" else "Feedback, $count screenshots" }
+                        .semantics { contentDescription = if (count == 0) "Feedback" else "Feedback, $count screenshot${if (count == 1) "" else "s"}" }
                         .clickable(role = Role.Button) { controller.openMenu() }
                         .pointerInput(Unit) {
                             detectDragGestures(

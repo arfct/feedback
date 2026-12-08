@@ -88,7 +88,7 @@ struct FeedbackConfirmView: View {
                     .modifier(DeviceCorners(model: model))   // on the image itself, not the row
                     .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
                     .frame(height: 230)
-                    .accessibilityLabel("Screenshot with \(draft.pages[page].comments.count) comments and \(draft.pages[page].markup.count) drawings")
+                    .accessibilityLabel(FeedbackLimits.screenshotSummary(comments: draft.pages[page].comments.count, drawings: draft.pages[page].markup.count))
             }
         }
         .padding(.vertical, 8)

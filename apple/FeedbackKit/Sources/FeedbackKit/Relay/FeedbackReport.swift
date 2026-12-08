@@ -65,10 +65,10 @@ public struct FeedbackReport: Sendable, Equatable {
             throw .invalidReport("The message must be up to \(FeedbackLimits.maxMessageCharacters) characters.")
         }
         guard images.count <= FeedbackLimits.maxScreenshots else {
-            throw .invalidReport("Use up to \(FeedbackLimits.maxScreenshots) screenshots.")
+            throw .invalidReport("Up to \(FeedbackLimits.maxScreenshots) screenshots per report.")
         }
         guard let comments = CommentRules.validate(self.comments) else {
-            throw .invalidReport("Use up to \(FeedbackLimits.maxComments) comments with \(FeedbackLimits.maxCommentCharacters) characters in total.")
+            throw .invalidReport("Up to \(FeedbackLimits.maxComments) comments per report, \(FeedbackLimits.maxCommentCharacters) characters in total.")
         }
         guard !message.isEmpty || !comments.isEmpty else {
             throw .invalidReport(images.isEmpty ? "Write a message first." : "Tap the screenshot to comment, or write a message.")

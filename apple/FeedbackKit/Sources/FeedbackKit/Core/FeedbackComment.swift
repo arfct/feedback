@@ -30,6 +30,11 @@ public struct FeedbackComment: Codable, Equatable, Sendable {
 
 /// The relay's limits on a report (src/reports.ts and src/review.ts).
 public enum FeedbackLimits {
+    /// Spoken for a screenshot on the confirm step, e.g. "Screenshot, 1 comment, 0 drawings".
+    static func screenshotSummary(comments: Int, drawings: Int) -> String {
+        "Screenshot, \(comments) comment\(comments == 1 ? "" : "s"), \(drawings) drawing\(drawings == 1 ? "" : "s")"
+    }
+
     /// Comments per report, across all its screenshots.
     public static let maxComments = 20
     /// Characters of comment text per report, across all its screenshots.

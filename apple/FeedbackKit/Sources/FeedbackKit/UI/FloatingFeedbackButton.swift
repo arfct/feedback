@@ -173,7 +173,7 @@ struct FloatingFeedbackButton: View {
 
     /// "Add this screen", or why it can't once five are collected.
     static func addScreenLabel(count: Int) -> String {
-        count >= FeedbackLimits.maxScreenshots ? "\(FeedbackLimits.maxScreenshots) screenshots added" : "Add this screen"
+        count >= FeedbackLimits.maxScreenshots ? "Limit reached: \(FeedbackLimits.maxScreenshots) screenshots" : "Add this screen"
     }
 
     private var count: Int { Feedback.tray.count }
@@ -245,7 +245,7 @@ struct FloatingFeedbackButton: View {
                 .clipShape(RoundedRectangle(cornerRadius: open ? 20 : buttonSize / 2, style: .continuous))
                 .offset(x: frame.minX, y: frame.minY)
                 .accessibilityElement(children: open ? .contain : .ignore)
-                .accessibilityLabel(open ? "" : count == 0 ? "Feedback" : "Feedback, \(count) screenshots")
+                .accessibilityLabel(open ? "" : count == 0 ? "Feedback" : "Feedback, \(count) screenshot\(count == 1 ? "" : "s")")
                 .accessibilityAddTraits(open ? [] : .isButton)
                 .gesture(open ? nil : drag(area: area, rest: rest))
                 .onTapGesture { if !open { controller.openMenu() } }

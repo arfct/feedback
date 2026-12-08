@@ -49,10 +49,10 @@ data class FeedbackReport(
             throw FeedbackError.InvalidReport("The message must be up to ${FeedbackLimits.MAX_MESSAGE_CHARACTERS} characters.")
         }
         if (images.size > FeedbackLimits.MAX_SCREENSHOTS) {
-            throw FeedbackError.InvalidReport("Use up to ${FeedbackLimits.MAX_SCREENSHOTS} screenshots.")
+            throw FeedbackError.InvalidReport("Up to ${FeedbackLimits.MAX_SCREENSHOTS} screenshots per report.")
         }
         val comments = CommentRules.validate(comments)
-            ?: throw FeedbackError.InvalidReport("Use up to ${FeedbackLimits.MAX_COMMENTS} comments with ${FeedbackLimits.MAX_COMMENT_CHARACTERS} characters in total.")
+            ?: throw FeedbackError.InvalidReport("Up to ${FeedbackLimits.MAX_COMMENTS} comments per report, ${FeedbackLimits.MAX_COMMENT_CHARACTERS} characters in total.")
         if (message.isEmpty() && comments.isEmpty()) {
             throw FeedbackError.InvalidReport(if (images.isEmpty()) "Write a message first." else "Tap the screenshot to comment, or write a message.")
         }

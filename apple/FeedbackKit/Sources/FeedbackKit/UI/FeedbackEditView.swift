@@ -405,7 +405,7 @@ struct ScreenshotStrip: View {
                     } label: {
                         VStack(spacing: 4) {
                             Image(systemName: "plus").font(.body.weight(.semibold))
-                            Text("Add another").font(.caption2)
+                            Text("Add another screen").font(.caption2)
                         }
                         .foregroundStyle(.white)
                         .padding(.horizontal, 10)

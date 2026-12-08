@@ -97,6 +97,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -437,7 +438,7 @@ private fun ScreenshotStrip(model: FeedbackSheetModel, onBeforeChange: () -> Uni
                         .border(if (selected) 2.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.35f), shape)
                         .graphicsAlpha(if (selected) 1f else 0.7f)
                         .clickable { onBeforeChange(); model.select(i) }
-                        .semantics { contentDescription = "Screenshot ${i + 1} of ${shots.size}" + if (selected) ", selected" else "" },
+                        .semantics { contentDescription = "Screenshot ${i + 1} of ${shots.size}"; this.selected = selected },
                 )
                 if (selected && shots.size > 1) {
                     Box(
@@ -467,7 +468,7 @@ private fun ScreenshotStrip(model: FeedbackSheetModel, onBeforeChange: () -> Uni
                 verticalArrangement = Arrangement.Center,
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                Text("Add another", color = Color.White, fontSize = 12.sp)
+                Text("Add another screen", color = Color.White, fontSize = 12.sp)
             }
         }
     }
@@ -638,7 +639,7 @@ internal fun FeedbackConfirmScreen(model: FeedbackSheetModel) {
                             .shadow(8.dp, shape)
                             .clip(shape)
                             .border(1.dp, Color.Gray.copy(alpha = 0.3f), shape)
-                            .semantics { contentDescription = "Screenshot with ${p.comments.size} comments and ${p.markup.size} drawings" },
+                            .semantics { contentDescription = FeedbackLimits.screenshotSummary(p.comments.size, p.markup.size) },
                     )
                 }
             }
