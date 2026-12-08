@@ -17,22 +17,25 @@ internal class ActivityTracker : Application.ActivityLifecycleCallbacks {
     private var installed = false
     private var resumed: WeakReference<Activity>? = null
     private var registered: WeakReference<Activity>? = null
+    var shake: ShakeSensor? = null
+        private set
 
     val current: Activity? get() = resumed?.get()
 
     fun install(app: Application) {
         if (installed) return
         installed = true
+        shake = ShakeSensor(app)
         app.registerActivityLifecycleCallbacks(this)
     }
 
-    /** Registers or unregisters for the current activity after [Feedback.triggers] changes. */
+    /** Registers or unregisters for the current activity after the triggers change. */
     fun refresh() {
         val activity = current
-        if (activity != null && wantsScreenshots()) register(activity) else unregister()
+        val active = Feedback.activeTriggers
+        if (activity != null && Build.VERSION.SDK_INT >= 34 && FeedbackTrigger.Screenshot in active) register(activity) else unregister()
+        if (activity != null && FeedbackTrigger.Shake in active) shake?.start() else shake?.stop()
     }
-
-    private fun wantsScreenshots() = Build.VERSION.SDK_INT >= 34 && FeedbackTrigger.Screenshot in Feedback.triggers
 
     private fun register(activity: Activity) {
         if (registered?.get() === activity) return
@@ -53,11 +56,16 @@ internal class ActivityTracker : Application.ActivityLifecycleCallbacks {
     override fun onActivityResumed(activity: Activity) {
         resumed = WeakReference(activity)
         refresh()
+        Feedback.button.attach(activity)
     }
 
     override fun onActivityPaused(activity: Activity) {
         if (registered?.get() === activity) unregister()
-        if (current === activity) resumed = null
+        if (current === activity) {
+            resumed = null
+            shake?.stop()
+        }
+        Feedback.button.detach(activity)
     }
 
     override fun onActivityDestroyed(activity: Activity) {

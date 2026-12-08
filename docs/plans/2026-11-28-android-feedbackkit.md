@@ -5,7 +5,7 @@ The Android counterpart of FeedbackKit (`apple/`): the same sheet, the same rela
 ## Settled
 
 1. **Two ways in, on both native platforms.** A screenshot opens the sheet, and the app opens it from its own controls (`Feedback.present()`, a `FeedbackButton` row). Nothing else opens it by itself.
-2. **No shake, on any platform.** FeedbackKit on iOS drops `FeedbackTriggers.shake`, `deviceDidShakeNotification`, the `UIWindow.motionEnded` override and `.feedbackOnShake()` in the same change. The web widget never had one.
+2. **No shake, on any platform.** (Superseded for Android by [the floating feedback button](2026-12-07-floating-feedback-button.md).) FeedbackKit on iOS drops `FeedbackTriggers.shake`, `deviceDidShakeNotification`, the `UIWindow.motionEnded` override and `.feedbackOnShake()` in the same change. The web widget never had one.
 3. **Screenshot detection is Android 14 (API 34) and up.** `Activity.registerScreenCaptureCallback` reports a screenshot of a visible activity. It needs `DETECT_SCREEN_CAPTURE`, a normal permission granted at install, so there is no prompt. The callback carries no image: the sheet captures the app's own window with `PixelCopy`, as iOS draws its key window with `drawHierarchy`. It never reads the system screenshot.
 4. **No screenshot trigger below API 34.** The only signal there is a MediaStore observer, which needs a photo-access prompt. Those devices get the app's own controls only.
 5. **Not built:** a notification action, an in-app floating button, a Quick Settings tile, a launcher shortcut, an accessibility service. The first two were offered and not chosen; the other three can't capture what the tester was looking at, or need a heavy permission.
