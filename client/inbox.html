@@ -45,6 +45,15 @@ header,.bar { justify-content: space-between }
 #details td { border-top: 1px solid var(--line); padding: .25rem .4rem; overflow-wrap: anywhere }
 #details td:first-child { color: var(--muted); white-space: nowrap }
 #decision { margin-bottom: 1rem }
+/* One thumbnail per screenshot of the report, above the canvas, as on /review. */
+.strip { display: flex; gap: .5rem; overflow-x: auto; margin: 0 0 .75rem; padding: .15rem }
+.strip button { position: relative; flex: none; padding: .2rem; width: 6.5rem; height: 5rem; display: grid; place-items: center; background: var(--bg) }
+.strip button[aria-current="true"] { border: 2px solid var(--accent); box-shadow: 0 0 0 1px var(--accent) }
+.strip img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: .2rem; border: 0 }
+.strip .missing { font-size: .75rem; color: var(--muted); line-height: 1.2; text-align: center }
+.strip .count { position: absolute; right: .2rem; bottom: .2rem; font-size: .72rem; font-weight: 650; line-height: 1.4; padding: 0 .35rem; border-radius: 1rem; background: #293fa6; color: white }
+#shot-route { margin: 0 0 .5rem }
+#comments li.elsewhere { color: var(--muted) }
 @media (max-width: 800px) { .grid { grid-template-columns: 1fr } #list button { grid-template-columns: 3.5rem minmax(0,1fr) } #list .meta { grid-column: 2 } }
 </style>
 </head>
@@ -74,6 +83,8 @@ header,.bar { justify-content: space-between }
     </div>
     <div class="grid">
       <div class="panel" id="shot-panel">
+        <div id="strip" class="strip" role="group" hidden></div>
+        <p id="shot-route" class="meta" hidden></p>
         <div class="shot-wrap"><img id="shot" alt=""><div id="markers"></div></div>
         <p id="no-shot" class="meta" hidden></p>
       </div>
@@ -115,6 +126,11 @@ const COPY = {
   signInFirst: "Sign in with GitHub to review reports. Push access to the repository is required.",
   signInFailed: "GitHub sign-in did not finish. Sign in to try again.",
   noScreenshot: "No screenshot, or it was deleted after the retention period.",
+  screenshots: "Screenshots",
+  screenshot: (n, of) => "Screenshot " + n + " of " + of,
+  screenshotCount: (n) => n + " screenshots",
+  onScreenshot: (n) => "Screenshot " + n + ": ",
+  shotDeleted: "Deleted",
   anonymous: "Anonymous",
   comments: (n) => n === 1 ? "1 comment" : n + " comments",
   acceptedAs: (n) => "Issue #" + n,
@@ -135,7 +151,9 @@ const fragment = new URLSearchParams(location.hash.slice(1));
 let token = null;
 let entries = [];
 let current = null;
-let imageUrl = null;
+// Object URLs of the open entry's screenshots by index, and the one on the canvas.
+const imageUrls = new Map();
+let selected = 0;
 
 function setToken(value) {
   token = value;
@@ -190,7 +208,7 @@ async function loadList() {
       const b = el("button");
       b.type = "button";
       b.append(el("span", String(entry.number), "num"), el("span", entry.title, "title"));
-      const meta = el("span", (entry.sender ? "@" + entry.sender : COPY.anonymous) + " · " + when(entry.created_at) + (entry.comments ? " · " + COPY.comments(entry.comments) : ""), "meta");
+      const meta = el("span", (entry.sender ? "@" + entry.sender : COPY.anonymous) + " · " + when(entry.created_at) + (entry.screenshots > 1 ? " · " + COPY.screenshotCount(entry.screenshots) : "") + (entry.comments ? " · " + COPY.comments(entry.comments) : ""), "meta");
       if (entry.status !== "new") meta.prepend(el("span", COPY.statuses[entry.status], "badge"), " ");
       b.append(meta);
       b.onclick = () => openEntry(entry.id);
@@ -206,9 +224,10 @@ async function loadList() {
   }
 }
 
+// Numbers run across the report; the canvas shows the selected screenshot's comments.
 function placeMarkers(pins) {
   const markers = byId("markers");
-  markers.replaceChildren(...pins.map((pin, i) => {
+  markers.replaceChildren(...pins.map((pin, i) => [pin, i]).filter(([pin]) => (pin.image ?? 0) === selected).map(([pin, i]) => {
     const box = pin.w !== undefined && pin.h !== undefined;
     const node = el("div", box ? undefined : String(i + 1), box ? "region" : "marker");
     node.style.left = (pin.x * 100) + "%";
@@ -266,7 +285,11 @@ function showEntry(entry) {
   }
   if (entry.note) decision.append(entry.status === "new" ? "" : ". ", COPY.note(entry.note));
   byId("message").textContent = entry.message;
-  byId("comments").replaceChildren(...entry.pins.map((pin) => el("li", pin.text)));
+  const several = (entry.images?.length ?? 0) > 1;
+  byId("comments").replaceChildren(...entry.pins.map((pin) => {
+    const shotIndex = pin.image ?? 0;
+    return el("li", (several ? COPY.onScreenshot(shotIndex + 1) : "") + pin.text, several && shotIndex !== selected ? "elsewhere" : undefined);
+  }));
   byId("details").replaceChildren(...Object.entries(entry.meta).filter(([k]) => COPY.details[k]).map(([k, v]) => {
     const row = el("tr");
     row.append(el("td", COPY.details[k]), el("td", v));
@@ -287,26 +310,56 @@ function showEntry(entry) {
   history.replaceState(null, "", location.pathname + location.search + "#entry=" + entry.id);
 }
 
+/** The entry's screenshots: `images` from this relay, or the single one an older relay answered with hasImage. */
+function shotsOf(entry) {
+  return Array.isArray(entry.images) ? entry.images : entry.hasImage ? [{ index: 0, stored: true }] : [];
+}
+
+function renderShot() {
+  const entry = current;
+  const shots = shotsOf(entry);
+  const strip = byId("strip");
+  strip.hidden = shots.length < 2;
+  strip.setAttribute("aria-label", COPY.screenshots);
+  strip.replaceChildren(...(strip.hidden ? [] : shots.map((info, index) => {
+    const count = entry.pins.filter((pin) => (pin.image ?? 0) === index).length;
+    const b = el("button");
+    b.type = "button";
+    b.setAttribute("aria-current", String(index === selected));
+    b.setAttribute("aria-label", COPY.screenshot(index + 1, shots.length) + (count ? ", " + COPY.comments(count) : ""));
+    const url = imageUrls.get(index);
+    if (url) { const img = el("img"); img.src = url; img.alt = ""; b.append(img); }
+    else b.append(el("span", info.stored ? String(index + 1) : COPY.shotDeleted, "missing"));
+    if (count) b.append(el("span", String(count), "count"));
+    b.onclick = () => { selected = index; renderShot(); showEntry(current); };
+    return b;
+  })));
+  const info = shots[selected];
+  byId("shot-route").hidden = !(shots.length > 1 && info);
+  byId("shot-route").textContent = info ? COPY.screenshot(selected + 1, shots.length) + (info.route ? " · " + info.route : "") : "";
+  const shot = byId("shot");
+  const url = imageUrls.get(selected);
+  shot.hidden = !url;
+  if (url) shot.src = url; else shot.removeAttribute("src");
+  byId("no-shot").hidden = !!url;
+  placeMarkers(url ? entry.pins : []);
+}
+
 async function openEntry(id) {
   status(COPY.loading);
   try {
     const data = await (await call("/v1/inbox/" + encodeURIComponent(id))).json();
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
-    imageUrl = null;
-    const shot = byId("shot");
-    shot.removeAttribute("src");
-    byId("markers").replaceChildren();
-    byId("no-shot").hidden = true;
-    if (data.entry.hasImage) {
-      const blob = await (await call("/v1/inbox/" + encodeURIComponent(id) + "/image")).blob();
-      imageUrl = URL.createObjectURL(blob);
-      shot.src = imageUrl;
-      shot.hidden = false;
-      placeMarkers(data.entry.pins);
-    } else {
-      shot.hidden = true;
-      byId("no-shot").hidden = false;
-    }
+    for (const url of imageUrls.values()) URL.revokeObjectURL(url);
+    imageUrls.clear();
+    selected = 0;
+    // Every stored screenshot, for the canvas and the strip's thumbnails.
+    await Promise.all(shotsOf(data.entry).map(async (info, index) => {
+      if (!info.stored) return;
+      const blob = await (await call("/v1/inbox/" + encodeURIComponent(id) + "/image?index=" + index)).blob();
+      imageUrls.set(index, URL.createObjectURL(blob));
+    }));
+    current = data.entry;
+    renderShot();
     showEntry(data.entry);
     status("");
   } catch (e) {
