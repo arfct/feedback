@@ -6,6 +6,9 @@ import CoreGraphics
 ///
 /// The button rests against the left or right edge, at a height kept as a
 /// fraction of the travel, so it lands in the same place after a rotation.
+/// It leans to the bottom left: it starts there, a drop picks the left edge
+/// unless the button is past `rightSideThreshold` of the width, and a drop in
+/// the bottom `1 - bottomSnap` of the travel goes all the way down.
 /// The menu grows out of the button: it keeps the button's outer edge and,
 /// in the lower half of the area, its bottom edge; otherwise its top edge.
 enum FloatingButtonLayout {
@@ -15,12 +18,16 @@ enum FloatingButtonLayout {
         var side: Side
         var fraction: CGFloat
 
-        /// Where the button first appears: right edge, two thirds down.
-        static let `default` = Placement(side: .right, fraction: 2.0 / 3.0)
+        /// Where the button first appears: the bottom of the left edge.
+        static let `default` = Placement(side: .left, fraction: 1)
     }
 
     /// A release this fast (pt/s) towards one edge sends the button there, wherever it is.
     static let flingVelocity: CGFloat = 400
+    /// A slow release settles on the right only with its centre past this fraction of the width.
+    static let rightSideThreshold: CGFloat = 2.0 / 3.0
+    /// A release at or below this fraction of the travel settles at the bottom.
+    static let bottomSnap: CGFloat = 0.75
 
     /// The button's top left at rest.
     static func origin(in area: CGRect, button: CGFloat, placement: Placement) -> CGPoint {
@@ -37,18 +44,20 @@ enum FloatingButtonLayout {
         )
     }
 
-    /// Where a button released at `origin` settles: the nearer edge, or the one a fling points at.
+    /// Where a button released at `origin` settles: the left edge unless it's past
+    /// `rightSideThreshold`, or the edge a fling points at; at its height, or the
+    /// bottom when it's in the bottom quarter.
     static func drop(in area: CGRect, button: CGFloat, origin: CGPoint, velocityX: CGFloat = 0) -> Placement {
         let clamped = clamp(in: area, button: button, origin: origin)
         let side: Side
         if abs(velocityX) >= flingVelocity {
             side = velocityX < 0 ? .left : .right
         } else {
-            side = clamped.x + button / 2 < area.midX ? .left : .right
+            side = clamped.x + button / 2 < area.minX + area.width * rightSideThreshold ? .left : .right
         }
         let travel = area.height - button
-        let fraction = travel <= 0 ? 0 : (clamped.y - area.minY) / travel
-        return Placement(side: side, fraction: min(1, max(0, fraction)))
+        let fraction = min(1, max(0, travel <= 0 ? 0 : (clamped.y - area.minY) / travel))
+        return Placement(side: side, fraction: fraction >= bottomSnap ? 1 : fraction)
     }
 
     enum Edge: String, Sendable { case left, right, top, bottom }

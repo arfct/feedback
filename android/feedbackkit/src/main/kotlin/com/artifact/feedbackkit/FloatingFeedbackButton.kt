@@ -87,8 +87,10 @@ import kotlin.math.roundToInt
 
 /**
  * The floating feedback button: a round red button a shake puts over the app.
- * It drags anywhere and settles against the nearer side edge, keeping the
- * height it was dropped at; thrown off any edge of the screen
+ * It first rests at the bottom of the left edge. It drags anywhere and settles
+ * against the left edge, or the right once it's past two thirds of the way
+ * across (or flung that way), keeping the height it was dropped at, or the
+ * bottom when dropped in the bottom quarter; thrown off any edge of the screen
  * ([FloatingButtonLayout.flingExit]), it flies off and hides, as "Hide button"
  * does, until the next shake or [Feedback.showButton]. A tap turns it into a
  * menu (add this screen, send feedback, feedback settings, hide the button).
@@ -101,7 +103,7 @@ import kotlin.math.roundToInt
  * wherever it is: resting, dragged, flying off or mid-entrance.
  *
  * Each time it appears from hidden it flies in fast from a side of the
- * screen, ricochets, falls to the bottom, and opens its menu ([FloatingButtonEntrance]),
+ * screen, ricochets, falls into the bottom-left corner, and opens its menu ([FloatingButtonEntrance]),
  * unless the system's animations are off.
  */
 internal class FloatingButtonController {

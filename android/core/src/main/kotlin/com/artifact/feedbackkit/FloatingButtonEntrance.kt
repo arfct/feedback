@@ -10,9 +10,9 @@ import kotlin.random.Random
 /**
  * How the floating feedback button arrives: it flies in fast from just off
  * the left or right edge of [area], ricochets off the sides and the top, and falls under a
- * gravity tilted [TILT_DEGREES] toward the bottom right: it bounces on the
- * bottom until it stops and rolls into the bottom-right corner, where it
- * rests.
+ * gravity tilted [TILT_DEGREES] toward the bottom left: it bounces on the
+ * bottom until it stops and rolls into the bottom-left corner, where it
+ * rests ([FloatingButtonLayout.Placement.DEFAULT]).
  *
  * Every speed is scaled to the area, so it plays the same on any screen.
  * [step] advances it; it's pure, and the same rules run on iOS. The area
@@ -45,7 +45,7 @@ class FloatingButtonEntrance(
     private val maxX get() = maxOf(area.minX, area.maxX - button)
     private val minY get() = area.minY
     private val floor get() = maxOf(area.minY, area.maxY - button)
-    private val gravityX get() = GRAVITY * area.height * sin(TILT_DEGREES * PI / 180)
+    private val gravityX get() = -GRAVITY * area.height * sin(TILT_DEGREES * PI / 180)
     private val gravityY get() = GRAVITY * area.height * cos(TILT_DEGREES * PI / 180)
 
     init {
@@ -81,8 +81,8 @@ class FloatingButtonEntrance(
         y += vy * dt
         if (!entered && x >= minX && x <= maxX) entered = true
         if (entered) {
-            if (x < minX) { x = minX; vx = -vx * WALL; bounces++ }
-            if (x > maxX) { x = maxX; vx = -vx * (if (onFloor) FLOOR_WALL else WALL); bounces++ }
+            if (x < minX) { x = minX; vx = -vx * (if (onFloor) FLOOR_WALL else WALL); bounces++ }
+            if (x > maxX) { x = maxX; vx = -vx * WALL; bounces++ }
         }
         if (y < minY) { y = minY; vy = -vy * WALL; bounces++ }
         if (y > floor) {
@@ -98,25 +98,25 @@ class FloatingButtonEntrance(
         if (y >= floor && vy == 0.0) vx *= exp(-ROLL * dt)
         position = Point(x, y)
         velocity = Point(vx, vy)
-        val resting = y >= floor && vy == 0.0 && x >= maxX && abs(vx) < STOP_SPEED * area.width
+        val resting = y >= floor && vy == 0.0 && x <= minX && abs(vx) < STOP_SPEED * area.width
         if (resting || elapsed >= MAX_SECONDS) {
             velocity = Point(0.0, 0.0)
             done = true
         }
     }
 
-    /** Where it settles once [done]: the bottom of the right edge. */
+    /** Where it settles once [done]: the bottom of the left edge. */
     fun placement(): FloatingButtonLayout.Placement = FloatingButtonLayout.drop(area, button, position)
 
     companion object {
         /** Areas per second squared. */
         const val GRAVITY = 5.0
-        /** How far gravity leans from straight down toward the right. */
+        /** How far gravity leans from straight down toward the left. */
         const val TILT_DEGREES = 15.0
         const val WALL = 0.82
         const val FLOOR = 0.5
         const val FLOOR_GRIP = 0.9
-        /** What a roll into the right wall keeps. */
+        /** What a roll into the left wall keeps. */
         const val FLOOR_WALL = 0.3
         /** Rolling friction, per second. */
         const val ROLL = 1.0

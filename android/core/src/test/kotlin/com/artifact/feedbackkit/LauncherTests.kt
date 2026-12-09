@@ -66,7 +66,7 @@ class FloatingButtonLayoutTests {
 
     @Test
     fun restsAgainstAnEdgeAtItsFraction() {
-        val rest = FloatingButtonLayout.origin(area, button, Placement.DEFAULT)
+        val rest = FloatingButtonLayout.origin(area, button, Placement(Side.Right, 2.0 / 3.0))
         assertEquals(328.0, rest.x)
         assertEquals(40.0 + 664.0 * 2 / 3, rest.y, 1e-9)
         assertEquals(Point(16.0, 40.0), FloatingButtonLayout.origin(area, button, Placement(Side.Left, 0.0)))
@@ -74,11 +74,30 @@ class FloatingButtonLayoutTests {
     }
 
     @Test
-    fun dropsOnTheNearerEdge() {
+    fun firstRestsInTheBottomLeftCorner() {
+        assertEquals(Placement(Side.Left, 1.0), Placement.DEFAULT)
+        assertEquals(Point(16.0, 704.0), FloatingButtonLayout.origin(area, button, Placement.DEFAULT))
+    }
+
+    @Test
+    fun dropsOnTheLeftUnlessPastTwoThirds() {
         val left = FloatingButtonLayout.drop(area, button, Point(100.0, 372.0))
         assertEquals(Side.Left, left.side)
         assertEquals(0.5, left.fraction, 1e-9)
-        assertEquals(Side.Right, FloatingButtonLayout.drop(area, button, Point(220.0, 372.0)).side)
+        // Past the middle but short of two thirds (centre 16 + 368 * 2/3 = 261.33): still the left.
+        assertEquals(Side.Left, FloatingButtonLayout.drop(area, button, Point(220.0, 372.0)).side)
+        assertEquals(Side.Left, FloatingButtonLayout.drop(area, button, Point(233.0, 372.0)).side)
+        assertEquals(Side.Right, FloatingButtonLayout.drop(area, button, Point(234.0, 372.0)).side)
+        assertEquals(Side.Right, FloatingButtonLayout.drop(area, button, Point(300.0, 372.0)).side)
+    }
+
+    @Test
+    fun aDropInTheBottomQuarterGoesToTheBottom() {
+        // Travel 664 from y 40: a quarter from the bottom is y 538.
+        assertEquals(1.0, FloatingButtonLayout.drop(area, button, Point(16.0, 538.0)).fraction)
+        assertEquals(Placement(Side.Right, 1.0), FloatingButtonLayout.drop(area, button, Point(328.0, 650.0)))
+        assertEquals(497.0 / 664, FloatingButtonLayout.drop(area, button, Point(16.0, 537.0)).fraction, 1e-9)
+        assertEquals(0.0, FloatingButtonLayout.drop(area, button, Point(16.0, 40.0)).fraction)
     }
 
     @Test
@@ -218,11 +237,11 @@ class FloatingButtonEntranceTests {
         assertEquals(area.maxY - button, entrance.position.y, 1e-9)
     }
 
-    @Test fun rollsIntoTheBottomRightCorner() {
+    @Test fun rollsIntoTheBottomLeftCorner() {
         for (seed in 0 until 50) {
             val entrance = play(seed)
-            assertEquals(area.maxX - button, entrance.position.x, 1e-9, "seed $seed")
-            assertEquals(Side.Right, entrance.placement().side)
+            assertEquals(area.minX, entrance.position.x, 1e-9, "seed $seed")
+            assertEquals(Placement.DEFAULT, entrance.placement())
         }
     }
 }

@@ -7,18 +7,36 @@ import Testing
     let button: CGFloat = 56
 
     @Test func restsAgainstAnEdgeAtItsFraction() {
-        let rest = FloatingButtonLayout.origin(in: area, button: button, placement: .default)
+        let rest = FloatingButtonLayout.origin(in: area, button: button, placement: .init(side: .right, fraction: 2.0 / 3.0))
         #expect(rest.x == 328)
         #expect(abs(rest.y - (40 + 664 * 2 / 3)) < 1e-9)
         #expect(FloatingButtonLayout.origin(in: area, button: button, placement: .init(side: .left, fraction: 0)) == CGPoint(x: 16, y: 40))
         #expect(FloatingButtonLayout.origin(in: area, button: button, placement: .init(side: .left, fraction: 1.5)) == CGPoint(x: 16, y: 704))
     }
 
-    @Test func dropsOnTheNearerEdge() {
+    @Test func firstRestsInTheBottomLeftCorner() {
+        #expect(FloatingButtonLayout.Placement.default == .init(side: .left, fraction: 1))
+        #expect(FloatingButtonLayout.origin(in: area, button: button, placement: .default) == CGPoint(x: 16, y: 704))
+    }
+
+    @Test func dropsOnTheLeftUnlessPastTwoThirds() {
         let left = FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 100, y: 372))
         #expect(left.side == .left)
         #expect(abs(left.fraction - 0.5) < 1e-9)
-        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 220, y: 372)).side == .right)
+        // Past the middle but short of two thirds (centre 16 + 368 * 2/3 = 261.33): still the left.
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 220, y: 372)).side == .left)
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 233, y: 372)).side == .left)
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 234, y: 372)).side == .right)
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 300, y: 372)).side == .right)
+    }
+
+    @Test func aDropInTheBottomQuarterGoesToTheBottom() {
+        // Travel 664 from y 40: a quarter from the bottom is y 538.
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 16, y: 538)).fraction == 1)
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 328, y: 650)) == .init(side: .right, fraction: 1))
+        let above = FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 16, y: 537))
+        #expect(abs(above.fraction - 497.0 / 664) < 1e-9)
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 16, y: 40)).fraction == 0)
     }
 
     @Test func aFlingWinsOverTheNearerEdge() {
@@ -134,8 +152,8 @@ private struct SplitMix: RandomNumberGenerator {
         #expect(entrance.bounces >= 3)
         #expect(entrance.position.y == area.maxY - button)
         #expect(entrance.placement.fraction == 1)
-        #expect(entrance.position.x == area.maxX - button)
-        #expect(entrance.placement.side == .right)
+        #expect(entrance.position.x == area.minX)
+        #expect(entrance.placement == .default)
     }
 
     @Test func aLongFrameDoesNotTunnelThroughAWall() {

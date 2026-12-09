@@ -29,15 +29,17 @@ enum FeedbackPreferences {
 }
 
 /// The floating feedback button: a round red button a shake puts over the
-/// app. It drags anywhere and settles against the nearer side edge, keeping
-/// the height it was dropped at; thrown off any edge of the screen
+/// app. It first rests at the bottom of the left edge. It drags anywhere and
+/// settles against the left edge, or the right once it's past two thirds of
+/// the way across (or flung that way), keeping the height it was dropped at,
+/// or the bottom when dropped in the bottom quarter; thrown off any edge of the screen
 /// (`FloatingButtonLayout.flingExit`), it flies off and hides, as "Hide
 /// button" does, until the next shake or `Feedback.showButton()`. A tap
 /// turns it into a menu (take a screenshot, feedback settings, hide the
 /// button).
 ///
 /// Each time it appears from hidden it flies in fast from a side of the
-/// screen, ricochets, falls to the bottom, and opens its menu (`FloatingButtonEntrance`),
+/// screen, ricochets, falls into the bottom-left corner, and opens its menu (`FloatingButtonEntrance`),
 /// unless Reduce Motion is on.
 ///
 /// It lives in a window of its own above the app's, which never becomes key
@@ -292,7 +294,7 @@ struct FloatingFeedbackButton: View {
     }
 
     /// Flies the button in from a side and lets it bounce to the bottom,
-    /// a frame at a time, then settles it against the nearer edge.
+    /// a frame at a time, then settles it where `FloatingButtonLayout.drop` puts it.
     @MainActor
     private func playEntrance() async {
         guard controller.entrancePending else { return }

@@ -11,6 +11,9 @@ import kotlin.math.min
  *
  * The button rests against the left or right edge, at a height kept as a
  * fraction of the travel, so it lands in the same place after a rotation.
+ * It leans to the bottom left: it starts there, a drop picks the left edge
+ * unless the button is past [RIGHT_SIDE_THRESHOLD] of the width, and a drop in
+ * the bottom `1 - `[BOTTOM_SNAP] of the travel goes all the way down.
  * The menu grows out of the button: it keeps the button's outer edge and,
  * in the lower half of the screen, its bottom edge; otherwise its top edge.
  */
@@ -19,13 +22,19 @@ object FloatingButtonLayout {
 
     data class Placement(val side: Side, val fraction: Double) {
         companion object {
-            /** Where the button first appears: right edge, two thirds down. */
-            val DEFAULT = Placement(Side.Right, 2.0 / 3.0)
+            /** Where the button first appears: the bottom of the left edge. */
+            val DEFAULT = Placement(Side.Left, 1.0)
         }
     }
 
     /** A release this fast (px/s) towards one edge sends the button there, wherever it is. */
     const val FLING_VELOCITY = 1000.0
+
+    /** A slow release settles on the right only with its centre past this fraction of the width. */
+    const val RIGHT_SIDE_THRESHOLD = 2.0 / 3.0
+
+    /** A release at or below this fraction of the travel settles at the bottom. */
+    const val BOTTOM_SNAP = 0.75
 
     /** The button's top left at rest. */
     fun origin(area: Rect, button: Double, placement: Placement): Point {
@@ -40,17 +49,21 @@ object FloatingButtonLayout {
         origin.y.coerceIn(area.minY, max(area.minY, area.maxY - button)),
     )
 
-    /** Where a button released at [origin] settles: the nearer edge, or the one a fling points at. */
+    /**
+     * Where a button released at [origin] settles: the left edge unless it's past
+     * [RIGHT_SIDE_THRESHOLD], or the edge a fling points at; at its height, or the
+     * bottom when it's in the bottom quarter.
+     */
     fun drop(area: Rect, button: Double, origin: Point, velocityX: Double = 0.0): Placement {
         val clamped = clamp(area, button, origin)
         val side = when {
             abs(velocityX) >= FLING_VELOCITY -> if (velocityX < 0) Side.Left else Side.Right
-            clamped.x + button / 2 < area.midX -> Side.Left
+            clamped.x + button / 2 < area.minX + area.width * RIGHT_SIDE_THRESHOLD -> Side.Left
             else -> Side.Right
         }
         val travel = area.height - button
-        val fraction = if (travel <= 0) 0.0 else (clamped.y - area.minY) / travel
-        return Placement(side, fraction.coerceIn(0.0, 1.0))
+        val fraction = (if (travel <= 0) 0.0 else (clamped.y - area.minY) / travel).coerceIn(0.0, 1.0)
+        return Placement(side, if (fraction >= BOTTOM_SNAP) 1.0 else fraction)
     }
 
     enum class Edge { Left, Right, Top, Bottom }
