@@ -46,6 +46,7 @@ final class FeedbackSheetModel {
     /// - Parameter select: The screenshot to show first; nil keeps the kept draft's selection.
     init(tray: FeedbackTray, select: Int? = nil, relay: FeedbackRelay, tokens: any FeedbackTokenStore, route: String?, insets: PlatformInsets, cornerRadius: CGFloat = 0, script: FeedbackDebugScript?) {
         self.tray = tray
+        lastShots = tray.items
         var draft = tray.draft ?? FeedbackDraft()
         draft.syncPages(count: tray.count)
         if let select { draft.select(page: select) }
@@ -59,8 +60,16 @@ final class FeedbackSheetModel {
         login = tokens.token() == nil ? nil : tokens.login()
     }
 
-    /// The tray's screenshots, one per draft page.
-    var shots: [FeedbackTray.Shot] { tray.items }
+    /// The tray's screenshots, one per draft page. Once the tray is emptied
+    /// (closed, discarded, sent), the last ones stay: the sheet still draws
+    /// them while it fades out and on the sent step.
+    var shots: [FeedbackTray.Shot] {
+        let items = tray.items
+        guard !items.isEmpty else { return lastShots }
+        lastShots = items
+        return items
+    }
+    @ObservationIgnored private var lastShots: [FeedbackTray.Shot]
 
     /// The selected screenshot.
     var screenshot: PlatformImage { shots[min(max(0, draft.selected), shots.count - 1)].image }
