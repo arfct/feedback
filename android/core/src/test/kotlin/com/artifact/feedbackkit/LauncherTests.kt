@@ -1,9 +1,11 @@
 package com.artifact.feedbackkit
 
+import com.artifact.feedbackkit.FloatingButtonLayout.Edge
 import com.artifact.feedbackkit.FloatingButtonLayout.Placement
 import com.artifact.feedbackkit.FloatingButtonLayout.Side
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.math.sin
@@ -90,6 +92,56 @@ class FloatingButtonLayoutTests {
     fun dropsOffscreenComeBackInside() {
         val placement = FloatingButtonLayout.drop(area, button, Point(-200.0, 2000.0))
         assertEquals(Placement(Side.Left, 1.0), placement)
+    }
+
+    private val screen = Rect(0.0, 0.0, 400.0, 800.0)
+    private val exit = 1500.0
+
+    private fun flingExit(cx: Double, cy: Double, vx: Double, vy: Double) =
+        FloatingButtonLayout.flingExit(Point(cx, cy), Point(vx, vy), screen, exit)
+
+    @Test
+    fun aThrowOffAnyEdgeTakesTheButtonAway() {
+        assertEquals(Edge.Left, flingExit(200.0, 400.0, -2000.0, 0.0))
+        assertEquals(Edge.Right, flingExit(200.0, 400.0, 2000.0, 100.0))
+        assertEquals(Edge.Top, flingExit(200.0, 150.0, 0.0, -1800.0))
+        assertEquals(Edge.Bottom, flingExit(200.0, 650.0, 300.0, 1800.0))
+    }
+
+    @Test
+    fun aDiagonalThrowLeavesByTheEdgeItReachesFirst() {
+        assertEquals(Edge.Right, flingExit(360.0, 400.0, 1200.0, -1200.0))
+        assertEquals(Edge.Top, flingExit(200.0, 60.0, 1200.0, -1200.0))
+    }
+
+    @Test
+    fun aSlowDragThatEndsAtAnEdgeStays() {
+        assertNull(flingExit(372.0, 400.0, 600.0, 0.0))
+        assertNull(flingExit(28.0, 780.0, -900.0, 900.0))
+        assertNull(flingExit(372.0, 400.0, 0.0, 0.0))
+    }
+
+    @Test
+    fun aFastThrowThatStaysOnScreenSettles() {
+        // From the left edge across the screen: the projection lands inside, so it moves sides instead.
+        assertNull(flingExit(40.0, 400.0, 1600.0, 0.0))
+        assertEquals(Side.Right, FloatingButtonLayout.drop(area, button, Point(16.0, 372.0), velocityX = 1600.0).side)
+        // A fast drag along an edge stays too.
+        assertNull(flingExit(372.0, 100.0, 0.0, 1700.0))
+    }
+
+    @Test
+    fun theThrownButtonEndsWhollyOffScreenOnItsLine() {
+        val origin = Point(172.0, 372.0)
+        val left = FloatingButtonLayout.flingTarget(origin, Point(-2000.0, -500.0), screen, button, Edge.Left)
+        assertTrue(left.x <= -button)
+        assertEquals(0.25, (left.y - origin.y) / (left.x - origin.x), 1e-9)
+        val right = FloatingButtonLayout.flingTarget(origin, Point(2000.0, 0.0), screen, button, Edge.Right)
+        assertEquals(400.0, right.x, 1e-6)
+        assertEquals(372.0, right.y)
+        val top = FloatingButtonLayout.flingTarget(origin, Point(0.0, -2000.0), screen, button, Edge.Top)
+        assertTrue(top.y <= -button && top.x == origin.x)
+        assertTrue(FloatingButtonLayout.flingTarget(origin, Point(0.0, 2000.0), screen, button, Edge.Bottom).y >= 800.0)
     }
 
     @Test

@@ -51,6 +51,64 @@ enum FloatingButtonLayout {
         return Placement(side: side, fraction: min(1, max(0, fraction)))
     }
 
+    enum Edge: String, Sendable { case left, right, top, bottom }
+
+    /// A throw has to be at least this fast (pt/s) to take the button off the screen.
+    static let flingExitSpeed: CGFloat = 1500
+    /// How far ahead a throw is projected, in seconds.
+    static let flingProjection: CGFloat = 0.2
+
+    /// The screen edge a release throws the button off, or nil when it should
+    /// settle as usual. `center` is the button's centre and `bounds` the
+    /// screen, in the same space; `velocity` is in points per second. Only a
+    /// throw counts: at least `minimumSpeed`, with the centre projected
+    /// `projection` seconds ahead past an edge. The edge is the first one that
+    /// projection crosses.
+    static func flingExit(
+        center: CGPoint,
+        velocity: CGVector,
+        bounds: CGRect,
+        minimumSpeed: CGFloat = flingExitSpeed,
+        projection: CGFloat = flingProjection
+    ) -> Edge? {
+        guard (velocity.dx * velocity.dx + velocity.dy * velocity.dy).squareRoot() >= minimumSpeed else { return nil }
+        let projected = CGPoint(x: center.x + velocity.dx * projection, y: center.y + velocity.dy * projection)
+        guard !bounds.contains(projected) else { return nil }
+        var best: (edge: Edge, time: CGFloat)?
+        func consider(_ edge: Edge, distance: CGFloat, speed: CGFloat) {
+            guard speed > 0 else { return }
+            let time = max(0, distance) / speed
+            if best == nil || time < best!.time { best = (edge, time) }
+        }
+        if velocity.dx < 0 { consider(.left, distance: center.x - bounds.minX, speed: -velocity.dx) }
+        if velocity.dx > 0 { consider(.right, distance: bounds.maxX - center.x, speed: velocity.dx) }
+        if velocity.dy < 0 { consider(.top, distance: center.y - bounds.minY, speed: -velocity.dy) }
+        if velocity.dy > 0 { consider(.bottom, distance: bounds.maxY - center.y, speed: velocity.dy) }
+        return best?.edge
+    }
+
+    /// Where a button thrown off `edge` from `origin` (its top left) ends: on
+    /// the line of the throw, just past the edge, wholly off the screen.
+    static func flingTarget(origin: CGPoint, velocity: CGVector, bounds: CGRect, button: CGFloat, edge: Edge) -> CGPoint {
+        let travel: CGFloat
+        switch edge {
+        case .left: travel = (origin.x - (bounds.minX - button)) / max(1, -velocity.dx)
+        case .right: travel = (bounds.maxX - origin.x) / max(1, velocity.dx)
+        case .top: travel = (origin.y - (bounds.minY - button)) / max(1, -velocity.dy)
+        case .bottom: travel = (bounds.maxY - origin.y) / max(1, velocity.dy)
+        }
+        let time = max(0, travel)
+        var target = CGPoint(x: origin.x + velocity.dx * time, y: origin.y + velocity.dy * time)
+        // Exactly past the edge, whatever rounding did.
+        switch edge {
+        case .left: target.x = min(target.x, bounds.minX - button)
+        case .right: target.x = max(target.x, bounds.maxX)
+        case .top: target.y = min(target.y, bounds.minY - button)
+        case .bottom: target.y = max(target.y, bounds.maxY)
+        }
+        return target
+    }
+
     /// The open menu's frame, grown from the button at `origin`.
     static func menu(in area: CGRect, button: CGFloat, origin: CGPoint, size: CGSize) -> CGRect {
         let width = min(size.width, area.width)

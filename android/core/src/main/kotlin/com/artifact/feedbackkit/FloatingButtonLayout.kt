@@ -1,6 +1,7 @@
 package com.artifact.feedbackkit
 
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -50,6 +51,64 @@ object FloatingButtonLayout {
         val travel = area.height - button
         val fraction = if (travel <= 0) 0.0 else (clamped.y - area.minY) / travel
         return Placement(side, fraction.coerceIn(0.0, 1.0))
+    }
+
+    enum class Edge { Left, Right, Top, Bottom }
+
+    /** A throw has to be at least this fast, in dp/s, to take the button off the screen (multiply by the density). */
+    const val FLING_EXIT_SPEED_DP = 1500.0
+
+    /** How far ahead a throw is projected, in seconds. */
+    const val FLING_PROJECTION = 0.2
+
+    /**
+     * The screen edge a release throws the button off, or null when it should
+     * settle as usual. [center] is the button's centre and [bounds] the screen,
+     * in the same space; [velocity] is per second, in the same units. Only a
+     * throw counts: at least [minimumSpeed], with the centre projected
+     * [projection] seconds ahead past an edge. The edge is the first one that
+     * projection crosses. The same rule as iOS's `flingExit`.
+     */
+    fun flingExit(center: Point, velocity: Point, bounds: Rect, minimumSpeed: Double, projection: Double = FLING_PROJECTION): Edge? {
+        if (hypot(velocity.x, velocity.y) < minimumSpeed) return null
+        val px = center.x + velocity.x * projection
+        val py = center.y + velocity.y * projection
+        if (px >= bounds.minX && px < bounds.maxX && py >= bounds.minY && py < bounds.maxY) return null
+        var best: Edge? = null
+        var bestTime = Double.MAX_VALUE
+        fun consider(edge: Edge, distance: Double, speed: Double) {
+            if (speed <= 0) return
+            val time = max(0.0, distance) / speed
+            if (time < bestTime) { best = edge; bestTime = time }
+        }
+        if (velocity.x < 0) consider(Edge.Left, center.x - bounds.minX, -velocity.x)
+        if (velocity.x > 0) consider(Edge.Right, bounds.maxX - center.x, velocity.x)
+        if (velocity.y < 0) consider(Edge.Top, center.y - bounds.minY, -velocity.y)
+        if (velocity.y > 0) consider(Edge.Bottom, bounds.maxY - center.y, velocity.y)
+        return best
+    }
+
+    /**
+     * Where a button thrown off [edge] from [origin] (its top left) ends: on
+     * the line of the throw, just past the edge, wholly off the screen.
+     */
+    fun flingTarget(origin: Point, velocity: Point, bounds: Rect, button: Double, edge: Edge): Point {
+        val time = max(0.0, when (edge) {
+            Edge.Left -> (origin.x - (bounds.minX - button)) / max(1.0, -velocity.x)
+            Edge.Right -> (bounds.maxX - origin.x) / max(1.0, velocity.x)
+            Edge.Top -> (origin.y - (bounds.minY - button)) / max(1.0, -velocity.y)
+            Edge.Bottom -> (bounds.maxY - origin.y) / max(1.0, velocity.y)
+        })
+        var x = origin.x + velocity.x * time
+        var y = origin.y + velocity.y * time
+        // Exactly past the edge, whatever rounding did.
+        when (edge) {
+            Edge.Left -> x = min(x, bounds.minX - button)
+            Edge.Right -> x = max(x, bounds.maxX)
+            Edge.Top -> y = min(y, bounds.minY - button)
+            Edge.Bottom -> y = max(y, bounds.maxY)
+        }
+        return Point(x, y)
     }
 
     /** The open menu's frame, grown from the button at [origin]. */
