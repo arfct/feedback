@@ -251,6 +251,26 @@ object Feedback {
     @FeedbackDebugApi
     fun openButtonMenu() = button.openMenu()
 
+    /**
+     * Puts the floating button against [side] ("left" or "right") at [fraction]
+     * of the way down, as a drag dropped there would, for scripts.
+     */
+    @FeedbackDebugApi
+    fun placeButton(side: String, fraction: Double) {
+        val edge = if (side.equals("left", ignoreCase = true)) FloatingButtonLayout.Side.Left else FloatingButtonLayout.Side.Right
+        button.place(configuration?.app, FloatingButtonLayout.Placement(edge, fraction))
+    }
+
+    /**
+     * Releases the floating button with this velocity (dp/s), as if the tester
+     * had thrown it: off the screen and hidden if it's a throw past an edge, for scripts.
+     */
+    @FeedbackDebugApi
+    fun flingButton(dx: Float, dy: Float) {
+        button.menuOpen = false
+        button.pendingFling = androidx.compose.ui.geometry.Offset(dx, dy)
+    }
+
     /** Adds the current screen to [screenshots], as "Add this screen" does, for scripts. */
     @FeedbackDebugApi
     fun addThisScreen(done: () -> Unit = {}) = addScreen("debug add screen", done)
