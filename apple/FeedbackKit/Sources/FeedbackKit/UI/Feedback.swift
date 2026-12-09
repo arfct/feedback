@@ -255,6 +255,19 @@ extension Feedback {
         button.openMenu()
     }
 
+    /// Puts the floating button against `side` ("left" or "right") at
+    /// `fraction` of the way down, as a drag that ended there would.
+    public static func placeButton(side: String, fraction: Double) {
+        button.place(.init(side: FloatingButtonLayout.Side(rawValue: side) ?? .right, fraction: CGFloat(fraction)))
+    }
+
+    /// Releases the floating button with this velocity (pt/s), as if the
+    /// tester had thrown it: off the screen if it's a throw past an edge.
+    public static func flingButton(dx: Double, dy: Double) {
+        button.closeMenu()
+        button.pendingFling = CGVector(dx: dx, dy: dy)
+    }
+
     /// Closes the floating button's menu, leaving the button.
     public static func closeButtonMenu() {
         button.closeMenu()

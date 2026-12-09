@@ -11,7 +11,9 @@ import android.view.ViewGroup
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -58,6 +60,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -82,16 +87,23 @@ import kotlin.math.roundToInt
 
 /**
  * The floating feedback button: a round red button a shake puts over the app.
- * It drags anywhere and settles against the nearer side edge; a tap turns it
- * into a menu (add this screen, send feedback, feedback settings, hide the
- * button). Once the tray has screenshots, a badge on the button counts them.
+ * It first rests at the bottom of the left edge. It drags anywhere and settles
+ * against the left edge, or the right once it's past two thirds of the way
+ * across (or flung that way), keeping the height it was dropped at, or the
+ * bottom when dropped in the bottom quarter; thrown off any edge of the screen
+ * ([FloatingButtonLayout.flingExit]), it flies off and hides, as "Hide button"
+ * does, until the next shake or [Feedback.showButton]. A tap turns it into a
+ * menu (add this screen, send feedback, feedback settings, hide the button).
+ * Once the tray has screenshots, a badge on the button counts them.
  *
  * It's a view added to the resumed activity's decor view, so it needs no
  * overlay permission, and it follows the tester from activity to activity.
- * It hides for the capture, so it is never in the screenshot.
+ * Every capture hides it (with its menu and badge) and waits for a frame
+ * drawn without it ([hideForCapture]), so it is never in the screenshot,
+ * wherever it is: resting, dragged, flying off or mid-entrance.
  *
  * Each time it appears from hidden it flies in fast from a side of the
- * screen, ricochets, falls to the bottom, and opens its menu ([FloatingButtonEntrance]),
+ * screen, ricochets, falls into the bottom-left corner, and opens its menu ([FloatingButtonEntrance]),
  * unless the system's animations are off.
  */
 internal class FloatingButtonController {
@@ -103,6 +115,13 @@ internal class FloatingButtonController {
     private var view: ComposeView? = null
     private var host: Activity? = null
     private var hiddenForCapture = false
+    /** Captures waiting for the frames without the button; null when no hide is under way. */
+    private var hideWaiters: MutableList<() -> Unit>? = null
+    /** [captureWithout] calls not yet finished; the button comes back after the last one. */
+    private var capturesInFlight = 0
+
+    /** A throw, in dp/s, for the composition to play as if the tester had flung the button (debug hook). */
+    var pendingFling by mutableStateOf<Offset?>(null)
 
     /** Bumped when the button appears from hidden; the composition plays the entrance once per bump. */
     var entrances by mutableIntStateOf(0)
@@ -176,21 +195,34 @@ internal class FloatingButtonController {
         host = null
     }
 
-    /** Hides the button and runs [then] once a frame without it has been drawn, so the capture leaves it out. */
+    /**
+     * Hides the button, its menu and badge, and runs [then] once a frame
+     * without them has been drawn, so the capture leaves them out. A capture
+     * that asks while an earlier hide is still waiting for its frames waits
+     * with it, rather than reading a surface that may still show the button.
+     */
     fun hideForCapture(then: () -> Unit) {
         hiddenForCapture = true
         menuOpen = false
+        hideWaiters?.let { it += then; return }
         val current = view
+        // Not on screen, or hidden at least two frames ago.
         if (current == null || current.visibility != View.VISIBLE || current.parent == null) return then()
         current.visibility = View.INVISIBLE
+        val waiters = mutableListOf(then)
+        hideWaiters = waiters
         // One frame to draw without it, one for it to reach the surface.
         Choreographer.getInstance().postFrameCallback {
-            Choreographer.getInstance().postFrameCallback { then() }
+            Choreographer.getInstance().postFrameCallback {
+                hideWaiters = null
+                waiters.forEach { it() }
+            }
         }
     }
 
-    /** Brings the button back after the sheet closes. */
+    /** Brings the button back after the sheet closes, unless a capture is still reading the screen. */
     fun restore() {
+        if (capturesInFlight > 0) return
         hiddenForCapture = false
         view?.visibility = View.VISIBLE
     }
@@ -202,9 +234,11 @@ internal class FloatingButtonController {
      */
     fun captureWithout(activity: Activity, done: (Bitmap?) -> Unit) {
         val wasOpen = menuOpen
+        capturesInFlight++
         hideForCapture {
             WindowCapture.capture(activity.window) { bitmap ->
-                if (!Feedback.presenter.isPresenting) {
+                capturesInFlight--
+                if (capturesInFlight == 0 && !Feedback.presenter.isPresenting) {
                     restore()
                     if (wasOpen && shown) menuOpen = true
                 }
@@ -286,7 +320,15 @@ internal fun FloatingFeedbackButton(controller: FloatingButtonController) {
 private fun ButtonAndMenu(controller: FloatingButtonController, items: List<MenuItem>, progress: Float, count: Int) {
     val density = LocalDensity.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(EdgeMargin)) {
+    // The whole window, in the same space as the area: the area's offset in it, and its size.
+    var screen by remember { mutableStateOf<Rect?>(null) }
+    BoxWithConstraints(
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(EdgeMargin).onGloballyPositioned { coordinates ->
+            val inRoot = coordinates.positionInRoot()
+            val root = coordinates.findRootCoordinates().size
+            screen = Rect(-inRoot.x.toDouble(), -inRoot.y.toDouble(), root.width.toDouble(), root.height.toDouble())
+        },
+    ) {
         val button = with(density) { ButtonSize.toPx() }.toDouble()
         val area = Rect(0.0, 0.0, constraints.maxWidth.toDouble(), constraints.maxHeight.toDouble())
         val rest = FloatingButtonLayout.origin(area, button, controller.placement)
@@ -295,11 +337,46 @@ private fun ButtonAndMenu(controller: FloatingButtonController, items: List<Menu
         val position = remember { Animatable(Offset(start.x.toFloat(), start.y.toFloat()), Offset.VectorConverter) }
         var dragging by remember { mutableStateOf(false) }
         var bouncing by remember { mutableStateOf(false) }
+        var flinging by remember { mutableStateOf(false) }
         // The insets arrive after the first frame; the entrance follows the area as it is now.
         val currentArea = androidx.compose.runtime.rememberUpdatedState(area)
+        val currentScreen = androidx.compose.runtime.rememberUpdatedState(screen ?: area)
         val scope = rememberCoroutineScope()
+
+        /**
+         * Throws the button off the screen when [velocity] (px/s) from where it
+         * is now is a throw past an edge, then hides it as "Hide button" does.
+         * False when it isn't, and the button should settle.
+         */
+        fun fling(velocity: Offset): Boolean {
+            val from = Point(position.value.x.toDouble(), position.value.y.toDouble())
+            val v = Point(velocity.x.toDouble(), velocity.y.toDouble())
+            val bounds = currentScreen.value
+            val center = Point(from.x + button / 2, from.y + button / 2)
+            val edge = FloatingButtonLayout.flingExit(center, v, bounds, FloatingButtonLayout.FLING_EXIT_SPEED_DP * density.density) ?: return false
+            val target = FloatingButtonLayout.flingTarget(from, v, bounds, button, edge)
+            val speed = kotlin.math.max(1.0, kotlin.math.hypot(v.x, v.y))
+            val millis = (kotlin.math.hypot(target.x - from.x, target.y - from.y) / speed * 1000).toInt().coerceIn(120, 350)
+            Log.i(TAG, "feedback button flung off the ${edge.name.lowercase()} edge at ${(speed / density.density).roundToInt()} dp/s")
+            flinging = true
+            controller.finishEntrance()
+            scope.launch {
+                try {
+                    position.animateTo(Offset(target.x.toFloat(), target.y.toFloat()), tween(millis, easing = LinearOutSlowInEasing))
+                } finally {
+                    controller.hide()
+                }
+            }
+            return true
+        }
+
+        LaunchedEffect(controller.pendingFling) {
+            val velocity = controller.pendingFling ?: return@LaunchedEffect
+            controller.pendingFling = null
+            if (!fling(velocity * density.density)) Log.i(TAG, "feedback button throw ${velocity.x.roundToInt()},${velocity.y.roundToInt()} dp/s stays on screen")
+        }
         LaunchedEffect(rest) {
-            if (!dragging && !bouncing) position.animateTo(Offset(rest.x.toFloat(), rest.y.toFloat()), spring(dampingRatio = 0.75f, stiffness = 400f))
+            if (!dragging && !bouncing && !flinging) position.animateTo(Offset(rest.x.toFloat(), rest.y.toFloat()), spring(dampingRatio = 0.75f, stiffness = 400f))
         }
         LaunchedEffect(controller.entrances) {
             if (!controller.entrancePending) return@LaunchedEffect
@@ -314,7 +391,7 @@ private fun ButtonAndMenu(controller: FloatingButtonController, items: List<Menu
             try {
                 position.snapTo(Offset(entrance.position.x.toFloat(), entrance.position.y.toFloat()))
                 var last = withFrameNanos { it }
-                while (!entrance.done && !dragging && !controller.menuOpen) {
+                while (!entrance.done && !dragging && !flinging && !controller.menuOpen) {
                     val now = withFrameNanos { it }
                     entrance.step((now - last) / 1e9 / scale, currentArea.value)
                     last = now
@@ -324,14 +401,14 @@ private fun ButtonAndMenu(controller: FloatingButtonController, items: List<Menu
                 bouncing = false
             }
             controller.finishEntrance()
-            if (dragging) return@LaunchedEffect
+            if (dragging || flinging) return@LaunchedEffect
             Log.i(TAG, "feedback button entrance done after ${"%.2f".format(entrance.elapsed)}s, ${entrance.bounces} bounces")
             val placement = entrance.placement()
             controller.place(context, placement)
             val target = FloatingButtonLayout.origin(currentArea.value, button, placement)
             position.animateTo(Offset(target.x.toFloat(), target.y.toFloat()), spring(dampingRatio = 0.7f, stiffness = 380f))
             // The entrance ends with the menu open, so the tester sees what the button does.
-            if (!dragging && controller.shown && !controller.menuOpen) controller.openMenu()
+            if (!dragging && !flinging && controller.shown && !controller.menuOpen) controller.openMenu()
         }
 
         val origin = Point(position.value.x.toDouble(), position.value.y.toDouble())
@@ -368,27 +445,41 @@ private fun ButtonAndMenu(controller: FloatingButtonController, items: List<Menu
                 }
                 .background(lerp(FeedbackRed, SheetColors.card(), (progress * 1.6f).coerceAtMost(1f)))
                 .then(
-                    if (controller.menuOpen) Modifier
+                    if (controller.menuOpen || flinging) Modifier
                     else Modifier
                         .semantics { contentDescription = if (count == 0) "Feedback" else "Feedback, $count screenshot${if (count == 1) "" else "s"}" }
                         .clickable(role = Role.Button) { controller.openMenu() }
                         .pointerInput(Unit) {
+                            // Where the finger is, in the area's space, and where it took the button.
+                            var pointer = Offset.Zero
+                            var grab = Offset.Zero
                             detectDragGestures(
-                                onDragStart = { dragging = true; velocity.resetTracking() },
+                                onDragStart = { start ->
+                                    dragging = true
+                                    grab = start
+                                    pointer = position.value + start
+                                    velocity.resetTracking()
+                                },
                                 onDragEnd = {
                                     dragging = false
-                                    val vx = velocity.calculateVelocity().x.toDouble()
-                                    val placement = FloatingButtonLayout.drop(area, button, Point(position.value.x.toDouble(), position.value.y.toDouble()), vx)
-                                    controller.place(context, placement)
-                                    val target = FloatingButtonLayout.origin(area, button, placement)
-                                    scope.launch { position.animateTo(Offset(target.x.toFloat(), target.y.toFloat()), spring(dampingRatio = 0.7f, stiffness = 380f)) }
+                                    val v = velocity.calculateVelocity()
+                                    if (!fling(Offset(v.x, v.y))) {
+                                        // The area as it is now: the insets can arrive after the gesture began.
+                                        val now = currentArea.value
+                                        val placement = FloatingButtonLayout.drop(now, button, Point(position.value.x.toDouble(), position.value.y.toDouble()), v.x.toDouble())
+                                        controller.place(context, placement)
+                                        val target = FloatingButtonLayout.origin(now, button, placement)
+                                        scope.launch { position.animateTo(Offset(target.x.toFloat(), target.y.toFloat()), spring(dampingRatio = 0.7f, stiffness = 380f)) }
+                                    }
                                 },
                                 onDragCancel = { dragging = false },
                             ) { change, amount ->
                                 change.consume()
-                                val next = FloatingButtonLayout.clamp(area, button, Point((position.value.x + amount.x).toDouble(), (position.value.y + amount.y).toDouble()))
+                                pointer += amount
+                                velocity.addPosition(change.uptimeMillis, pointer)
+                                // Follows the finger, kept inside the area.
+                                val next = FloatingButtonLayout.clamp(currentArea.value, button, Point((pointer.x - grab.x).toDouble(), (pointer.y - grab.y).toDouble()))
                                 scope.launch { position.snapTo(Offset(next.x.toFloat(), next.y.toFloat())) }
-                                velocity.addPosition(change.uptimeMillis, position.value + change.position)
                             }
                         },
                 ),

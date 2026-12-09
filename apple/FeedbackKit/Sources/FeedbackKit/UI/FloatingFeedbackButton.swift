@@ -29,12 +29,17 @@ enum FeedbackPreferences {
 }
 
 /// The floating feedback button: a round red button a shake puts over the
-/// app. It drags anywhere and settles against the nearer side edge; a tap
+/// app. It first rests at the bottom of the left edge. It drags anywhere and
+/// settles against the left edge, or the right once it's past two thirds of
+/// the way across (or flung that way), keeping the height it was dropped at,
+/// or the bottom when dropped in the bottom quarter; thrown off any edge of the screen
+/// (`FloatingButtonLayout.flingExit`), it flies off and hides, as "Hide
+/// button" does, until the next shake or `Feedback.showButton()`. A tap
 /// turns it into a menu (take a screenshot, feedback settings, hide the
 /// button).
 ///
 /// Each time it appears from hidden it flies in fast from a side of the
-/// screen, ricochets, falls to the bottom, and opens its menu (`FloatingButtonEntrance`),
+/// screen, ricochets, falls into the bottom-left corner, and opens its menu (`FloatingButtonEntrance`),
 /// unless Reduce Motion is on.
 ///
 /// It lives in a window of its own above the app's, which never becomes key
@@ -54,6 +59,8 @@ final class FloatingButtonController {
     private(set) var entrances = 0
     /// Cleared when an entrance finishes or the tester takes the button; a rotation leaves it set.
     @ObservationIgnored var entrancePending = false
+    /// A throw for the view to play as if the tester had flung the button (debug hook).
+    var pendingFling: CGVector?
 
     func show() {
         if !shown {
@@ -157,6 +164,8 @@ struct FloatingFeedbackButton: View {
     @State private var dragOrigin: CGPoint?
     @State private var dragStart: CGPoint?
     @State private var bounceOrigin: CGPoint?
+    /// Set while the button flies off after a throw.
+    @State private var flingOrigin: CGPoint?
     @State private var area: CGRect = .zero
 
     private struct Item: Identifiable {
@@ -191,13 +200,16 @@ struct FloatingFeedbackButton: View {
         GeometryReader { geo in
             let area = CGRect(origin: .zero, size: geo.size).insetBy(dx: edgeMargin, dy: edgeMargin)
             let rest = FloatingButtonLayout.origin(in: area, button: buttonSize, placement: controller.placement)
-            let origin = dragOrigin ?? bounceOrigin ?? (controller.entrancePending ? CGPoint(x: area.minX - buttonSize * 2, y: area.minY) : rest)
+            let origin = flingOrigin ?? dragOrigin ?? bounceOrigin ?? (controller.entrancePending ? CGPoint(x: area.minX - buttonSize * 2, y: area.minY) : rest)
             let menuSize = CGSize(width: menuWidth, height: rowHeight * CGFloat(items.count) + menuPadding * 2)
             let menu = FloatingButtonLayout.menu(in: area, button: buttonSize, origin: origin, size: menuSize)
             let open = controller.menuOpen
             let frame = open ? menu : CGRect(origin: origin, size: CGSize(width: buttonSize, height: buttonSize))
             let global = geo.frame(in: .global).origin
             let alignment = Self.anchor(origin: origin, area: area)
+            // The whole window, in the same space as `area`.
+            let insets = geo.safeAreaInsets
+            let screen = CGRect(x: -insets.leading, y: -insets.top, width: geo.size.width + insets.leading + insets.trailing, height: geo.size.height + insets.top + insets.bottom)
 
             ZStack(alignment: .topLeading) {
                 if open {
@@ -247,8 +259,8 @@ struct FloatingFeedbackButton: View {
                 .accessibilityElement(children: open ? .contain : .ignore)
                 .accessibilityLabel(open ? "" : count == 0 ? "Feedback" : "Feedback, \(count) screenshot\(count == 1 ? "" : "s")")
                 .accessibilityAddTraits(open ? [] : .isButton)
-                .gesture(open ? nil : drag(area: area, rest: rest))
-                .onTapGesture { if !open { controller.openMenu() } }
+                .gesture(open || flingOrigin != nil ? nil : drag(area: area, rest: rest, screen: screen))
+                .onTapGesture { if !open && flingOrigin == nil { controller.openMenu() } }
                 if !open && count > 0 {
                     // The count, on the button's top corner toward the middle of the screen.
                     let left = origin.x + buttonSize / 2 > area.midX
@@ -269,12 +281,20 @@ struct FloatingFeedbackButton: View {
                 controller.hitFrame = new.offsetBy(dx: global.x, dy: global.y)
             }
             .onChange(of: area, initial: true) { _, new in self.area = new }
+            .onChange(of: controller.pendingFling) { _, velocity in
+                guard let velocity else { return }
+                controller.pendingFling = nil
+                let from = dragOrigin ?? bounceOrigin ?? rest
+                if !fling(from: from, velocity: velocity, screen: screen) {
+                    log.info("feedback button throw \(Int(velocity.dx), privacy: .public),\(Int(velocity.dy), privacy: .public) stays on screen")
+                }
+            }
         }
         .task(id: controller.entrances) { await playEntrance() }
     }
 
     /// Flies the button in from a side and lets it bounce to the bottom,
-    /// a frame at a time, then settles it against the nearer edge.
+    /// a frame at a time, then settles it where `FloatingButtonLayout.drop` puts it.
     @MainActor
     private func playEntrance() async {
         guard controller.entrancePending else { return }
@@ -313,7 +333,36 @@ struct FloatingFeedbackButton: View {
         if !Task.isCancelled && dragStart == nil && controller.shown && !controller.menuOpen { controller.openMenu() }
     }
 
-    private func drag(area: CGRect, rest: CGPoint) -> some Gesture {
+    /// Throws the button off the screen when `velocity` from `from` (its top
+    /// left) is a throw past an edge, then hides it as "Hide button" does.
+    /// False when it isn't, and the button should settle.
+    private func fling(from: CGPoint, velocity: CGVector, screen: CGRect) -> Bool {
+        let center = CGPoint(x: from.x + buttonSize / 2, y: from.y + buttonSize / 2)
+        guard let edge = FloatingButtonLayout.flingExit(center: center, velocity: velocity, bounds: screen) else { return false }
+        let target = FloatingButtonLayout.flingTarget(origin: from, velocity: velocity, bounds: screen, button: buttonSize, edge: edge)
+        let distance = hypot(target.x - from.x, target.y - from.y)
+        let speed = max(1, hypot(velocity.dx, velocity.dy))
+        let duration = min(0.35, max(0.12, distance / speed))
+        log.info("feedback button flung off the \(edge.rawValue, privacy: .public) edge at \(Int(speed), privacy: .public) pt/s")
+        controller.entrancePending = false
+        bounceOrigin = nil
+        dragStart = nil
+        var start = Transaction()
+        start.disablesAnimations = true
+        withTransaction(start) {
+            flingOrigin = from
+            dragOrigin = nil
+        }
+        withAnimation(.easeOut(duration: duration)) {
+            flingOrigin = target
+        } completion: {
+            controller.hide()
+            flingOrigin = nil
+        }
+        return true
+    }
+
+    private func drag(area: CGRect, rest: CGPoint, screen: CGRect) -> some Gesture {
         DragGesture(minimumDistance: 4, coordinateSpace: .global)
             .onChanged { value in
                 let start = dragStart ?? bounceOrigin ?? rest
@@ -326,6 +375,7 @@ struct FloatingFeedbackButton: View {
             }
             .onEnded { value in
                 let released = dragOrigin ?? rest
+                if fling(from: released, velocity: CGVector(dx: value.velocity.width, dy: value.velocity.height), screen: screen) { return }
                 let placement = FloatingButtonLayout.drop(in: area, button: buttonSize, origin: released, velocityX: value.velocity.width)
                 controller.place(placement)
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.72)) { dragOrigin = nil }

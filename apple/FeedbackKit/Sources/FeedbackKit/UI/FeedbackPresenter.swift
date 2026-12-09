@@ -6,15 +6,25 @@ import UIKit
 @MainActor
 enum WindowCapture {
     /// The app's own window to capture: the key window, never the floating
-    /// button's or the sheet's.
+    /// button's, the sheet's or Feedback settings'.
     static func appWindow() -> UIWindow? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return nil }
         let candidates = [scene.keyWindow].compactMap { $0 } + scene.windows.filter { !$0.isHidden && $0.windowLevel == .normal }
-        return candidates.first { !($0 is PassthroughWindow) && !Feedback.presenter.owns($0) }
+        return candidates.first { !isOurs($0) }
     }
 
+    /// FeedbackKit's own windows, which no capture may draw.
+    static func isOurs(_ window: UIWindow) -> Bool {
+        window is PassthroughWindow || Feedback.presenter.owns(window) || FeedbackSettingsPresenter.shared.owns(window)
+    }
+
+    /// Draws `window` alone. `drawHierarchy` renders that window's own views,
+    /// never the windows above it, so the floating button (its own
+    /// `PassthroughWindow`), its menu and badge are never in the image,
+    /// wherever they are: resting, dragged, flying off, or mid-entrance.
     static func capture(_ window: UIWindow) -> UIImage {
+        assert(!isOurs(window), "FeedbackKit never captures its own windows")
         let format = UIGraphicsImageRendererFormat(for: window.traitCollection)
         format.scale = window.traitCollection.displayScale
         format.opaque = true

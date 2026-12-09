@@ -59,6 +59,8 @@ final class FeedbackSettingsPresenter: NSObject, UIAdaptivePresentationControlle
 
     var isPresenting: Bool { window != nil }
 
+    func owns(_ candidate: UIWindow) -> Bool { candidate === window }
+
     func present(config: Feedback.Configuration) {
         guard window == nil else { return }
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }

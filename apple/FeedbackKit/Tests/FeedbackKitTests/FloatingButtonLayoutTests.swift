@@ -7,18 +7,36 @@ import Testing
     let button: CGFloat = 56
 
     @Test func restsAgainstAnEdgeAtItsFraction() {
-        let rest = FloatingButtonLayout.origin(in: area, button: button, placement: .default)
+        let rest = FloatingButtonLayout.origin(in: area, button: button, placement: .init(side: .right, fraction: 2.0 / 3.0))
         #expect(rest.x == 328)
         #expect(abs(rest.y - (40 + 664 * 2 / 3)) < 1e-9)
         #expect(FloatingButtonLayout.origin(in: area, button: button, placement: .init(side: .left, fraction: 0)) == CGPoint(x: 16, y: 40))
         #expect(FloatingButtonLayout.origin(in: area, button: button, placement: .init(side: .left, fraction: 1.5)) == CGPoint(x: 16, y: 704))
     }
 
-    @Test func dropsOnTheNearerEdge() {
+    @Test func firstRestsInTheBottomLeftCorner() {
+        #expect(FloatingButtonLayout.Placement.default == .init(side: .left, fraction: 1))
+        #expect(FloatingButtonLayout.origin(in: area, button: button, placement: .default) == CGPoint(x: 16, y: 704))
+    }
+
+    @Test func dropsOnTheLeftUnlessPastTwoThirds() {
         let left = FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 100, y: 372))
         #expect(left.side == .left)
         #expect(abs(left.fraction - 0.5) < 1e-9)
-        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 220, y: 372)).side == .right)
+        // Past the middle but short of two thirds (centre 16 + 368 * 2/3 = 261.33): still the left.
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 220, y: 372)).side == .left)
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 233, y: 372)).side == .left)
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 234, y: 372)).side == .right)
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 300, y: 372)).side == .right)
+    }
+
+    @Test func aDropInTheBottomQuarterGoesToTheBottom() {
+        // Travel 664 from y 40: a quarter from the bottom is y 538.
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 16, y: 538)).fraction == 1)
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 328, y: 650)) == .init(side: .right, fraction: 1))
+        let above = FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 16, y: 537))
+        #expect(abs(above.fraction - 497.0 / 664) < 1e-9)
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 16, y: 40)).fraction == 0)
     }
 
     @Test func aFlingWinsOverTheNearerEdge() {
@@ -29,6 +47,50 @@ import Testing
 
     @Test func dropsOffscreenComeBackInside() {
         #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: -200, y: 2000)) == .init(side: .left, fraction: 1))
+    }
+
+    let screen = CGRect(x: 0, y: 0, width: 400, height: 800)
+
+    @Test func aThrowOffAnyEdgeTakesTheButtonAway() {
+        let middle = CGPoint(x: 200, y: 400)
+        #expect(FloatingButtonLayout.flingExit(center: middle, velocity: CGVector(dx: -2000, dy: 0), bounds: screen) == .left)
+        #expect(FloatingButtonLayout.flingExit(center: middle, velocity: CGVector(dx: 2000, dy: 100), bounds: screen) == .right)
+        #expect(FloatingButtonLayout.flingExit(center: CGPoint(x: 200, y: 150), velocity: CGVector(dx: 0, dy: -1800), bounds: screen) == .top)
+        #expect(FloatingButtonLayout.flingExit(center: CGPoint(x: 200, y: 650), velocity: CGVector(dx: 300, dy: 1800), bounds: screen) == .bottom)
+    }
+
+    @Test func aDiagonalThrowLeavesByTheEdgeItReachesFirst() {
+        // Near the right edge, thrown up and right: it crosses the right edge long before the top.
+        #expect(FloatingButtonLayout.flingExit(center: CGPoint(x: 360, y: 400), velocity: CGVector(dx: 1200, dy: -1200), bounds: screen) == .right)
+        #expect(FloatingButtonLayout.flingExit(center: CGPoint(x: 200, y: 60), velocity: CGVector(dx: 1200, dy: -1200), bounds: screen) == .top)
+    }
+
+    @Test func aSlowDragThatEndsAtAnEdgeStays() {
+        // Right against the edge, but moving slowly: it settles.
+        #expect(FloatingButtonLayout.flingExit(center: CGPoint(x: 372, y: 400), velocity: CGVector(dx: 600, dy: 0), bounds: screen) == nil)
+        #expect(FloatingButtonLayout.flingExit(center: CGPoint(x: 28, y: 780), velocity: CGVector(dx: -900, dy: 900), bounds: screen) == nil)
+        #expect(FloatingButtonLayout.flingExit(center: CGPoint(x: 372, y: 400), velocity: .zero, bounds: screen) == nil)
+    }
+
+    @Test func aFastThrowThatStaysOnScreenSettles() {
+        // From the left edge across the screen: the projection lands inside, so it moves sides instead.
+        #expect(FloatingButtonLayout.flingExit(center: CGPoint(x: 40, y: 400), velocity: CGVector(dx: 1600, dy: 0), bounds: screen) == nil)
+        #expect(FloatingButtonLayout.drop(in: area, button: button, origin: CGPoint(x: 16, y: 372), velocityX: 1600).side == .right)
+        // A fast drag along an edge stays too.
+        #expect(FloatingButtonLayout.flingExit(center: CGPoint(x: 372, y: 100), velocity: CGVector(dx: 0, dy: 1700), bounds: screen) == nil)
+    }
+
+    @Test func theThrownButtonEndsWhollyOffScreenOnItsLine() {
+        let origin = CGPoint(x: 172, y: 372)
+        let left = FloatingButtonLayout.flingTarget(origin: origin, velocity: CGVector(dx: -2000, dy: -500), bounds: screen, button: button, edge: .left)
+        #expect(left.x <= -button)
+        #expect(abs((left.y - origin.y) / (left.x - origin.x) - 0.25) < 1e-9)
+        let right = FloatingButtonLayout.flingTarget(origin: origin, velocity: CGVector(dx: 2000, dy: 0), bounds: screen, button: button, edge: .right)
+        #expect(right.x >= 400 && right.x < 400.001 && right.y == 372)
+        let top = FloatingButtonLayout.flingTarget(origin: origin, velocity: CGVector(dx: 0, dy: -2000), bounds: screen, button: button, edge: .top)
+        #expect(top.y <= -button && top.x == origin.x)
+        let bottom = FloatingButtonLayout.flingTarget(origin: origin, velocity: CGVector(dx: 0, dy: 2000), bounds: screen, button: button, edge: .bottom)
+        #expect(bottom.y >= 800)
     }
 
     @Test func theMenuGrowsFromTheButton() {
@@ -90,8 +152,8 @@ private struct SplitMix: RandomNumberGenerator {
         #expect(entrance.bounces >= 3)
         #expect(entrance.position.y == area.maxY - button)
         #expect(entrance.placement.fraction == 1)
-        #expect(entrance.position.x == area.maxX - button)
-        #expect(entrance.placement.side == .right)
+        #expect(entrance.position.x == area.minX)
+        #expect(entrance.placement == .default)
     }
 
     @Test func aLongFrameDoesNotTunnelThroughAWall() {

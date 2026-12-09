@@ -45,7 +45,13 @@ import kotlin.math.sin
  *   menu, or the sheet on the screenshots (Send feedback). Without it the
  *   button shows with its count.
  *
- * Every capture added to Feedback.screenshots is written to the app's cache as shake.png.
+ * - feedback_place=<left|right>:<fraction>: puts the floating button against that edge,
+ *   that far down, as a drag dropped there would, 5 s after launch (once the entrance has settled).
+ * - feedback_fling=<dx>,<dy>@<seconds>: after that long, releases the button with that
+ *   velocity (dp/s) as a throw would: off the screen and hidden if it's a throw past an edge.
+ *
+ * Every capture added to Feedback.screenshots is written to the app's cache as shake.png,
+ * and as shake-<n>.png, numbered from 1 in the order they were added.
  */
 object DebugHooks {
     private const val TAG = "FeedbackDemo"
@@ -60,7 +66,30 @@ object DebugHooks {
         }
         extra("feedback_corner")?.toFloatOrNull()?.let { Feedback.screenCornerRadius = it }
         extra("feedback_tab")?.let { name -> DemoTab.entries.firstOrNull { it.route == name }?.let(selectTab) }
-        Feedback.onShakeScreenshot = { shot -> save(activity, "shake.png", shot.bitmap) }
+        var captures = 0
+        Feedback.onShakeScreenshot = { shot ->
+            captures++
+            save(activity, "shake.png", shot.bitmap)
+            save(activity, "shake-$captures.png", shot.bitmap)
+        }
+        extra("feedback_place")?.let { place ->
+            val parts = place.split(":")
+            // After the button is shown and its entrance has settled, which place it themselves.
+            Handler(Looper.getMainLooper()).postDelayed({
+                Feedback.placeButton(parts[0], parts.getOrNull(1)?.toDoubleOrNull() ?: 0.5)
+            }, 5000)
+        }
+        extra("feedback_fling")?.let { fling ->
+            val parts = fling.split("@")
+            val velocity = parts[0].split(",").mapNotNull { it.toFloatOrNull() }
+            val delay = parts.getOrNull(1)?.toDoubleOrNull() ?: 4.0
+            if (velocity.size == 2) {
+                Handler(Looper.getMainLooper()).postDelayed({
+                    Log.i(TAG, "hooks fling ${velocity[0]},${velocity[1]}")
+                    Feedback.flingButton(velocity[0], velocity[1])
+                }, (delay * 1000).toLong())
+            }
+        }
         extra("feedback_capture")?.toDoubleOrNull()?.let { seconds ->
             Handler(Looper.getMainLooper()).postDelayed({
                 Feedback.captureScreen { bitmap -> bitmap?.let { save(activity, "capture.png", it) } }
