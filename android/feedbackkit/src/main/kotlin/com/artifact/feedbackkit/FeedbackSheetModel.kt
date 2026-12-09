@@ -75,8 +75,19 @@ internal class FeedbackSheetModel(
         return result
     }
 
-    /** The tray's screenshots, one per draft page. */
-    val shots: List<FeedbackShakeScreenshot> get() = tray.items
+    /**
+     * The tray's screenshots, one per draft page. Once the tray is emptied
+     * (closed, discarded, sent), the last ones stay: the sheet still draws
+     * them while it goes away and on the sent step.
+     */
+    val shots: List<FeedbackShakeScreenshot>
+        get() {
+            val items = tray.items
+            if (items.isEmpty()) return lastShots
+            if (items != lastShots) lastShots = items.toList()
+            return items
+        }
+    private var lastShots: List<FeedbackShakeScreenshot> = tray.items.toList()
 
     /** The selected screenshot. */
     val screenshot: Bitmap get() = shots[draft.selected.coerceIn(0, shots.size - 1)].bitmap
