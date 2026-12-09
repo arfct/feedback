@@ -32,7 +32,13 @@ import SwiftUI
 ///   menu, or the sheet on the screenshots (Send feedback). Without it the
 ///   button shows with its count, its menu closed after the entrance.
 ///
-/// Every capture added to Feedback.screenshots is written to the app's Caches as shake.png.
+/// - FEEDBACK_PLACE=<left|right>:<fraction>: puts the floating button against that edge,
+///   that far down, as a drag dropped there would, 5 s after launch (once the entrance has settled).
+/// - FEEDBACK_FLING=<dx>,<dy>@<seconds>: after that long, releases the button with that
+///   velocity (pt/s) as a throw would: off the screen and hidden if it's a throw past an edge.
+///
+/// Every capture added to Feedback.screenshots is written to the app's Caches as shake.png,
+/// and as shake-<n>.png, numbered from 1 in the order they were added.
 @MainActor
 enum DebugHooks {
     static let env = ProcessInfo.processInfo.environment
@@ -54,7 +60,32 @@ enum DebugHooks {
                 scene.windows.forEach { $0.overrideUserInterfaceStyle = .dark }
             }
         }
-        Feedback.onShakeScreenshot = { save("shake.png", $0.image) }
+        var captures = 0
+        Feedback.onShakeScreenshot = {
+            captures += 1
+            save("shake.png", $0.image)
+            save("shake-\(captures).png", $0.image)
+        }
+        if let place = env["FEEDBACK_PLACE"] {
+            let parts = place.split(separator: ":")
+            // After the button is shown and its entrance has settled, which place it themselves.
+            Task {
+                try? await Task.sleep(for: .seconds(5))
+                Feedback.placeButton(side: String(parts.first ?? "right"), fraction: parts.count > 1 ? Double(parts[1]) ?? 0.5 : 0.5)
+            }
+        }
+        if let fling = env["FEEDBACK_FLING"] {
+            let parts = fling.split(separator: "@")
+            let velocity = parts[0].split(separator: ",").compactMap { Double($0) }
+            let delay = parts.count > 1 ? Double(parts[1]) ?? 4 : 4
+            if velocity.count == 2 {
+                Task {
+                    try? await Task.sleep(for: .seconds(delay))
+                    demoLog.info("hooks fling \(velocity[0], privacy: .public),\(velocity[1], privacy: .public)")
+                    Feedback.flingButton(dx: velocity[0], dy: velocity[1])
+                }
+            }
+        }
         if let seconds = env["FEEDBACK_CAPTURE"].flatMap(Double.init) {
             Task {
                 try? await Task.sleep(for: .seconds(seconds))
