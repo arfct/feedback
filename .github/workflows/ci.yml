@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Danvers, the org's self-hosted Mac: GitHub-hosted minutes are metered.
+    runs-on: [self-hosted, macOS, ARM64]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
