@@ -11,6 +11,7 @@ import { productSettings, findProduct } from "./products";
 import { handleReview, MAX_SCREENSHOTS } from "./review";
 import { handleReport } from "./reports";
 import { retryDeliveries } from "./destinations";
+import { routeAgent } from "./mcp/server";
 import { releaseExpiredClaims, sweepReportAttachments } from "./store";
 import { handleKeys } from "./v2/keys";
 import { handlePostReport, handleReadReports, serveSchema } from "./v2/reports";
@@ -57,6 +58,9 @@ export function githubStub(env: Env, request: Request): string | null {
 async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const key = `${request.method} ${url.pathname}`;
+  // agent-mcp: POST /mcp and GET /v2/reports/<id>.md, ahead of the /v2/reports routes.
+  const agent = routeAgent(request, env);
+  if (agent) return agent;
   if (url.pathname === "/v1/studio" || url.pathname.startsWith("/v1/studio/")) return handleStudio(request, env);
   if (url.pathname === "/v1/inbox" || url.pathname.startsWith("/v1/inbox/")) return handleInbox(request, env);
   if (key === "POST /v2/reports") return handlePostReport(request, env, ctx);
@@ -118,7 +122,10 @@ export default {
     useGitHubStub(null);
     // Every 5 minutes: due delivery retries and expired claims. Daily: the retention sweeps too.
     ctx.waitUntil(retryDeliveries(env, controller.scheduledTime).then(() => undefined));
-    ctx.waitUntil(releaseExpiredClaims(env, controller.scheduledTime).then(() => undefined));
+    // agent-mcp: a stopped agent does not hold a report past its lease.
+    ctx.waitUntil(releaseExpiredClaims(env, controller.scheduledTime).then((ids) => {
+      if (ids.length) console.log(JSON.stringify({ event: "leases_released", count: ids.length }));
+    }));
     if (controller.cron !== "*/5 * * * *") {
       ctx.waitUntil(sweep(env).then(() => undefined));
       ctx.waitUntil(sweepReportAttachments(env, controller.scheduledTime).then(() => undefined));
