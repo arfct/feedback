@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proof: brand direction for arfct/feedback</title>
+<style>
+@font-face { font-family: "Newsreader"; src: url(../fonts/newsreader.woff2) format("woff2"); font-weight: 200 800; font-style: normal; }
+@font-face { font-family: "Newsreader"; src: url(../fonts/newsreader-italic.woff2) format("woff2"); font-weight: 200 800; font-style: italic; }
+@font-face { font-family: "Caveat"; src: url(../fonts/caveat.woff2) format("woff2"); font-weight: 400 700; }
+@font-face { font-family: "IBM Plex Mono"; src: url(../fonts/plex-mono-400.woff2) format("woff2"); font-weight: 400; }
+@font-face { font-family: "IBM Plex Mono"; src: url(../fonts/plex-mono-500.woff2) format("woff2"); font-weight: 500; }
+:root {
+  --paper: #F6F1E7; --sheet: #FFFDF8; --ink: #191714; --grey: #6B655C; --rule: #CFC6B4; --red: #E5372B; --blue: #2B50D8; --green: #1E7A4C;
+  --serif: "Newsreader", "Iowan Old Style", Georgia, serif; --hand: "Caveat", "Bradley Hand", cursive; --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; font-family: var(--serif); color: var(--ink); font-size: 19px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, figure { margin: 0; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 48px; }
+.label { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--grey); display: flex; gap: 14px; align-items: center; }
+.label b { color: var(--ink); font-weight: 500; }
+.label::after { content: ""; flex: 1; border-top: 1px solid var(--rule); }
+.hand { font-family: var(--hand); color: var(--red); font-weight: 600; }
+
+/* crop marks on every sheet */
+.crop { position: relative; }
+.crop::before, .crop::after { content: ""; position: absolute; width: 22px; height: 22px; pointer-events: none; }
+.crop::before { left: -30px; top: -30px; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.crop::after { right: -30px; bottom: -30px; border-left: 1px solid var(--ink); border-top: 1px solid var(--ink); }
+
+.slug { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; padding: 22px 0; border-bottom: 1px solid var(--ink); }
+.slug .wm { font-family: var(--serif); font-size: 30px; font-weight: 600; letter-spacing: -.02em; text-transform: none; display: flex; align-items: center; gap: 10px; }
+.reg { width: 22px; height: 22px; }
+.bars { display: flex; height: 14px; }
+.bars i { width: 26px; }
+
+.hero { padding: 84px 0 96px; display: grid; grid-template-columns: 1fr 300px; gap: 56px; align-items: end; }
+.hero h1 { font-size: 118px; line-height: .93; font-weight: 400; letter-spacing: -.035em; position: relative; }
+.hero h1 em { font-weight: 400; }
+.struck { position: relative; color: #8a8377; white-space: nowrap; }
+.struck::after { content: ""; position: absolute; left: -6px; right: -6px; top: 54%; height: 5px; background: var(--red); transform: rotate(-2.2deg); border-radius: 3px; }
+.ins { position: absolute; font-family: var(--hand); color: var(--red); font-weight: 600; letter-spacing: 0; line-height: 1; }
+.hero .sub { font-size: 25px; line-height: 1.38; max-width: 29em; margin-top: 40px; }
+.hero .cta { margin-top: 36px; display: flex; gap: 14px; align-items: center; }
+.btn { font-family: var(--serif); font-size: 19px; font-weight: 500; padding: 13px 24px; border: 1.5px solid var(--ink); border-radius: 3px; display: inline-flex; align-items: center; gap: 10px; background: var(--sheet); }
+.btn.primary { background: var(--ink); color: var(--paper); }
+.margin { font-family: var(--hand); color: var(--red); font-size: 30px; line-height: 1.1; font-weight: 600; border-left: 2px solid var(--red); padding: 4px 0 4px 18px; transform: rotate(-1.5deg); }
+.margin small { display: block; font-family: var(--mono); color: var(--grey); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; margin-top: 12px; font-weight: 400; }
+
+section { padding: 96px 0 0; }
+h2 { font-size: 60px; line-height: 1; font-weight: 400; letter-spacing: -.025em; margin-top: 28px; max-width: 17em; }
+.note { font-size: 19px; max-width: 37em; margin-top: 16px; color: #3d3932; }
+.cols { display: grid; gap: 28px; margin-top: 40px; }
+
+.marks { grid-template-columns: 1fr 1.5fr 1fr; }
+.tile { min-height: 300px; display: grid; place-items: center; position: relative; border: 1px solid var(--ink); background: var(--sheet); }
+.tile small { position: absolute; left: 16px; bottom: 12px; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--grey); }
+.tile.dark { background: var(--ink); } .tile.dark small { color: #a59f93; }
+.tile.red { background: var(--red); border-color: var(--red); } .tile.red small { color: #fff; opacity: .85; }
+.icon { width: 168px; height: 168px; border-radius: 38px; background: var(--paper); display: grid; place-items: center; }
+.bigwm { font-size: 128px; font-weight: 600; letter-spacing: -.035em; line-height: 1; display: flex; align-items: flex-start; }
+.bigwm sup { font-family: var(--mono); font-size: 24px; font-weight: 500; letter-spacing: 0; color: var(--red); margin: 14px 0 0 8px; }
+
+.swatches { grid-template-columns: repeat(7, 1fr); gap: 0; border: 1px solid var(--ink); }
+.sw { height: 250px; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end; font-family: var(--mono); font-size: 12px; line-height: 1.5; }
+.sw b { font-family: var(--serif); font-size: 22px; font-weight: 500; display: block; }
+
+.type { grid-template-columns: 1.35fr 1fr; }
+.spec { background: var(--sheet); border: 1px solid var(--ink); padding: 36px 40px 30px; }
+.spec .big { font-size: 170px; line-height: .9; letter-spacing: -.04em; white-space: nowrap; }
+.spec .row { display: flex; gap: 26px; font-size: 30px; margin-top: 20px; flex-wrap: wrap; }
+.spec p.body { margin-top: 20px; max-width: 31em; font-size: 20px; }
+.spec .meta { font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--grey); margin-top: 24px; }
+.stack { display: grid; gap: 28px; min-width: 0; } .type > * { min-width: 0; }
+.spec.h .big { white-space: normal; font-family: var(--hand); color: var(--red); font-size: 84px; font-weight: 600; letter-spacing: 0; line-height: 1; }
+.spec.m pre { font-family: var(--mono); font-size: 15px; line-height: 1.7; margin: 0; }
+.spec.m pre b { color: var(--red); font-weight: 500; }
+
+.stage { grid-template-columns: 1.65fr 1fr; align-items: start; }
+.surface { position: relative; border: 1px solid var(--ink); background: #fff; font-family: -apple-system, system-ui, sans-serif; font-size: 14px; color: #222; overflow: hidden; }
+.chrome { height: 38px; background: #ebe9e4; display: flex; align-items: center; gap: 7px; padding: 0 14px; border-bottom: 1px solid #d5d2ca; }
+.chrome i { width: 11px; height: 11px; border-radius: 50%; background: #c9c5ba; }
+.chrome span { margin-left: 16px; background: #fff; border-radius: 6px; padding: 4px 14px; font-size: 12px; color: #666; flex: 1; max-width: 420px; }
+.app { padding: 28px 36px 150px; }
+.app h4 { font: 600 22px/1.2 -apple-system, system-ui, sans-serif; margin: 0 0 4px; }
+.app .who { color: #777; font-size: 13px; }
+.app table { width: 100%; border-collapse: collapse; margin-top: 20px; font-variant-numeric: tabular-nums; }
+.app th, .app td { text-align: left; padding: 11px 12px; border-bottom: 1px solid #eee; }
+.app th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #888; }
+.app .run { margin-top: 22px; display: inline-block; padding: 10px 18px; border-radius: 8px; background: #d9d9d9; color: #888; font-weight: 600; }
+.ov { position: absolute; inset: 38px 0 0; }
+.ov svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mark { position: absolute; font-family: var(--hand); font-weight: 600; color: var(--red); font-size: 27px; line-height: 1.05; }
+.mark small { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; color: var(--grey); text-transform: uppercase; font-weight: 400; margin-top: 4px; }
+.tools { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--sheet); border: 1.5px solid var(--ink); border-radius: 4px; padding: 5px; display: flex; gap: 2px; font-family: var(--serif); font-size: 16px; white-space: nowrap; box-shadow: 4px 4px 0 var(--ink); }
+.tools span { padding: 6px 13px; border-radius: 2px; display: flex; gap: 7px; align-items: center; }
+.tools span i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.tools .on { background: var(--ink); color: var(--paper); }
+.tools .send { background: var(--red); color: #fff; font-weight: 500; }
+
+.slip { background: var(--sheet); border: 1px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); }
+.slip header { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--ink); font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+.slip .in { padding: 24px 22px 22px; position: relative; }
+.slip h3 { font-size: 36px; font-weight: 400; line-height: 1.04; letter-spacing: -.02em; }
+.slip p { margin-top: 12px; font-size: 17.5px; line-height: 1.4; }
+.diff { margin-top: 16px; font-family: var(--mono); font-size: 13.5px; border: 1px solid var(--rule); }
+.diff div { padding: 8px 12px; }
+.diff .o { background: #fbe9e6; text-decoration: line-through; text-decoration-color: var(--red); color: #7a2a23; }
+.diff .n { background: #e6f2ea; color: #14553a; }
+.acts { display: flex; gap: 10px; margin-top: 20px; }
+.acts .btn { flex: 1; justify-content: center; font-size: 18px; padding: 12px 8px; }
+.acts .ok { background: var(--green); border-color: var(--green); color: #fff; }
+.stamp { position: absolute; right: 16px; top: 14px; border: 2.5px solid var(--green); color: var(--green); border-radius: 50%; width: 92px; height: 92px; display: grid; place-items: center; text-align: center; font-family: var(--mono); font-weight: 500; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; line-height: 1.3; transform: rotate(12deg); opacity: .9; }
+.stamp b { font-family: var(--serif); font-style: italic; font-size: 22px; letter-spacing: 0; text-transform: none; display: block; font-weight: 500; }
+.log { margin-top: 26px; font-size: 16px; }
+.log div { display: grid; grid-template-columns: 100px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.log b { font-family: var(--mono); font-weight: 400; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--grey); padding-top: 4px; }
+
+.vocab { margin-top: 40px; border-top: 1px solid var(--ink); border-left: 1px solid var(--ink); display: grid; grid-template-columns: repeat(4, 1fr); background: var(--sheet); }
+.vocab div { padding: 22px 22px 24px; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); position: relative; }
+.vocab s { font-size: 21px; color: #8a8377; text-decoration-color: var(--red); text-decoration-thickness: 2px; }
+.vocab b { display: block; font-family: var(--hand); color: var(--red); font-size: 46px; line-height: 1; font-weight: 600; margin-top: 2px; transform: rotate(-1.5deg); transform-origin: left; }
+.vocab span { display: block; font-size: 15.5px; line-height: 1.35; margin-top: 10px; color: #3d3932; }
+
+.motion { grid-template-columns: repeat(4, 1fr); }
+.mo { border: 1px solid var(--ink); background: var(--sheet); padding: 20px 22px 22px; }
+.mo svg { width: 100%; height: 96px; display: block; margin-bottom: 12px; }
+.mo b { font-weight: 600; font-size: 21px; display: block; }
+.mo span { font-size: 15.5px; line-height: 1.35; color: #3d3932; display: block; margin-top: 4px; }
+footer { margin-top: 96px; padding: 22px 0 40px; border-top: 1px solid var(--ink); font-family: var(--mono); font-size: 12px; letter-spacing: .06em; color: var(--grey); display: flex; justify-content: space-between; align-items: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="slug">
+    <span class="wm"><svg class="reg" viewBox="0 0 22 22"><circle cx="11" cy="11" r="6.5" fill="none" stroke="#191714" stroke-width="1.3"/><path d="M11 0v22M0 11h22" stroke="#191714" stroke-width="1.3"/></svg>Proof</span>
+    <span>Analytical Engine · proof 12 · pulled 19 Dec 09:41</span>
+    <span class="bars"><i style="background:#191714"></i><i style="background:#E5372B"></i><i style="background:#2B50D8"></i><i style="background:#1E7A4C"></i><i style="background:#CFC6B4"></i></span>
+  </div>
+
+  <div class="hero">
+    <div>
+      <p class="label"><b>Direction 1</b> Proof, by Artifact</p>
+      <h1 style="margin-top:36px">Mark it up.<br>
+        <span class="struck">File a bug.</span><br>
+        <em>Read the next proof.</em>
+        <span class="ins" style="font-size:48px; left:478px; top:128px; transform:rotate(-5deg)">delete</span>
+        <svg style="position:absolute; left:416px; top:132px; width:62px; height:54px" viewBox="0 0 70 60"><path d="M4 48 C22 44 30 22 28 12 C26 2 12 8 18 22 C24 36 48 30 66 14" fill="none" stroke="#E5372B" stroke-width="3" stroke-linecap="round"/></svg>
+      </h1>
+      <p class="sub">Every build is a proof. People mark it where it is wrong, a coding agent sets the correction, and the people who marked it read the next proof and pass it.</p>
+      <div class="cta"><span class="btn primary">Pull your first proof</span><span class="btn">Give an agent the marks</span></div>
+    </div>
+    <div class="margin">Who reads the second proof? The person who marked the first.<small>Marginal note · A. A. L.</small></div>
+  </div>
+</div>
+
+<div class="wrap">
+<section style="padding-top:0">
+  <p class="label"><b>A</b> The mark</p>
+  <h2>A caret: the reader's sign for <em>something goes here.</em></h2>
+  <p class="note">The red caret is the icon, the capture cursor and the bullet in every list. The wordmark carries the proof number as a superscript, so the logo is different on every build.</p>
+  <div class="cols marks">
+    <div class="tile dark"><div class="icon"><svg width="112" height="112" viewBox="0 0 112 112"><path d="M20 40h72M20 60h30M72 60h20" stroke="#191714" stroke-width="5" stroke-linecap="round"/><path d="M42 96 L61 58 L80 96" fill="none" stroke="#E5372B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></div><small>App icon</small></div>
+    <div class="tile"><div class="bigwm">Proof<sup>12</sup></div><small>Wordmark, Newsreader Semibold, with the live proof number</small></div>
+    <div class="tile red"><svg width="150" height="150" viewBox="0 0 112 112"><path d="M30 92 L56 30 L82 92" fill="none" stroke="#FFFDF8" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg><small>Caret alone</small></div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>B</b> Palette</p>
+  <h2>Paper, ink and three pencils.</h2>
+  <div class="cols swatches">
+    <div class="sw" style="background:#191714;color:#F6F1E7"><b>Press ink</b>#191714</div>
+    <div class="sw" style="background:#F6F1E7"><b>Proof paper</b>#F6F1E7</div>
+    <div class="sw" style="background:#FFFDF8"><b>Sheet</b>#FFFDF8</div>
+    <div class="sw" style="background:#CFC6B4"><b>Rule</b>#CFC6B4</div>
+    <div class="sw" style="background:#E5372B;color:#fff"><b>Reader's red</b>#E5372B<br>people's marks</div>
+    <div class="sw" style="background:#2B50D8;color:#fff"><b>Compositor's blue</b>#2B50D8<br>agents' marks</div>
+    <div class="sw" style="background:#1E7A4C;color:#fff"><b>Pass green</b>#1E7A4C<br>"Good to print"</div>
+  </div>
+  <p class="note">The colour says who is speaking. Red is always a person. Blue is always an agent. Green appears once per mark, when its author passes it. Margin grey #6B655C is for captions.</p>
+</section>
+
+<section>
+  <p class="label"><b>C</b> Type</p>
+  <h2>A text face for the page, a pencil for the marks.</h2>
+  <div class="cols type">
+    <div class="spec">
+      <div class="big">Proof <em>12</em></div>
+      <div class="row"><span style="font-weight:300">Light</span><span>Regular</span><span style="font-weight:500">Medium</span><span style="font-weight:700">Bold</span><span style="font-style:italic">Italic</span></div>
+      <p class="body">Ada Lovelace marked the seventh row of the table. The compositor set the correction, and proof 13 was pulled eleven minutes later.</p>
+      <p class="meta">Newsreader · Production Type · SIL Open Font License 1.1 · display and text</p>
+    </div>
+    <div class="stack">
+      <div class="spec h"><div class="big">stet. good to print</div><p class="meta">Caveat · Impallari Type · SIL OFL 1.1 · people's marks only, never UI chrome</p></div>
+      <div class="spec m"><pre>proof      <b>12</b> → 13
+mark 1     td.result, row "B7"
+set        src/bernoulli.ts:42
+passed by  A. Lovelace</pre><p class="meta">IBM Plex Mono · IBM · SIL OFL 1.1 · slug lines, data, code</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>D</b> In the capture overlay</p>
+  <h2>The screen becomes a proof you can write on.</h2>
+  <div class="cols stage">
+    <div class="surface">
+      <div class="chrome"><i></i><i></i><i></i><span>engine.example/notes/g</span></div>
+      <div class="app">
+        <h4>Note G · Numbers of Bernoulli</h4>
+        <div class="who">Analytical Engine · operation cards loaded · proof 12</div>
+        <table>
+          <tr><th>Index</th><th>Operation cards</th><th>Result</th><th>Status</th></tr>
+          <tr><td>B1</td><td>3</td><td>1/6</td><td>Printed</td></tr>
+          <tr><td>B3</td><td>9</td><td>−1/30</td><td>Printed</td></tr>
+          <tr><td>B5</td><td>17</td><td>1/42</td><td>Printed</td></tr>
+          <tr><td>B7</td><td>25</td><td>1/30</td><td>Printed</td></tr>
+        </table>
+        <span class="run">Run the cards</span>
+      </div>
+      <div class="ov">
+        <svg viewBox="0 0 700 520" preserveAspectRatio="none">
+          <ellipse cx="435" cy="290" rx="46" ry="19" fill="none" stroke="#E5372B" stroke-width="2.6" transform="rotate(-4 435 290)"/>
+          <path d="M474 302 C492 312 500 322 506 336" fill="none" stroke="#E5372B" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M26 378 C70 366 130 372 172 368 M30 386 C80 376 130 384 170 378" fill="none" stroke="#E5372B" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M176 374 C200 380 214 392 222 410" fill="none" stroke="#E5372B" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+        <div class="mark" style="left:470px; top:340px; transform:rotate(-3deg)">−1/30! sign is wrong<small>Mark 1 · td.result</small></div>
+        <div class="mark" style="left:196px; top:404px; transform:rotate(-2deg)">why is this grey?<small>Mark 2 · button.run</small></div>
+      </div>
+      <div class="tools"><span class="on"><i style="background:#E5372B"></i>Mark</span><span>Circle</span><span>Strike</span><span>Cover</span><span>Add a sheet</span><span class="send">Return the proof</span></div>
+    </div>
+    <div>
+      <div class="slip">
+        <header><span>Proof 13 · revise</span><span>11 min</span></header>
+        <div class="in">
+          <div class="stamp"><span><b>Good</b>to print</span></div>
+          <h3 style="max-width:8.5em">Corrected in proof 13. Does it read right?</h3>
+          <p>You marked the B7 row on proof 12.</p>
+          <div class="diff"><div class="o">B7 · 25 · 1/30</div><div class="n">B7 · 25 · −1/30</div></div>
+          <div class="acts"><span class="btn ok">Good to print</span><span class="btn">Mark it again</span></div>
+        </div>
+      </div>
+      <div class="log">
+        <div><b>Reader</b><span>Ada Lovelace returned proof 12 with <span style="color:var(--red)">2 marks</span>.</span></div>
+        <div><b>Compositor</b><span><span style="color:var(--blue)">An agent set a correction</span> for mark 1. Mark 2 was queried: is the button meant to be off?</span></div>
+        <div><b>Editor</b><span>Charles Babbage approved the correction. Proof 13 was pulled.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>E</b> Vocabulary</p>
+  <h2>The old words, corrected.</h2>
+  <div class="vocab">
+    <div><s>Bug report</s><b>Marked proof</b><span>One reader's marks on one proof, with the page state attached.</span></div>
+    <div><s>Pin, annotation</s><b>Mark</b><span>One correction, drawn on the surface.</span></div>
+    <div><s>Iteration, build</s><b>Proof</b><span>Numbered. Proof 13 is the revise of proof 12.</span></div>
+    <div><s>Fix</s><b>Correction</b><span>A change set in answer to a mark.</span></div>
+    <div><s>Assignee, agent</s><b>Compositor</b><span>Sets corrections. In blue, always.</span></div>
+    <div><s>Reporter</s><b>Reader</b><span>Reads the proof. In red, always.</span></div>
+    <div><s>Verified</s><b>Good to print</b><span>Only the reader who made the mark can pass it.</span></div>
+    <div><s>Won't fix</s><b>Stet</b><span>"Let it stand." The marked thing was right. Said with a reason.</span></div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>F</b> Motion</p>
+  <h2>Everything moves the way a pencil or a press does.</h2>
+  <div class="cols motion">
+    <div class="mo"><svg viewBox="0 0 200 96"><path d="M20 56 C60 44 120 62 180 46" fill="none" stroke="#E5372B" stroke-width="4" stroke-linecap="round"/><text x="20" y="52" font-family="Newsreader, serif" font-size="30" fill="#8a8377">File a bug</text></svg><b>Strike</b><span>Deletions are struck in one 180 ms stroke, left to right, never faded.</span></div>
+    <div class="mo"><svg viewBox="0 0 200 96"><rect x="34" y="20" width="110" height="62" fill="#F6F1E7" stroke="#191714"/><rect x="46" y="12" width="110" height="62" fill="#FFFDF8" stroke="#191714"/><path d="M58 30h70M58 44h86M58 58h50" stroke="#CFC6B4" stroke-width="3"/><path d="M168 60 v-34 m-8 9 l8 -9 l8 9" fill="none" stroke="#191714" stroke-width="1.5"/></svg><b>Pull</b><span>A new proof slides up over the last one, like a sheet off the press.</span></div>
+    <div class="mo"><svg viewBox="0 0 200 96"><path d="M20 30h160M20 50h60M120 50h60M20 70h160" stroke="#CFC6B4" stroke-width="4"/><path d="M86 84 L100 44 L114 84" fill="none" stroke="#E5372B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Insert</b><span>The line opens by exactly the width of the correction, then the caret lifts away.</span></div>
+    <div class="mo"><svg viewBox="0 0 200 96"><circle cx="100" cy="48" r="34" fill="none" stroke="#1E7A4C" stroke-width="3" transform="rotate(12 100 48)"/><text x="100" y="45" text-anchor="middle" font-family="Newsreader, serif" font-style="italic" font-size="20" fill="#1E7A4C" transform="rotate(12 100 48)">Good</text><text x="100" y="61" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="8" letter-spacing="1.4" fill="#1E7A4C" transform="rotate(12 100 48)">TO PRINT</text></svg><b>Stamp</b><span>Passing a correction lands a stamp: 1.06 scale to 1, slightly off square, no bounce.</span></div>
+  </div>
+</section>
+
+<footer><span>Proof · brand exploration for arfct/feedback · 2026-12-19</span><span>Newsreader, Caveat and IBM Plex Mono are vendored under the SIL Open Font License 1.1</span><svg class="reg" viewBox="0 0 22 22"><circle cx="11" cy="11" r="6.5" fill="none" stroke="#191714" stroke-width="1.3"/><path d="M11 0v22M0 11h22" stroke="#191714" stroke-width="1.3"/></svg></footer>
+</div>
+</body>
+</html>

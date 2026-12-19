@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dailies: brand direction for arfct/feedback</title>
+<style>
+@font-face { font-family: "Barlow Condensed"; src: url(../fonts/barlow-condensed-600.woff2) format("woff2"); font-weight: 600; }
+@font-face { font-family: "Barlow Condensed"; src: url(../fonts/barlow-condensed-700.woff2) format("woff2"); font-weight: 700; }
+@font-face { font-family: "Barlow"; src: url(../fonts/barlow-400.woff2) format("woff2"); font-weight: 400; }
+@font-face { font-family: "Barlow"; src: url(../fonts/barlow-500.woff2) format("woff2"); font-weight: 500; }
+@font-face { font-family: "Barlow"; src: url(../fonts/barlow-600.woff2) format("woff2"); font-weight: 600; }
+@font-face { font-family: "JetBrains Mono"; src: url(../fonts/jetbrains-mono.woff2) format("woff2"); font-weight: 100 800; }
+:root {
+  --black: #0D0D0F; --booth: #18191D; --panel: #23252B; --line: #3A3D46; --white: #F4F1EA; --dim: #9A9CA6; --amber: #FFB200; --red: #FF3B30; --green: #37D67A;
+  --cond: "Barlow Condensed", "Arial Narrow", sans-serif; --sans: "Barlow", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--black); }
+body { margin: 0; font-family: var(--sans); color: var(--white); font-size: 18px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p { margin: 0; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 48px; }
+.label { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); display: flex; gap: 14px; align-items: center; }
+.label b { color: var(--amber); font-weight: 500; }
+.label::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.tc { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.bar { display: flex; justify-content: space-between; align-items: center; padding: 26px 0; font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.wm { font-family: var(--cond); font-weight: 700; font-size: 34px; letter-spacing: .02em; text-transform: uppercase; color: var(--white); display: flex; align-items: center; gap: 12px; line-height: 1; }
+.sticks { display: inline-block; width: 44px; height: 14px; background: repeating-linear-gradient(-60deg, var(--white) 0 7px, var(--black) 7px 14px); border: 1.5px solid var(--white); border-radius: 2px; transform: rotate(-9deg); transform-origin: left bottom; }
+.rec { display: inline-flex; align-items: center; gap: 8px; color: var(--white); }
+.rec i { width: 9px; height: 9px; border-radius: 50%; background: var(--red); box-shadow: 0 0 10px var(--red); }
+
+/* the screen: a projected frame with safe-area guides */
+.screen { position: relative; border: 1px solid var(--line); background: radial-gradient(120% 90% at 30% 20%, #2a2c33 0, var(--booth) 55%, #0f1012 100%); padding: 64px 64px 56px; overflow: hidden; }
+.screen::before { content: ""; position: absolute; inset: 22px; border: 1px solid rgba(244,241,234,.16); pointer-events: none; }
+.corner { position: absolute; width: 26px; height: 26px; border: 2px solid var(--white); }
+.corner.tl { left: 22px; top: 22px; border-right: 0; border-bottom: 0; } .corner.tr { right: 22px; top: 22px; border-left: 0; border-bottom: 0; }
+.corner.bl { left: 22px; bottom: 22px; border-right: 0; border-top: 0; } .corner.br { right: 22px; bottom: 22px; border-left: 0; border-top: 0; }
+.burn { position: absolute; font-family: var(--mono); font-size: 12px; letter-spacing: .1em; color: rgba(244,241,234,.6); text-transform: uppercase; }
+.hero { display: grid; grid-template-columns: 1.25fr .75fr; gap: 48px; align-items: center; position: relative; }
+.hero h1 { font-family: var(--cond); font-weight: 700; font-size: 168px; line-height: .86; text-transform: uppercase; letter-spacing: -.005em; }
+.hero h1 span { color: var(--amber); }
+.hero .sub { font-size: 23px; line-height: 1.4; max-width: 27em; margin-top: 30px; color: #dcd9d1; }
+.cta { display: flex; gap: 12px; margin-top: 32px; }
+.btn { white-space: nowrap; font-family: var(--cond); font-weight: 700; font-size: 20px; letter-spacing: .06em; text-transform: uppercase; padding: 12px 24px; border: 2px solid var(--white); color: var(--white); display: inline-flex; gap: 10px; align-items: center; }
+.btn.primary { background: var(--amber); border-color: var(--amber); color: var(--black); }
+
+/* slate */
+.slate { background: #111214; border: 2px solid var(--white); font-family: var(--cond); text-transform: uppercase; transform: rotate(2deg); box-shadow: 0 30px 60px rgba(0,0,0,.6); }
+.slate .clap { height: 40px; background: repeating-linear-gradient(-60deg, var(--white) 0 26px, #111214 26px 52px); border-bottom: 2px solid var(--white); }
+.slate .r { display: grid; border-bottom: 2px solid var(--white); }
+.slate .r:last-child { border-bottom: 0; }
+.slate .r > div { padding: 8px 14px 10px; border-right: 2px solid var(--white); }
+.slate .r > div:last-child { border-right: 0; }
+.slate small { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .16em; color: var(--dim); }
+.slate b { white-space: nowrap; font-weight: 600; font-size: 29px; line-height: 1.05; letter-spacing: .02em; display: block; }
+.slate .chalk { font-size: 68px; font-weight: 700; color: var(--amber); line-height: .95; }
+
+/* strip of takes */
+.strip { margin-top: 0; background: #060607; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 16px 0; overflow: hidden; }
+.strip .row { display: flex; gap: 10px; padding-left: 28px; width: 1700px; }
+.frame { width: 150px; flex: none; }
+.frame .im { height: 86px; background: var(--panel); border: 1px solid var(--line); position: relative; overflow: hidden; }
+.frame .im i { position: absolute; left: 12px; right: 12px; height: 5px; background: #3b3e47; border-radius: 2px; }
+.frame .cap { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: var(--dim); margin-top: 6px; text-transform: uppercase; }
+.frame.ng .im::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top right, transparent calc(50% - 1px), rgba(255,59,48,.8) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); }
+.frame.pr .im { border: 2px solid var(--green); } .frame.pr .cap b { color: var(--green); font-weight: 500; }
+.frame.up .im { border: 2px solid var(--amber); box-shadow: 0 0 24px rgba(255,178,0,.35); } .frame.up .cap b { color: var(--amber); font-weight: 500; }
+.frame.un { opacity: .35; }
+
+section { padding: 96px 0 0; }
+h2 { font-family: var(--cond); font-weight: 700; font-size: 76px; line-height: .92; text-transform: uppercase; margin-top: 26px; max-width: 14em; }
+h2 span { color: var(--amber); }
+.note { font-size: 18px; max-width: 38em; margin-top: 16px; color: #c9c7c0; }
+.cols { display: grid; gap: 24px; margin-top: 40px; }
+
+.marks { grid-template-columns: 1fr 1.5fr 1fr; }
+.tile { min-height: 300px; display: grid; place-items: center; position: relative; background: var(--booth); border: 1px solid var(--line); }
+.tile small { position: absolute; left: 16px; bottom: 12px; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.tile.w { background: var(--white); } .tile.w small { color: #6c6a64; }
+.tile.y { background: var(--amber); border-color: var(--amber); } .tile.y small { color: var(--black); }
+.icon { width: 168px; height: 168px; border-radius: 38px; background: var(--black); display: grid; place-items: center; box-shadow: 0 16px 34px rgba(0,0,0,.35); }
+.bigwm { font-family: var(--cond); font-weight: 700; font-size: 132px; letter-spacing: .01em; text-transform: uppercase; line-height: 1; color: var(--black); display: flex; align-items: flex-end; gap: 18px; }
+
+.swatches { grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.sw { height: 230px; padding: 14px; display: flex; flex-direction: column; justify-content: flex-end; font-family: var(--mono); font-size: 12px; line-height: 1.5; border: 1px solid var(--line); }
+.sw b { font-family: var(--cond); font-weight: 700; font-size: 26px; letter-spacing: .03em; text-transform: uppercase; display: block; line-height: 1.05; margin-bottom: 4px; }
+
+.type { grid-template-columns: 1.3fr 1fr; }
+.spec { border: 1px solid var(--line); background: var(--booth); padding: 34px 38px 30px; min-width: 0; }
+.spec .big { font-family: var(--cond); font-weight: 700; font-size: 190px; line-height: .86; text-transform: uppercase; white-space: nowrap; }
+.spec p.body { margin-top: 22px; max-width: 30em; font-size: 19px; color: #dcd9d1; }
+.spec .row { display: flex; gap: 26px; font-size: 26px; margin-top: 18px; }
+.spec .meta { font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); margin-top: 24px; }
+.spec.m .big { font-family: var(--mono); font-weight: 500; font-size: 64px; letter-spacing: -.02em; color: var(--amber); line-height: 1; }
+.spec.m pre { font-family: var(--mono); font-size: 15px; line-height: 1.75; margin: 26px 0 0; color: #dcd9d1; }
+.spec.m pre b { color: var(--green); font-weight: 500; }
+
+.stage { grid-template-columns: 1.65fr 1fr; align-items: start; }
+.surface { position: relative; border: 1px solid var(--line); background: #fff; font-family: -apple-system, system-ui, sans-serif; font-size: 14px; color: #222; overflow: hidden; }
+.chrome { height: 38px; background: #ebe9e4; display: flex; align-items: center; gap: 7px; padding: 0 14px; border-bottom: 1px solid #d5d2ca; }
+.chrome i { width: 11px; height: 11px; border-radius: 50%; background: #c9c5ba; }
+.chrome span { margin-left: 16px; background: #fff; border-radius: 6px; padding: 4px 14px; font-size: 12px; color: #666; flex: 1; max-width: 420px; }
+.app { padding: 28px 36px 200px; }
+.app h4 { font: 600 22px/1.2 -apple-system, system-ui, sans-serif; margin: 0 0 4px; }
+.app .who { color: #777; font-size: 13px; }
+.app table { width: 100%; border-collapse: collapse; margin-top: 20px; font-variant-numeric: tabular-nums; }
+.app th, .app td { text-align: left; padding: 11px 12px; border-bottom: 1px solid #eee; }
+.app th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #888; }
+.app .run { margin-top: 22px; display: inline-block; padding: 10px 18px; border-radius: 8px; background: #d9d9d9; color: #888; font-weight: 600; }
+.ov { position: absolute; inset: 38px 0 0; background: rgba(13,13,15,.42); }
+.ov .g { position: absolute; inset: 14px; border: 1px solid rgba(244,241,234,.45); }
+.ov .burn { color: rgba(244,241,234,.9); }
+.spot { position: absolute; border: 2.5px solid var(--amber); border-radius: 50%; box-shadow: 0 0 0 2000px rgba(13,13,15,.0); background: rgba(255,255,255,.92); mix-blend-mode: normal; }
+.tag { position: absolute; background: var(--black); color: var(--white); border: 1px solid var(--amber); padding: 9px 12px 10px; width: 250px; font-family: var(--sans); font-size: 14.5px; line-height: 1.35; }
+.tag small { display: block; font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; color: var(--amber); text-transform: uppercase; margin-bottom: 3px; }
+.tools { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); background: var(--black); border: 1px solid var(--line); padding: 5px; display: flex; gap: 2px; font-family: var(--cond); font-weight: 600; font-size: 17px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--white); }
+.tools span { padding: 6px 13px; display: flex; gap: 8px; align-items: center; }
+.tools .on { background: var(--white); color: var(--black); }
+.tools .send { background: var(--amber); color: var(--black); }
+
+.card { border: 1px solid var(--line); background: var(--booth); }
+.card header { display: flex; justify-content: space-between; padding: 12px 20px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--amber); }
+.card .in { padding: 22px 20px 20px; }
+.card h3 { font-family: var(--cond); font-weight: 700; font-size: 56px; line-height: .92; text-transform: uppercase; }
+.card p { margin-top: 12px; font-size: 16.5px; color: #dcd9d1; }
+.ab { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.ab div { background: #fff; color: #222; font: 13px -apple-system, system-ui, sans-serif; padding: 20px 10px 10px; position: relative; font-variant-numeric: tabular-nums; }
+.ab small { position: absolute; left: 6px; top: 4px; font-family: var(--mono); font-size: 9.5px; letter-spacing: .1em; color: #888; }
+.ab .new { outline: 2px solid var(--green); }
+.acts { display: flex; gap: 10px; margin-top: 18px; }
+.acts .btn { flex: 1; justify-content: center; font-size: 22px; padding: 10px 6px; }
+.acts .ok { background: var(--green); border-color: var(--green); color: var(--black); }
+.log { margin-top: 22px; font-size: 15.5px; color: #dcd9d1; }
+.log div { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.log b { font-family: var(--mono); font-weight: 400; font-size: 11px; letter-spacing: .1em; color: var(--dim); padding-top: 3px; }
+
+.vocab { margin-top: 40px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+.vocab div { background: var(--booth); padding: 20px 20px 22px; }
+.vocab s { font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); text-decoration-color: var(--red); }
+.vocab b { display: block; font-family: var(--cond); font-weight: 700; font-size: 46px; line-height: 1; text-transform: uppercase; margin-top: 6px; }
+.vocab span { display: block; font-size: 15px; line-height: 1.35; margin-top: 8px; color: #c9c7c0; }
+.vocab .hi b { color: var(--amber); }
+
+.motion { grid-template-columns: repeat(4, 1fr); }
+.mo { border: 1px solid var(--line); background: var(--booth); padding: 20px; }
+.mo svg { width: 100%; height: 96px; display: block; margin-bottom: 12px; }
+.mo b { font-family: var(--cond); font-weight: 700; font-size: 28px; text-transform: uppercase; letter-spacing: .03em; display: block; line-height: 1; }
+.mo span { font-size: 15px; line-height: 1.35; color: #c9c7c0; display: block; margin-top: 6px; }
+footer { margin-top: 96px; padding: 22px 0 40px; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 12px; letter-spacing: .06em; color: var(--dim); display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <span class="wm"><span class="sticks"></span>Dailies</span>
+    <span>Screening room · Call sheet · For crew (agents) · Docs</span>
+    <span class="rec"><i></i>Take 12 <span class="tc">09:41:07:12</span></span>
+  </div>
+</div>
+<div class="wrap">
+  <div class="screen">
+    <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+    <span class="burn" style="left:40px; top:32px">Direction 3 · Dailies, by Artifact</span>
+    <span class="burn" style="right:40px; top:32px">Analytical Engine · sc. Note G</span>
+    <div class="hero">
+      <div>
+        <h1>Watch.<br>Note.<br><span>Go again.</span></h1>
+        <p class="sub">Screen today's build. Give your notes on the frame where it goes wrong. The crew picks them up, and the next take is on your screen before the day is out.</p>
+        <div class="cta"><span class="btn primary">Open the screening room</span><span class="btn">Put an agent on the crew</span></div>
+      </div>
+      <div class="slate">
+        <div class="clap"></div>
+        <div class="r" style="grid-template-columns:1fr"><div><small>Production</small><b>Analytical Engine</b></div></div>
+        <div class="r" style="grid-template-columns:1fr 1fr 1fr"><div><small>Scene</small><b class="chalk">G</b></div><div><small>Take</small><b class="chalk">12</b></div><div><small>Notes</small><b class="chalk">2</b></div></div>
+        <div class="r" style="grid-template-columns:1fr 1fr"><div><small>Director</small><b>A. Lovelace</b></div><div><small>Producer</small><b>C. Babbage</b></div></div>
+        <div class="r" style="grid-template-columns:1fr 1fr"><div><small>Date</small><b>19 Dec</b></div><div><small>Commit</small><b>5264906</b></div></div>
+      </div>
+    </div>
+    <span class="burn tc" style="left:40px; bottom:30px">TC 09:41:07:12</span>
+    <span class="burn" style="right:40px; bottom:30px">1.85 : 1 · safe action</span>
+  </div>
+</div>
+<div class="strip" style="margin-top:28px"><div class="row">
+  <div class="frame ng"><div class="im"><i style="top:18px"></i><i style="top:34px; right:60px"></i><i style="top:50px; right:40px"></i></div><div class="cap"><span>Take 7</span><b>NG</b></div></div>
+  <div class="frame ng"><div class="im"><i style="top:18px"></i><i style="top:34px; right:50px"></i><i style="top:50px; right:70px"></i></div><div class="cap"><span>Take 8</span><b>NG</b></div></div>
+  <div class="frame pr"><div class="im"><i style="top:18px"></i><i style="top:34px; right:40px"></i><i style="top:50px; right:60px"></i></div><div class="cap"><span>Take 9</span><b>Printed</b></div></div>
+  <div class="frame ng"><div class="im"><i style="top:18px"></i><i style="top:34px; right:70px"></i><i style="top:50px; right:30px"></i></div><div class="cap"><span>Take 10</span><b>NG</b></div></div>
+  <div class="frame pr"><div class="im"><i style="top:18px"></i><i style="top:34px; right:50px"></i><i style="top:50px; right:50px"></i></div><div class="cap"><span>Take 11</span><b>Printed</b></div></div>
+  <div class="frame up"><div class="im"><i style="top:18px"></i><i style="top:34px; right:60px"></i><i style="top:50px; right:40px"></i></div><div class="cap"><span>Take 12</span><b>2 notes</b></div></div>
+  <div class="frame un"><div class="im"></div><div class="cap"><span>Take 13</span><b>Rolling</b></div></div>
+  <div class="frame un"><div class="im"></div><div class="cap"><span>Take 14</span><b></b></div></div>
+  <div class="frame un"><div class="im"></div><div class="cap"><span>Take 15</span><b></b></div></div>
+  <div class="frame un"><div class="im"></div><div class="cap"><span>Take 16</span><b></b></div></div>
+</div></div>
+
+<div class="wrap">
+<section>
+  <p class="label"><b>A</b> The mark</p>
+  <h2>Clapper sticks, <span>open.</span></h2>
+  <p class="note">The sticks are open while a take has notes outstanding and shut when it is printed. The same two bars are the loading state, the favicon and the capture button.</p>
+  <div class="cols marks">
+    <div class="tile w"><div class="icon"><svg width="116" height="116" viewBox="0 0 116 116"><g transform="rotate(-16 14 52)"><rect x="14" y="34" width="88" height="18" fill="#F4F1EA"/><path d="M30 34l-10 18M52 34l-10 18M74 34l-10 18M96 34l-10 18" stroke="#0D0D0F" stroke-width="9"/></g><rect x="14" y="56" width="88" height="18" fill="#FFB200"/><rect x="14" y="78" width="88" height="24" fill="none" stroke="#F4F1EA" stroke-width="3"/></svg></div><small>App icon</small></div>
+    <div class="tile w"><div class="bigwm"><svg width="96" height="100" viewBox="14 8 92 96"><g transform="rotate(-16 14 52)"><rect x="14" y="34" width="88" height="18" fill="#0D0D0F"/><path d="M30 34l-10 18M52 34l-10 18M74 34l-10 18M96 34l-10 18" stroke="#F4F1EA" stroke-width="9"/></g><rect x="14" y="56" width="88" height="18" fill="#0D0D0F"/></svg>Dailies</div><small>Wordmark, Barlow Condensed Bold</small></div>
+    <div class="tile y"><svg width="150" height="150" viewBox="0 0 116 116"><rect x="14" y="36" width="88" height="18" fill="#0D0D0F"/><path d="M30 36l-10 18M52 36l-10 18M74 36l-10 18M96 36l-10 18" stroke="#FFB200" stroke-width="9"/><rect x="14" y="56" width="88" height="18" fill="#0D0D0F"/></svg><small>Sticks shut: printed</small></div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>B</b> Palette</p>
+  <h2>A dark room and <span>three lamps.</span></h2>
+  <div class="cols swatches">
+    <div class="sw" style="background:#0D0D0F"><b>House black</b>#0D0D0F</div>
+    <div class="sw" style="background:#18191D"><b>Booth</b>#18191D</div>
+    <div class="sw" style="background:#23252B"><b>Panel</b>#23252B</div>
+    <div class="sw" style="background:#F4F1EA;color:#0D0D0F"><b>Screen white</b>#F4F1EA</div>
+    <div class="sw" style="background:#FFB200;color:#0D0D0F;border-color:#FFB200"><b>Grease pencil</b>#FFB200<br>notes, the live take</div>
+    <div class="sw" style="background:#FF3B30;color:#0D0D0F;border-color:#FF3B30"><b>Tally red</b>#FF3B30<br>capturing now</div>
+    <div class="sw" style="background:#37D67A;color:#0D0D0F;border-color:#37D67A"><b>Print green</b>#37D67A<br>"Print it"</div>
+  </div>
+  <p class="note">Dark is the default because the user's own product is the picture. Amber is anything a person noted, red is only ever the capture light, and green is only ever a printed take. Rule grey #3A3D46 and dim text #9A9CA6 complete the set.</p>
+</section>
+
+<section>
+  <p class="label"><b>C</b> Type</p>
+  <h2>Slate lettering and <span>burnt-in timecode.</span></h2>
+  <div class="cols type">
+    <div class="spec">
+      <div class="big">Take 12</div>
+      <div class="row"><span>Barlow Regular</span><span style="font-weight:500">Medium</span><span style="font-weight:600">Semibold</span></div>
+      <p class="body">Ada Lovelace gave two notes on take 12. The crew picked up the first, and take 13 was on her screen eleven minutes later.</p>
+      <p class="meta">Barlow Condensed and Barlow · Jeremy Tribby · SIL Open Font License 1.1 · headlines and text</p>
+    </div>
+    <div class="spec m">
+      <div class="big">09:41:07:12</div>
+<pre>take       12 → 13
+note 1     td.result, row "B7"
+pickup     src/bernoulli.ts:42
+called     <b>PRINT IT</b>  A. Lovelace</pre>
+      <p class="meta">JetBrains Mono · JetBrains · SIL Open Font License 1.1 · timecode, data, code</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>D</b> In the capture overlay</p>
+  <h2>The house lights go down <span>on your own app.</span></h2>
+  <div class="cols stage">
+    <div class="surface">
+      <div class="chrome"><i></i><i></i><i></i><span>engine.example/notes/g</span></div>
+      <div class="app">
+        <h4>Note G · Numbers of Bernoulli</h4>
+        <div class="who">Analytical Engine · operation cards loaded · take 12</div>
+        <table>
+          <tr><th>Index</th><th>Operation cards</th><th>Result</th><th>Status</th></tr>
+          <tr><td>B1</td><td>3</td><td>1/6</td><td>Printed</td></tr>
+          <tr><td>B3</td><td>9</td><td>−1/30</td><td>Printed</td></tr>
+          <tr><td>B5</td><td>17</td><td>1/42</td><td>Printed</td></tr>
+          <tr><td>B7</td><td>25</td><td>1/30</td><td>Printed</td></tr>
+        </table>
+        <span class="run">Run the cards</span>
+      </div>
+      <div class="ov">
+        <div class="g"></div>
+        <span class="burn" style="left:26px; bottom:24px"><span style="color:#FF3B30">●</span> Take 12</span>
+        <span class="burn tc" style="right:26px; bottom:24px">09:41:07:12</span>
+        <div class="spot" style="left:400px; top:268px; width:86px; height:40px; display:grid; place-items:center; font:14px -apple-system,system-ui,sans-serif; color:#222">1/30</div>
+        <div class="tag" style="left:424px; top:322px"><small>Note 1 · 09:41:07 · A. Lovelace</small>Wrong sign. B7 should be −1/30.</div>
+        <div class="spot" style="left:26px; top:330px; width:150px; height:52px; border-radius:30px; display:grid; place-items:center; font:600 14px -apple-system,system-ui,sans-serif; color:#888; background:#e9e9e9">Run the cards</div>
+        <div class="tag" style="left:26px; top:394px; width:200px"><small>Note 2 · 09:41:31</small>Why is this greyed out?</div>
+      </div>
+      <div class="tools"><span class="on">Spot</span><span>Draw</span><span>Black out</span><span>Add a frame</span><span class="send">Send notes</span></div>
+    </div>
+    <div>
+      <div class="card">
+        <header><span>Take 13 is up</span><span class="tc">+00:11:04</span></header>
+        <div class="in">
+          <h3>Does it play?</h3>
+          <p>The crew picked up your note on the B7 row.</p>
+          <div class="ab"><div><small>TAKE 12</small>B7 · 25 · 1/30</div><div class="new"><small>TAKE 13</small>B7 · 25 · −1/30</div></div>
+          <div class="acts"><span class="btn ok">Print it</span><span class="btn">Go again</span></div>
+        </div>
+      </div>
+      <div class="log">
+        <div><b class="tc">09:41:07</b><span>Ada Lovelace gave 2 notes on take 12.</span></div>
+        <div><b class="tc">09:43:20</b><span>An agent on the crew picked up note 1 in <span class="tc" style="font-size:13px">bernoulli.ts</span>.</span></div>
+        <div><b class="tc">09:52:11</b><span>Charles Babbage signed off the pickup. Take 13 rolled.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>E</b> Vocabulary</p>
+  <h2>Nobody on a set <span>files a ticket.</span></h2>
+  <div class="vocab">
+    <div><s>Report</s><b>Notes</b><span>What the director said about one take.</span></div>
+    <div><s>Pin, annotation</s><b>Spot</b><span>The place in the frame a note points at, with its timecode.</span></div>
+    <div><s>Iteration, build</s><b>Take</b><span>Numbered. Every build that gets screened is a take.</span></div>
+    <div><s>Fix</s><b>Pickup</b><span>A small reshoot to answer one note.</span></div>
+    <div><s>Coding agent</s><b>Crew</b><span>Picks up notes and says what changed.</span></div>
+    <div><s>Reporter</s><b>Director</b><span>Whoever is giving notes. The title is on purpose.</span></div>
+    <div class="hi"><s>Verified</s><b>Print it</b><span>The director's call that this take is the keeper.</span></div>
+    <div><s>Reopened</s><b>Go again</b><span>The note stands. Roll the next take.</span></div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>F</b> Motion</p>
+  <h2>Cuts, wipes and <span>one clap.</span></h2>
+  <div class="cols motion">
+    <div class="mo"><svg viewBox="0 0 200 96"><g transform="rotate(-18 40 44)"><rect x="40" y="30" width="120" height="14" fill="#F4F1EA"/></g><rect x="40" y="48" width="120" height="14" fill="#FFB200"/><path d="M172 20 q12 12 0 26" fill="none" stroke="#9A9CA6" stroke-width="2" stroke-dasharray="3 4"/></svg><b>Clap</b><span>Sending notes shuts the sticks in 90 ms with one frame of white flash.</span></div>
+    <div class="mo"><svg viewBox="0 0 200 96"><rect x="20" y="16" width="160" height="64" fill="#23252B" stroke="#3A3D46"/><rect x="20" y="16" width="86" height="64" fill="#3A3D46"/><path d="M106 10v76" stroke="#FFB200" stroke-width="3"/><text x="30" y="74" font-family="JetBrains Mono, monospace" font-size="10" fill="#9A9CA6">12</text><text x="160" y="74" font-family="JetBrains Mono, monospace" font-size="10" fill="#9A9CA6">13</text></svg><b>Wipe</b><span>Comparing takes is a vertical wipe you drag, not a cross-fade.</span></div>
+    <div class="mo"><svg viewBox="0 0 200 96"><rect x="10" y="10" width="180" height="76" fill="#0D0D0F"/><circle cx="118" cy="50" r="26" fill="#F4F1EA"/><circle cx="118" cy="50" r="26" fill="none" stroke="#FFB200" stroke-width="3"/></svg><b>Iris</b><span>The overlay dims the app and opens a lit iris on the thing you spot.</span></div>
+    <div class="mo"><svg viewBox="0 0 200 96"><text x="100" y="60" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="26" fill="#F4F1EA">00:11:0<tspan fill="#FFB200">4</tspan></text><path d="M30 76h140" stroke="#3A3D46"/></svg><b>Count</b><span>Time since your note runs as timecode until the next take is up.</span></div>
+  </div>
+</section>
+
+<footer><span>Dailies · brand exploration for arfct/feedback · 2026-12-19</span><span>Barlow, Barlow Condensed and JetBrains Mono are vendored under the SIL Open Font License 1.1</span></footer>
+</div>
+</body>
+</html>

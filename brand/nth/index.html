@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nth: brand direction for arfct/feedback</title>
+<style>
+@font-face { font-family: "STIX Two Text"; src: url(../fonts/stix-two-italic.woff2) format("woff2"); font-weight: 400 700; font-style: italic; }
+@font-face { font-family: "JetBrains Mono"; src: url(../fonts/jetbrains-mono.woff2) format("woff2"); font-weight: 100 800; }
+:root {
+  --paper: #FFFFFF; --ground: #F3F5F9; --ink: #0B0D12; --grey: #5B6474; --rule: #D5DAE3; --blue: #155DFC; --red: #E7000B; --lime: #C6FF00; --cyan: #00B3FF;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; --math: "STIX Two Text", "Times New Roman", serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--ground); }
+body { margin: 0; font-family: var(--sans); color: var(--ink); font-size: 18px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+  background-image: linear-gradient(#E3E7EE 1px, transparent 1px), linear-gradient(90deg, #E3E7EE 1px, transparent 1px); background-size: 48px 48px; background-position: -1px -1px; }
+h1, h2, h3, p { margin: 0; }
+.wrap { max-width: 1248px; margin: 0 auto; padding: 0 48px; }
+i.n, em.n { font-family: var(--math); font-style: italic; font-weight: 500; }
+.label { font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--grey); display: flex; gap: 14px; align-items: center;  height: 48px; }
+.label b { color: var(--blue); font-weight: 600; }
+.label::after { content: ""; flex: 1; border-top: 1px solid var(--ink); }
+
+.bar { display: flex; justify-content: space-between; align-items: center; height: 96px; }
+.wm { display: flex; align-items: baseline; font-family: var(--math); font-style: italic; font-weight: 600; font-size: 46px; line-height: 1; letter-spacing: -.01em; }
+.wm sup { font-family: var(--sans); font-style: normal; font-weight: 700; font-size: .46em; margin-left: .04em; transform: translateY(-.75em); display: inline-block; letter-spacing: 0; }
+.bar nav { display: flex; gap: 30px; font-size: 15px; font-weight: 500; align-items: center; }
+.bar nav span:last-child { background: var(--blue); color: #fff; padding: 9px 16px; border-radius: 10px; }
+
+.hero { background: var(--paper); border: 1px solid var(--ink); border-radius: 24px; padding: 56px 56px 0; overflow: hidden; position: relative; }
+.eq { font-family: var(--math); font-style: italic; font-weight: 400; font-size: 250px; line-height: .9; letter-spacing: -.03em; display: flex; align-items: center; gap: 34px; white-space: nowrap; margin-top: 12px; }
+.eq .arrow { flex: none; width: 230px; height: 60px; }
+.eq .plus { color: var(--blue); }
+.eq .one { font-family: var(--sans); font-style: normal; font-weight: 300; letter-spacing: -.05em; }
+.hero h1 { font-size: 64px; font-weight: 300; letter-spacing: -.03em; line-height: 1.02; margin-top: 44px; }
+.hero h1 b { font-weight: 600; }
+.hero .sub { font-size: 22px; line-height: 1.42; max-width: 31em; margin-top: 20px; color: #252a35; }
+.cta { display: flex; gap: 12px; margin-top: 30px; }
+.btn { font-size: 16px; font-weight: 600; padding: 13px 22px; border-radius: 12px; border: 1.5px solid var(--ink); display: inline-flex; gap: 8px; align-items: center; background: var(--paper); }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn.lime { background: var(--lime); border-color: var(--ink); }
+/* the sequence: every build as a tick on a number line */
+.seq { margin: 56px -56px 0; border-top: 1px solid var(--ink); display: grid; grid-template-columns: repeat(13, 1fr); font-family: var(--mono); font-size: 13px; background: var(--paper); }
+.seq div { padding: 14px 0 16px; text-align: center; border-right: 1px solid var(--rule); position: relative; color: var(--grey); }
+.seq div:last-child { border-right: 0; }
+.seq div::before { content: ""; display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); margin: 0 auto 8px; }
+.seq .held::before { background: var(--lime); box-shadow: 0 0 0 1.5px var(--ink); }
+.seq .cur { background: var(--blue); color: #fff; font-weight: 600; }
+.seq .cur::before { background: #fff; }
+.seq .nxt::before { background: transparent; box-shadow: 0 0 0 1.5px var(--ink); }
+.seq .fut { opacity: .4; } .seq .fut::before { background: transparent; box-shadow: 0 0 0 1.5px var(--grey); }
+
+section { padding: 96px 0 0; }
+h2 { font-size: 56px; font-weight: 300; letter-spacing: -.03em; line-height: 1.04; margin-top: 24px; max-width: 17em;  display: table; padding-right: 16px; }
+h2 b { font-weight: 600; }
+.note { font-size: 18px; max-width: 39em; margin-top: 14px; color: #252a35;  display: table; }
+.cols { display: grid; gap: 24px; margin-top: 34px; }
+
+.marks { grid-template-columns: 1fr 1.5fr 1fr; }
+.tile { min-height: 288px; display: grid; place-items: center; position: relative; background: var(--paper); border: 1px solid var(--ink); border-radius: 24px; }
+.tile small { position: absolute; left: 18px; bottom: 14px; font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--grey); }
+.tile.b { background: var(--blue); border-color: var(--blue); } .tile.b small { color: #dfe8ff; }
+.tile.k { background: var(--ink); } .tile.k small { color: #aab2c2; }
+.icon { width: 168px; height: 168px; border-radius: 44px; background: var(--lime); display: grid; place-items: center; font-family: var(--math); font-style: italic; font-weight: 600; font-size: 138px; line-height: 1; color: var(--ink); padding-bottom: 22px; position: relative; }
+.icon::after { content: "+1"; position: absolute; right: 16px; top: 14px; font-family: var(--sans); font-style: normal; font-weight: 700; font-size: 30px; }
+.tile .wm { font-size: 150px; }
+
+.swatches { grid-template-columns: repeat(7, 1fr); gap: 0; border: 1px solid var(--ink); border-radius: 24px; overflow: hidden; }
+.sw { height: 230px; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end; font-family: var(--mono); font-size: 12px; line-height: 1.5; }
+.sw b { font-family: var(--sans); font-weight: 600; font-size: 19px; display: block; }
+
+.type { grid-template-columns: 1.3fr 1fr; }
+.spec { background: var(--paper); border: 1px solid var(--ink); border-radius: 24px; padding: 34px 38px 30px; min-width: 0; }
+.spec .big { font-size: 150px; font-weight: 200; letter-spacing: -.05em; line-height: .95; white-space: nowrap; }
+.spec .row { display: flex; gap: 26px; font-size: 28px; margin-top: 18px; }
+.spec p.body { margin-top: 20px; max-width: 31em; font-size: 19px; }
+.spec .meta { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--grey); margin-top: 22px; }
+.stack { display: grid; gap: 24px; min-width: 0; }
+.spec.s .big { font-family: var(--math); font-style: italic; font-weight: 400; font-size: 96px; letter-spacing: -.01em; }
+.spec.m pre { font-family: var(--mono); font-size: 15px; line-height: 1.7; margin: 0; }
+.spec.m pre b { color: var(--blue); font-weight: 600; }
+
+.stage { grid-template-columns: 1.65fr 1fr; align-items: start; }
+.surface { position: relative; border: 1px solid var(--ink); border-radius: 16px; background: #fff; font-family: -apple-system, system-ui, sans-serif; font-size: 14px; color: #222; overflow: hidden; }
+.chrome { height: 38px; background: #ebe9e4; display: flex; align-items: center; gap: 7px; padding: 0 14px; border-bottom: 1px solid #d5d2ca; }
+.chrome i { width: 11px; height: 11px; border-radius: 50%; background: #c9c5ba; }
+.chrome span { margin-left: 16px; background: #fff; border-radius: 6px; padding: 4px 14px; font-size: 12px; color: #666; flex: 1; max-width: 420px; }
+.app { padding: 28px 36px 170px; }
+.app h4 { font: 600 22px/1.2 -apple-system, system-ui, sans-serif; margin: 0 0 4px; }
+.app .who { color: #777; font-size: 13px; }
+.app table { width: 100%; border-collapse: collapse; margin-top: 20px; font-variant-numeric: tabular-nums; }
+.app th, .app td { text-align: left; padding: 11px 12px; border-bottom: 1px solid #eee; }
+.app th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #888; }
+.app .run { margin-top: 22px; display: inline-block; padding: 10px 18px; border-radius: 8px; background: #d9d9d9; color: #888; font-weight: 600; }
+.ov { position: absolute; inset: 38px 0 0; background: rgba(21,93,252,.05); }
+.hair { position: absolute; background: var(--blue); opacity: .35; }
+.box { position: absolute; border: 1.5px solid var(--blue); background: rgba(21,93,252,.08); border-radius: 4px; }
+.pt { position: absolute; width: 30px; height: 30px; border-radius: 50%; background: var(--lime); border: 1.5px solid var(--ink); font-family: var(--math); font-style: italic; font-weight: 600; font-size: 17px; line-height: 26px; text-align: center; color: var(--ink); }
+.pt sub { font-family: var(--sans); font-style: normal; font-size: 10px; font-weight: 700; }
+.co { position: absolute; font-family: var(--mono); font-size: 10.5px; color: var(--blue); background: #fff; padding: 1px 5px; border: 1px solid var(--blue); border-radius: 4px; white-space: nowrap; }
+.bub { position: absolute; background: var(--ink); color: #fff; border-radius: 14px; padding: 11px 14px 12px; width: 258px; font-size: 14.5px; line-height: 1.35; font-family: var(--sans); }
+.bub small { display: block; font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; color: var(--lime); margin-bottom: 3px; }
+.tools { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 16px; padding: 5px; display: flex; gap: 2px; font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: 0 10px 24px rgba(11,13,18,.18); }
+.tools span { padding: 8px 13px; border-radius: 11px; }
+.tools .on { background: var(--ink); color: #fff; }
+.tools .send { background: var(--blue); color: #fff; }
+
+.card { background: var(--paper); border: 1px solid var(--ink); border-radius: 24px; overflow: hidden; }
+.card header { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--ink); font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; background: var(--lime); }
+.card .in { padding: 22px 20px 20px; }
+.card h3 { font-size: 38px; font-weight: 300; letter-spacing: -.03em; line-height: 1.05; }
+.card h3 b { font-weight: 600; }
+.card p { margin-top: 10px; font-size: 16.5px; color: #252a35; }
+.step { margin-top: 16px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; font-family: var(--mono); font-size: 13.5px; }
+.step div { border: 1px solid var(--rule); border-radius: 10px; padding: 9px 10px; }
+.step small { display: block; font-size: 10px; color: var(--grey); letter-spacing: .08em; }
+.step .to { border-color: var(--blue); background: rgba(21,93,252,.06); }
+.acts { display: flex; gap: 10px; margin-top: 18px; }
+.acts .btn { flex: 1; justify-content: center; }
+.log { margin-top: 18px; font-size: 15.5px;  }
+.log div { display: grid; grid-template-columns: 76px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.log b { font-family: var(--mono); font-weight: 500; font-size: 12px; color: var(--grey); padding-top: 3px; }
+
+.vocab { margin-top: 34px; display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--ink); border-radius: 24px; overflow: hidden; background: var(--paper); }
+.vocab div { padding: 20px 22px 22px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.vocab div:nth-child(4n) { border-right: 0; } .vocab div:nth-last-child(-n+4) { border-bottom: 0; }
+.vocab s { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--grey); text-decoration-color: var(--red); }
+.vocab b { display: block; font-size: 34px; font-weight: 300; letter-spacing: -.03em; line-height: 1.1; margin-top: 6px; }
+.vocab span { display: block; font-size: 15px; line-height: 1.35; margin-top: 6px; color: #252a35; }
+.vocab .hi { background: var(--lime); }
+
+.motion { grid-template-columns: repeat(4, 1fr); }
+.mo { border: 1px solid var(--ink); border-radius: 24px; background: var(--paper); padding: 20px 22px 22px; }
+.mo svg { width: 100%; height: 96px; display: block; margin-bottom: 10px; }
+.mo b { font-weight: 600; font-size: 19px; display: block; }
+.mo span { font-size: 15px; line-height: 1.35; color: #252a35; display: block; margin-top: 4px; }
+footer { margin-top: 96px; padding: 0 0 40px; font-family: var(--mono); font-size: 12px; letter-spacing: .04em; color: var(--grey); display: flex; justify-content: space-between; }
+footer span {  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <span class="wm">n<sup>th</sup></span>
+    <nav><span>The step</span><span>For agents</span><span>Docs</span><span>Start at n = 1</span></nav>
+  </div>
+
+  <div class="hero">
+    <p class="label" style="background:none; height:auto"><b>Direction 4</b> Nth, by Artifact</p>
+    <div class="eq" aria-label="n goes to n plus one">
+      <span>n</span>
+      <svg class="arrow" viewBox="0 0 230 60"><path d="M4 30h216M196 8l24 22l-24 22" fill="none" stroke="#0B0D12" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>n<span class="plus one">+</span><span class="one">1</span></span>
+    </div>
+    <h1>Software by <b>induction.</b></h1>
+    <p class="sub">Take any build <i class="n">n</i>. Someone points at what is off. An agent makes the step, and build <i class="n">n</i>+1 comes back to that person to check. Repeat for all <i class="n">n</i>.</p>
+    <div class="cta"><span class="btn primary">Start at n = 1</span><span class="btn">Connect an agent</span></div>
+    <div class="seq">
+      <div class="held">1</div><div class="held">2</div><div>3</div><div class="held">4</div><div class="held">5</div><div>6</div><div class="held">7</div><div class="held">8</div><div>9</div><div class="held">10</div><div class="held">11</div><div class="cur">n = 12</div><div class="nxt">13</div>
+    </div>
+  </div>
+
+<section>
+  <p class="label"><b>A</b> The mark</p>
+  <h2>An italic <i class="n">n</i> and a small <b>+1.</b></h2>
+  <p class="note">The wordmark is the ordinal: n with a raised "th". The icon is the step: n, plus one. In product the raised part is live, so the logo of build 12 reads "12th".</p>
+  <div class="cols marks">
+    <div class="tile k"><div class="icon">n</div><small>App icon</small></div>
+    <div class="tile"><span class="wm">n<sup>th</sup></span><small>Wordmark, STIX Two Italic with system sans</small></div>
+    <div class="tile b"><span class="wm" style="color:#fff">12<sup style="color:#C6FF00">th</sup></span><small>Live form, on a build</small></div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>B</b> Palette</p>
+  <h2>Artifact's own colours, <b>given jobs.</b></h2>
+  <div class="cols swatches">
+    <div class="sw" style="background:#0B0D12;color:#fff"><b>Ink</b>#0B0D12</div>
+    <div class="sw" style="background:#FFFFFF"><b>Paper</b>#FFFFFF</div>
+    <div class="sw" style="background:#F3F5F9"><b>Ground</b>#F3F5F9</div>
+    <div class="sw" style="background:#D5DAE3"><b>Grid</b>#D5DAE3</div>
+    <div class="sw" style="background:#155DFC;color:#fff"><b>Step blue</b>#155DFC<br>agents, actions</div>
+    <div class="sw" style="background:#C6FF00"><b>Holds lime</b>#C6FF00<br>points, "it holds"</div>
+    <div class="sw" style="background:#E7000B;color:#fff"><b>Counter red</b>#E7000B<br>"not yet" only</div>
+  </div>
+  <p class="note">These are Quantum's primary blue, secondary chartreuse and red, unchanged. Lime marks what a person pointed at and what a person confirmed. Blue is the machine's work. Margin grey #5B6474 is for captions.</p>
+</section>
+
+<section>
+  <p class="label"><b>C</b> Type</p>
+  <h2>The system font, plus <b>one italic letter.</b></h2>
+  <div class="cols type">
+    <div class="spec">
+      <div class="big">Build 12</div>
+      <div class="row"><span style="font-weight:200">Light</span><span>Regular</span><span style="font-weight:600">Semibold</span><span style="font-weight:800">Heavy</span></div>
+      <p class="body">Ada Lovelace put two points on build 12. An agent took the step for the first, and build 13 came back to her eleven minutes later.</p>
+      <p class="meta">System UI stack (San Francisco, Segoe UI, Roboto) · nothing to license or load · all text, as in Quantum</p>
+    </div>
+    <div class="stack">
+      <div class="spec s"><div class="big">n, n+1, …</div><p class="meta">STIX Two Text Italic · STI Pub · SIL OFL 1.1 · the variable only</p></div>
+      <div class="spec m"><pre>n          12 → <b>13</b>
+p₁         td.result, row "B7"
+step       src/bernoulli.ts:42
+holds      A. Lovelace</pre><p class="meta">JetBrains Mono · JetBrains · SIL OFL 1.1 · coordinates, code</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>D</b> In the capture overlay</p>
+  <h2>Point at it. <b>Get the next one.</b></h2>
+  <div class="cols stage">
+    <div class="surface">
+      <div class="chrome"><i></i><i></i><i></i><span>engine.example/notes/g</span></div>
+      <div class="app">
+        <h4>Note G · Numbers of Bernoulli</h4>
+        <div class="who">Analytical Engine · operation cards loaded · build 12</div>
+        <table>
+          <tr><th>Index</th><th>Operation cards</th><th>Result</th><th>Status</th></tr>
+          <tr><td>B1</td><td>3</td><td>1/6</td><td>Printed</td></tr>
+          <tr><td>B3</td><td>9</td><td>−1/30</td><td>Printed</td></tr>
+          <tr><td>B5</td><td>17</td><td>1/42</td><td>Printed</td></tr>
+          <tr><td>B7</td><td>25</td><td>1/30</td><td>Printed</td></tr>
+        </table>
+        <span class="run">Run the cards</span>
+      </div>
+      <div class="ov">
+        <div class="hair" style="left:0; right:0; top:290px; height:1px"></div>
+        <div class="hair" style="top:0; bottom:0; left:440px; width:1px"></div>
+        <div class="box" style="left:402px; top:274px; width:78px; height:32px"></div>
+        <div class="pt" style="left:466px; top:250px">p<sub>1</sub></div>
+        <span class="co" style="left:446px; top:8px">x 0.634</span>
+        <span class="co" style="right:8px; top:296px">y 0.551</span>
+        <div class="bub" style="left:410px; top:318px"><small>p₁ · A. Lovelace · td.result</small>The sign is wrong. B7 should be −1/30.</div>
+        <div class="box" style="left:32px; top:334px; width:138px; height:44px"></div>
+        <div class="pt" style="left:156px; top:314px">p<sub>2</sub></div>
+      </div>
+      <div class="tools"><span class="on">Point</span><span>Draw</span><span>Redact</span><span>Add a view</span><span class="send">Send for n + 1</span></div>
+    </div>
+    <div>
+      <div class="card">
+        <header><span>n = 13 is live</span><span>11 min</span></header>
+        <div class="in">
+          <h3>Stepped in build 13. <b>Does it hold?</b></h3>
+          <p>You pointed at the B7 row in build 12.</p>
+          <div class="step"><div><small>n = 12</small>1/30</div><span>→</span><div class="to"><small>n = 13</small>−1/30</div></div>
+          <div class="acts"><span class="btn lime">It holds</span><span class="btn">Not yet</span></div>
+        </div>
+      </div>
+      <div class="log">
+        <div><b>n = 12</b><span>Ada Lovelace set 2 points.</span></div>
+        <div><b>step</b><span>An agent took p₁ and proposed a change in <span style="font-family:var(--mono);font-size:13px">bernoulli.ts</span>.</span></div>
+        <div><b>n = 13</b><span>Charles Babbage approved the step. Build 13 went live.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>E</b> Vocabulary</p>
+  <h2>Fewer words, and <b>one variable.</b></h2>
+  <div class="vocab">
+    <div><s>Report</s><b>Observation</b><span>What one person saw in one build.</span></div>
+    <div><s>Pin, annotation</s><b>Point</b><span>p₁, p₂. A place on the surface, with coordinates.</span></div>
+    <div><s>Iteration</s><b>Build <i class="n">n</i></b><span>Counted from 1. The current one is always "the nth".</span></div>
+    <div><s>Fix</s><b>Step</b><span>The change that takes n to n + 1.</span></div>
+    <div><s>Coding agent</s><b>Agent</b><span>Kept. It is already the plain word.</span></div>
+    <div><s>Reporter</s><b>Observer</b><span>The person who pointed, and who checks.</span></div>
+    <div class="hi"><s>Verified</s><b>It holds</b><span>Said by the observer, about their own point.</span></div>
+    <div><s>Reopened</s><b>Not yet</b><span>The point carries forward to n + 1.</span></div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>F</b> Motion</p>
+  <h2>Everything <b>counts up.</b></h2>
+  <div class="cols motion">
+    <div class="mo"><svg viewBox="0 0 200 96"><text x="40" y="66" font-family="system-ui, sans-serif" font-weight="200" font-size="56" fill="#D5DAE3">12</text><text x="112" y="58" font-family="system-ui, sans-serif" font-weight="200" font-size="56" fill="#0B0D12">13</text><path d="M96 78h70" stroke="#155DFC" stroke-width="3"/></svg><b>Increment</b><span>Numbers roll like an odometer when a build lands. Nothing else on screen moves.</span></div>
+    <div class="mo"><svg viewBox="0 0 200 96"><path d="M0 48h200M100 0v96" stroke="#155DFC" stroke-width="1.5"/><circle cx="100" cy="48" r="13" fill="#C6FF00" stroke="#0B0D12" stroke-width="1.5"/></svg><b>Locate</b><span>Crosshairs follow the cursor and lock to the element's edges before a point is set.</span></div>
+    <div class="mo"><svg viewBox="0 0 200 96"><g fill="#0B0D12"><circle cx="24" cy="48" r="6"/><circle cx="62" cy="48" r="6"/><circle cx="100" cy="48" r="6"/></g><circle cx="138" cy="48" r="9" fill="#155DFC"/><circle cx="176" cy="48" r="6" fill="none" stroke="#0B0D12" stroke-width="1.5"/><path d="M10 48h180" stroke="#0B0D12" stroke-width="1.5"/></svg><b>Advance</b><span>The number line shifts one tick left. The current build stays in the same place.</span></div>
+    <div class="mo"><svg viewBox="0 0 200 96"><rect x="30" y="24" width="140" height="48" rx="12" fill="#C6FF00" stroke="#0B0D12" stroke-width="1.5"/><path d="M82 48l12 12l24 -26" fill="none" stroke="#0B0D12" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Hold</b><span>Confirming fills the point with lime from the centre out in 160 ms. No confetti.</span></div>
+  </div>
+</section>
+
+<footer><span>Nth · brand exploration for arfct/feedback · 2026-12-19</span><span>STIX Two Text and JetBrains Mono are vendored under the SIL Open Font License 1.1</span></footer>
+</div>
+</body>
+</html>
