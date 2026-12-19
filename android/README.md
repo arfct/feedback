@@ -5,6 +5,7 @@ The native Android version of the feedback sheet. It talks to the same relay as 
 - `core/`: pure Kotlin/JVM. Multipart encoding, the draft rules, bubble and pin placement, the edit layout, meta and titles, image encoding, the relay client and the device-flow polling. No Android dependencies, so its tests run on the JVM.
 - `feedbackkit/`: the Android library (namespace `com.artifact.feedbackkit`). The screenshot trigger, the window capture, the Compose sheet and the token store. minSdk 26, compileSdk and targetSdk 36.
 - `demo/`: a small sample app that uses FeedbackKit, like `apple/FeedbackDemo`.
+- `capture/`: the system capture app, for feedback on any screen: a share target and a Quick Settings tile. See [capture/README.md](capture/README.md).
 - `minimal-demo/`: one screen with a Send feedback button, for the inbox (see [Run the minimal demo](#run-the-minimal-demo)).
 
 It's one Gradle build (AGP 9 with its built-in Kotlin) with a wrapper; it needs JDK 21 and the Android SDK.

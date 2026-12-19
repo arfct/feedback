@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A speech bubble over a frame corner: feedback on a captured screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M38,36h32c2.2,0 4,1.8 4,4v22c0,2.2 -1.8,4 -4,4H48l-10,8v-8c-2.2,0 -4,-1.8 -4,-4V40c0,-2.2 1.8,-4 4,-4z" />
+    <path android:fillColor="#FF3B30"
+        android:pathData="M42,42h6v3h-3v3h-3zM66,42v6h-3v-3h-3v-3zM42,60v-6h3v3h3v3z" />
+</vector>

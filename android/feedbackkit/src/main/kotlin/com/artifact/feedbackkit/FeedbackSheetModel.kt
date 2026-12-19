@@ -33,6 +33,8 @@ internal class FeedbackSheetModel(
     val script: FeedbackDebugScript? = null,
     val meta: () -> FeedbackMeta = { FeedbackMeta(mapOf("platform" to "Android")) },
     val openUrl: (String) -> Unit = {},
+    /** Set by [FeedbackAnnotator]: sends every screenshot through the app instead of `POST /v1/reports`. */
+    val sender: (suspend (FeedbackAnnotatorReport) -> FeedbackReceipt)? = null,
 ) {
     sealed interface Step {
         data object Edit : Step
@@ -54,7 +56,7 @@ internal class FeedbackSheetModel(
         },
     )
     /** `maxScreenshots` from the relay's settings; null sends only the selected screenshot. */
-    var maxScreenshots by mutableStateOf<Int?>(null)
+    var maxScreenshots by mutableStateOf<Int?>(if (sender != null) FeedbackLimits.MAX_SCREENSHOTS else null)
     var step by mutableStateOf<Step>(Step.Edit)
     var mode by mutableStateOf(FeedbackReviewMode.Pins)
     var sending by mutableStateOf(false)
@@ -101,7 +103,7 @@ internal class FeedbackSheetModel(
     /** Runs once the sheet is on screen. */
     suspend fun start() {
         script?.let { run(it) }
-        loadSettings(applyMode = script?.mode == null)
+        if (sender == null) loadSettings(applyMode = script?.mode == null) else settingsLoaded = true
         val token = tokens.token()
         if (token != null && login == null) {
             try {
@@ -195,7 +197,8 @@ internal class FeedbackSheetModel(
         onClose()
     }
 
-    val canAddAnother: Boolean get() = !tray.isFull
+    /** Adding another closes the sheet to shake again; an app-supplied sheet has no shake to return to. */
+    val canAddAnother: Boolean get() = sender == null && !tray.isFull
 
     /** Shows another screenshot on the canvas. */
     fun select(page: Int) {
@@ -241,7 +244,8 @@ internal class FeedbackSheetModel(
                 images.filterNotNull(), bitmaps.map { FeedbackShot(it.route, it.capturedAt) },
                 pinMode = mode == FeedbackReviewMode.Pins, meta = meta(), maxScreenshots = maxScreenshots,
             )
-            val receipt = relay.send(report, tokens.token())
+            val receipt = sender?.invoke(FeedbackAnnotatorReport(report, pages.map { current.pages[it].markup.isNotEmpty() }))
+                ?: relay.send(report, tokens.token())
             Log.i(TAG, "sent number=${receipt.number} as=${receipt.filer} issue=${receipt.issue} images=${report.images.size} bytes=${report.images.sumOf { it.data.size }} comments=${report.comments.size} review=${report.review} maxScreenshots=${maxScreenshots ?: "-"}")
             tray.clear()
             step = Step.Sent(receipt)

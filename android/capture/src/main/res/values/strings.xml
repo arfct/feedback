@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Feedback Capture</string>
+    <string name="share_label">Send feedback</string>
+    <string name="tile_label">Feedback</string>
+    <string name="tile_subtitle">Capture screen</string>
+    <string name="channel_capture">Screen capture</string>
+    <string name="capturing">Capturing one frame for feedback</string>
+    <string name="captured">Screen captured. Tap to annotate.</string>
+</resources>
