@@ -7,6 +7,9 @@ markup untouched, ?shot=hero hides the nav bar so the hero fills a 1440x810 fram
 from common import *
 import math
 
+# This board's positioning line. The round-two boards keep the line they were shown with, from common.py.
+POSITION = "Mark up draft 15. Get draft 16."
+
 INK, PAPER, GROUND, GREY, RULE, BLUE, LIME = "#0B0D12", "#FFFFFF", "#F3F5F9", "#5B6474", "#D5DAE3", "#155DFC", "#C6FF00"
 STOPS = {"light": [LIME, INK, GREY, RULE], "ink": [LIME, GREY, "#343A46", "#1D212A"], "slab": [LIME, PAPER, PAPER, PAPER]}
 POOL = range(12, 18)  # drafts an animated stack can show while the loop runs from draft 15 to 17
@@ -432,7 +435,7 @@ def build():
     <div class="lower"><div>
     <h1>Design is never done.</h1>
     <p class="sub">{POSITION}</p>
-    <p class="sub2">Mark a moment on any live build. An iterator reads it over MCP and lays down the next draft. You look at it and say keep, or revise again.</p>
+    <p class="sub2">Revision puts a marking tool on any live build: web, iOS, macOS or Android. A coding agent, the iterator, reads each revision over MCP and lays down the next draft. Whoever made the revision looks at it and says keep, or revise again.</p>
     <div class="cta"><span class="btn k">Mark a draft</span><span class="btn">Connect an iterator</span></div>
     </div>
       <div class="readout">
@@ -440,7 +443,7 @@ def build():
         <div class="l"><span>Dwg no.</span>revision.fyi</div>
         <div><span>Sheet</span><b data-txt="sheet">15 OF ∞</b></div>
         <div class="l"><span>Drawn</span>THE ITERATOR</div>
-        <div><span>Checked</span>A. LOVELACE</div>
+        <div><span>Marked</span>A. LOVELACE</div>
         <div class="l"><span>Approved</span>C. BABBAGE</div>
         <div><span>Set in</span><b data-txt="axes">WGHT {w15} · WDTH {d15}</b></div>
         <div class="full"><span>Finish</span>NONE SPECIFIED. SEE NEXT DRAFT.</div>
@@ -452,8 +455,8 @@ def build():
 
 <section>
   <p class="label"><b>01</b> The mark</p>
-  <h2>A pile of every draft so far, with the newest on top.</h2>
-  <p class="note">The wordmark is set in one variable font, and its weight and width drift with the draft number: a little each draft, a long way over many. Draft 16 is a touch lighter and narrower than draft 15, and you would need both in front of you to tell. The drafts before it stay underneath as solid layers, each one step down and to the left, each still at the weight and width it had when it was current. Three earlier drafts show. The top layer is lime. Below it the layers cool: ink, grey, rule. The fifth is gone. The R mark is the same pile, one letter wide. The draft number sits beside the wordmark in a box, as a revision block sits on a circuit board.</p>
+  <h2>The logo sits on a pile of its own old drafts.</h2>
+  <p class="note">The wordmark is Roboto Flex, and its weight and width drift with the draft number: a little each draft, a long way over many. Draft 16 is a touch lighter and narrower than draft 15, and you would need both in front of you to tell. The drafts before it stay underneath as solid layers, each one step down and to the left, each still at the weight and width it had when it was current. Three earlier drafts show. The top layer is lime. Below it the layers cool: ink, grey, rule. The fifth is gone. The R mark is the same pile, one letter wide. The draft number sits beside the wordmark in a box, as a revision block sits on a circuit board.</p>
   <div class="cols marks">
     <div class="panel tile">{rmark(15, 196)}<span class="cap">App icon, draft 15</span></div>
     <div class="panel tile"><span class="wm">{stack(15, 3)}<span class="rev">D15</span></span><span class="cap">Wordmark at draft 15 · Roboto Flex, wght {w15}, wdth {d15} · drafts 14, 13 and 12 beneath, at their own settings</span></div>
@@ -473,12 +476,12 @@ def build():
     <div class="sw" style="background:#155DFC;color:#fff"><b>Blue</b>#155DFC<br>the iterator at work: the layer being laid, traces, what a draft changed, Revise again</div>
     <div class="sw" style="background:#C6FF00"><b>Lime</b>#C6FF00<br>the current draft, and the author's side: revision tags, Keep</div>
   </div>
-  <p class="note">Toolpath's orange did two jobs, and they are now split. Blue is what is changing now: the nozzle's line, the layer part laid, the traces around a marked element. Lime is what has landed: the draft on top, and the things its author holds. A layer is blue while it is laid, lime while it is current, and ink once it is superseded. Lime is always a fill with an ink edge or ink text on it. It is never text on paper.</p>
+  <p class="note">Toolpath had one orange doing two jobs. Here they are split. Blue is the iterator's: the nozzle's line, the part-laid layer, the traces round a marked element. Lime is the author's: the draft on top, the revision tags, Keep and Send. Lime is only ever a fill with ink on it or round it, because lime text on white paper cannot be read. There is no red, so nothing on the sheet reads as an error.</p>
 </section>
 
 <section>
   <p class="label"><b>03</b> Type</p>
-  <h2>One font, nudged a little on every draft, and a mono built on a grid.</h2>
+  <h2>Roboto Flex, nudged on every draft. Martian Mono for the numbers.</h2>
   <div class="cols type">
     <div class="panel spec">
       <div class="rows">{rows}</div>
@@ -500,8 +503,8 @@ answer     keep | revise again</pre>
 
 <section>
   <p class="label"><b>04</b> The capture overlay</p>
-  <h2>Trace what you mean. Number it against the draft.</h2>
-  <p class="note">The overlay traces each element with blue perimeter lines, the way a toolpath outlines a part before filling it. Four registration marks pin the corners of the screen. Every revision gets a lime tag with its address: draft, then number.</p>
+  <h2>Trace what you mean. It gets an address.</h2>
+  <p class="note">The overlay traces each element with blue perimeter lines, the way a toolpath outlines a part before filling it. Four registration marks pin the corners of the screen. Every revision gets a lime tag with its address: 14.1 is the first revision on draft 14.</p>
   <div class="cols stage">
     <div class="surface">
       {app_mock(t1, t2, t3)}
@@ -513,7 +516,7 @@ answer     keep | revise again</pre>
         <header><span>D15 · ready</span><span>11 min after 14.1</span></header>
         <div class="in">
           <h3>Draft 15 is ready. Keep or revise again?</h3>
-          <p>You made revision 14.1 on draft 14: “The sign is wrong. B7 should be −1/30.”</p>
+          <p>You made revision 14.1 on draft 14: "The sign is wrong. B7 should be −1/30."</p>
           <div class="ba"><div><small>DRAFT 14</small>1/30</div><div class="to"><small>DRAFT 15</small>−1/30</div></div>
           <div class="acts"><span class="btn l">Keep</span><span class="btn b">Revise again</span></div>
         </div>
@@ -530,20 +533,20 @@ answer     keep | revise again</pre>
 <section>
   <p class="label"><b>05</b> A run of drafts</p>
   <h2>Five layers of one screen. Four are superseded.</h2>
-  <p class="note">The history of the product is a stack, kept the way a drawing keeps its revision table. Each draft shows what it changed in blue, and carries its own mark. No draft is stamped final. The stamp was not ordered.</p>
+  <p class="note">Old drafts are kept, the way a drawing keeps its revision table. Each one shows what it changed in blue and carries its own mark. There is no FINAL stamp. Nobody ordered one.</p>
   <div class="cols drafts">{drafts}</div>
 </section>
 
 <section>
   <p class="label"><b>06</b> Vocabulary</p>
-  <h2>Eight words, none of them from a tracker.</h2>
+  <h2>Eight words from the tracker, struck out and replaced.</h2>
   <div class="vocab">{vocab}</div>
 </section>
 
 <section>
   <p class="label"><b>07</b> Motion</p>
   <h2>Draft 16 is laid on top. Draft 15 is superseded.</h2>
-  <p class="note">One animation carries the brand. It runs on the wordmark, on the mark down to 16 pixels, as the loading indicator, and on the prompt that tells an author their draft is ready. With reduced motion on, it holds one frame: draft 16, part laid.</p>
+  <p class="note">There is one animation, used in four places: the wordmark, the mark down to 16 pixels, the loading indicator, and the prompt that tells an author their draft is ready. With reduced motion on, it holds one frame: draft 16, part laid.</p>
   <div class="cols sup">
     <div class="panel supspec">
       <div class="name">Supersede</div>
@@ -564,7 +567,7 @@ answer     keep | revise again</pre>
       <header><span data-txt="cardhead" data-tl="card" data-lay="header">D16 · ready</span><span>after 14.3</span></header>
       <div class="in">
         <h3 data-txt="cardh3" data-tl="card">Draft 16 is ready. Keep or revise again?</h3>
-        <p>You made revision 14.3 on draft 14: “Call them Bernoulli numbers.”</p>
+        <p>You made revision 14.3 on draft 14: "Call them Bernoulli numbers."</p>
         {slabs}
         <div class="acts" data-on="card"><span class="btn l">Keep</span><span class="btn b">Revise again</span></div>
       </div>
@@ -583,7 +586,7 @@ answer     keep | revise again</pre>
   <div class="cols motion" style="margin-top:24px">
     <div class="panel mo"><svg viewBox="0 0 200 104"><rect x="40" y="26" width="120" height="52" fill="none" stroke="{BLUE}" stroke-width="2.5"/><rect x="47" y="33" width="106" height="38" fill="none" stroke="{BLUE}" stroke-width="1.2"/><circle cx="160" cy="52" r="5" fill="{INK}"/></svg><b>Trace</b><span>Marking an element runs a blue line once around its edge, then a second line inside the first.</span></div>
     <div class="panel mo"><svg viewBox="0 0 200 104"><rect x="20" y="36" width="46" height="32" fill="{BLUE}"/><rect x="77" y="36" width="46" height="32" fill="{LIME}" stroke="{INK}" stroke-width="1.5"/><rect x="134" y="36" width="46" height="32" fill="{INK}"/><path d="M68 52h7M125 52h7" stroke="{INK}" stroke-width="1.5"/></svg><b>Cool</b><span>A layer is blue while it is laid, lime while it is current, and ink once the next draft lands on it.</span></div>
-    <div class="panel mo"><svg viewBox="0 0 200 104"><path d="M24 70h152" stroke="{INK}" stroke-width="2"/><g fill="{INK}"><rect x="52" y="60" width="4" height="20"/><rect x="98" y="60" width="4" height="20"/><rect x="144" y="60" width="4" height="20"/></g><path d="M146 40H60" stroke="{BLUE}" stroke-width="2" stroke-dasharray="5 4"/><path d="M62 33l-11 7l11 7z" fill="{BLUE}"/><g font-family="Martian Mono" font-size="9" fill="{GREY}"><text x="44" y="94">D15</text><text x="90" y="94">D16</text><text x="136" y="94">D17</text></g></svg><b>Home</b><span>The return that lets the loop repeat: the head goes back to draft 15 in 0.8 s. A loop needs it. The product does not go back.</span></div>
+    <div class="panel mo"><svg viewBox="0 0 200 104"><path d="M24 70h152" stroke="{INK}" stroke-width="2"/><g fill="{INK}"><rect x="52" y="60" width="4" height="20"/><rect x="98" y="60" width="4" height="20"/><rect x="144" y="60" width="4" height="20"/></g><path d="M146 40H60" stroke="{BLUE}" stroke-width="2" stroke-dasharray="5 4"/><path d="M62 33l-11 7l11 7z" fill="{BLUE}"/><g font-family="Martian Mono" font-size="9" fill="{GREY}"><text x="44" y="94">D15</text><text x="90" y="94">D16</text><text x="136" y="94">D17</text></g></svg><b>Home</b><span>The head goes back to draft 15 in 0.8 s so the loop can repeat. Only this demo does it. In the product a draft is never unlaid.</span></div>
   </div>
 </section>
 
