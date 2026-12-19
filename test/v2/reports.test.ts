@@ -234,6 +234,14 @@ describe("the /v1/reports shim", () => {
     expect(delivery).toEqual({ adapter: "inbox", state: "delivered" });
     // The screenshots are the inbox entry's objects, not copies.
     expect(await count("SELECT COUNT(*) AS n FROM report_attachments a JOIN entry_images i ON i.key = a.r2_key WHERE a.report_id = ?1", entry)).toBe(3);
+
+    // A decision in /v1/inbox is the report's status too.
+    signedIn(true, "babbage");
+    const declined = await SELF.fetch(`${RELAY}/v1/inbox/${entry}`, {
+      method: "POST", body: JSON.stringify({ action: "decline", note: "Not planned" }), headers: { Authorization: "token triager", "Content-Type": "application/json" },
+    });
+    expect(declined.status).toBe(200);
+    expect(await env.DB.prepare("SELECT status FROM reports WHERE id = ?1").bind(entry).first()).toEqual({ status: "declined" });
   });
 
   it("records the GitHub filing of a version 1 report", async () => {
