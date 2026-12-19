@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report status: Feedback</title>
+<meta name="description" content="The status of one feedback report.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/quantum.css">
+<link rel="stylesheet" href="/site.css">
+<script type="module" src="/site.js"></script>
+</head>
+<body data-page="status">
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+<a class="mark" href="/"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="var(--primary-fill)"/><circle cx="14" cy="14" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="2.5" fill="#fff"/></svg><span>Feedback</span></a>
+<nav aria-label="Site"><a href="/setup">Setup</a><a href="/docs">Docs</a><a href="/agents">Agents</a><a href="/download">Download</a></nav>
+</div></header>
+<main id="main">
+<div class="status-page">
+<div id="status-loading"><p class="wait"><span class="spinner" aria-hidden="true"></span><span>Loading the report.</span></p></div>
+<noscript><p class="note">This page needs JavaScript to read the report. The access token is in the link, after the #, and only a script can send it.</p></noscript>
+<div id="status-error" hidden>
+<span class="overline">Report</span>
+<h1 class="h4" id="status-error-title">This link does not open a report</h1>
+<p class="sub" id="status-error-text"></p>
+<p class="body2" style="margin-top: var(--space-16)">Help is at <a href="/support">/support</a>.</p>
+</div>
+<div id="status-body" hidden style="display: grid; gap: var(--space-16)">
+<div class="banner" id="mock-banner" role="status" hidden style="margin-top: 0">Mock mode. This report is a recorded file from <code>/mock/</code>.</div>
+<div><span class="overline" id="s-product"></span>
+<h1 class="h4" id="s-title"></h1>
+<p class="caption" id="s-meta"></p></div>
+<section class="card" aria-labelledby="s-status-h">
+<div class="top"><h2 class="h6" id="s-status-h">Status</h2><span class="chip chip--info" id="s-status"></span></div>
+<ol class="track" id="s-track"></ol>
+<p id="s-explain"></p>
+</section>
+<section class="card" id="s-fixed" hidden aria-labelledby="s-fixed-h">
+<h2 class="h6" id="s-fixed-h"></h2>
+<p id="s-fixed-text"></p>
+<div class="actions" id="s-verdict"><a class="btn btn--outlined" id="s-preview" target="_blank" rel="noopener" hidden>Open the build</a><button class="btn btn--contained" type="button" id="works">Works now</button><button class="btn btn--outlined" type="button" id="broken">Still broken</button></div>
+<div id="s-note" hidden style="display: grid; gap: var(--space-8)"><div class="field"><label for="s-note-text">What is still wrong</label><input id="s-note-text" maxlength="500"></div><div class="actions"><button class="btn btn--contained" type="button" id="broken-send">Send</button></div></div>
+<p class="error-text" id="s-error" role="alert" hidden></p>
+</section>
+<section class="card" aria-labelledby="s-thread-h">
+<h2 class="h6" id="s-thread-h">Thread</h2>
+<ul class="thread" id="s-thread"></ul>
+</section>
+<p class="caption">Anyone with this whole link can read this page. The part after # is the access token. <a href="/privacy#v2">Privacy</a></p>
+</div>
+</div>
+</main>
+<footer class="footer"><div class="wrap">
+<a href="/privacy">Privacy</a>
+<a href="/support">Support</a>
+<a href="/llms.txt">llms.txt</a>
+<a href="https://github.com/arfct/feedback">GitHub</a>
+<span class="end">Feedback is made by Artifact.</span>
+</div></footer>
+</body>
+</html>

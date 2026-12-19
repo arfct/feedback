@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download: the browser extension, macOS app and Android app</title>
+<meta name="description" content="The three Feedback capture clients, what each asks permission for and why. All three are in development.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/quantum.css">
+<link rel="stylesheet" href="/site.css">
+<script type="module" src="/site.js"></script>
+</head>
+<body data-page="download">
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+<a class="mark" href="/"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="var(--primary-fill)"/><circle cx="14" cy="14" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="2.5" fill="#fff"/></svg><span>Feedback</span></a>
+<nav aria-label="Site"><a href="/setup">Setup</a><a href="/docs">Docs</a><a href="/agents">Agents</a><a href="/download" aria-current="page">Download</a></nav>
+</div></header>
+<main id="main">
+<div class="head"><div class="wrap">
+<span class="overline">Download</span>
+<h1 class="h3">Capture clients</h1>
+<p class="sub">Three clients report on a surface they are not built into: a web page, a Mac window, an Android screen. All three are in development, and none has a build to download yet. This page lists what each asks permission for and why, so the list can be read before anything is installed.</p>
+<nav class="toc" aria-label="On this page"><a href="#extension">Browser extension</a><a href="#macos">macOS app</a><a href="#android">Android app</a><a href="#kits">In-app kits</a></nav>
+</div></div>
+<div class="wrap doc">
+<div class="note note--info">Each capture client can see screens that belong to other products, so each requires a signed-in GitHub login. The relay accepts a report only when that login can read the product's repo.</div>
+
+<h2 id="extension">Browser extension</h2>
+<div class="status-line"><span class="chip chip--dev">In development</span><span class="caption">Chrome, Manifest V3. Planned distribution: Chrome Web Store, unlisted.</span></div>
+<p>Open it from the toolbar, from the page's context menu, or with Alt+Shift+F. It captures the visible part of the tab, puts the annotation tools over the page, and records the element under each pin.</p>
+<div class="table-scroll"><table class="table stack"><thead><tr><th>Asks for</th><th>Why</th></tr></thead><tbody><tr><td><code>activeTab</code></td><td>Capture and annotate the tab you invoked it on, and only after you invoke it.</td></tr><tr><td><code>scripting</code></td><td>Inject the annotation overlay into that tab.</td></tr><tr><td><code>storage</code></td><td>Keep your sign-in token, your product choice per site, and reports that failed to send.</td></tr><tr><td><code>contextMenus</code></td><td>The menu item "Send feedback on this page".</td></tr><tr><td>Host access to the relay</td><td>Send the report. This is the only host permission at install.</td></tr><tr><td>Optional: host access to one site</td><td>Asked when you turn on "Record errors on this site". It records console calls, uncaught errors and request lines for that site, within the limits on the <a href="/privacy#logs">privacy page</a>. Nothing leaves the page until you send a report.</td></tr></tbody></table></div>
+<p>It does not ask for the <code>debugger</code> permission or for access to all sites at install. Full-page capture is not built. Firefox and Safari come later.</p>
+<div class="actions"><button class="btn btn--contained" type="button" disabled>Add to Chrome</button><span class="caption">No build yet.</span></div>
+
+<h2 id="macos">macOS capture app</h2>
+<div class="status-line"><span class="chip chip--dev">In development</span><span class="caption">macOS 26. Planned distribution: a signed and notarized download from this page.</span></div>
+<p>A menu bar app. One shortcut, Control-Option-Command-F by default, opens a chooser under the pointer: window, region or screen. It records the front app's name, bundle id, version and build before any capture UI appears, then opens the annotation sheet.</p>
+<div class="table-scroll"><table class="table stack"><thead><tr><th>Asks for</th><th>Why</th></tr></thead><tbody><tr><td>Screen Recording</td><td>Take the picture with ScreenCaptureKit. If you refuse, the app offers the system’s content picker, which needs no standing permission.</td></tr></tbody></table></div>
+<p>It never asks for Accessibility, Input Monitoring or Apple Events. It does not read a browser's URL. You may paste one, and it goes in the report.</p>
+<div class="actions"><button class="btn btn--contained" type="button" disabled>Download for macOS</button><span class="caption">No build yet.</span></div>
+
+<h2 id="android">Android capture app</h2>
+<div class="status-line"><span class="chip chip--dev">In development</span><span class="caption">Android 10 and later. Planned distribution: a Play internal testing track first.</span></div>
+<p>Two ways in. Share a screenshot to it from the system screenshot's Share button or from a gallery, up to 5 images. Or tap its Quick Settings tile, which takes one frame of the screen and opens the annotation sheet.</p>
+<div class="table-scroll"><table class="table stack"><thead><tr><th>Asks for</th><th>Why</th></tr></thead><tbody><tr><td>Nothing, for the share target</td><td>The system hands over the images you chose to share.</td></tr><tr><td>Screen capture consent, each time, for the tile</td><td>Android shows its own dialog before every capture. On Android 14 and later you may pick a single app in that dialog.</td></tr><tr><td>A foreground service of type <code>mediaProjection</code></td><td>Android requires one while the frame is taken. It stops as soon as the frame is saved.</td></tr><tr><td><code>INTERNET</code></td><td>Send the report.</td></tr></tbody></table></div>
+<p>It has no accessibility service and no overlay bubble, and it does not read which app is in the foreground.</p>
+<div class="actions"><button class="btn btn--contained" type="button" disabled>Get the Android app</button><span class="caption">No build yet.</span></div>
+
+<h2 id="kits">In-app kits</h2>
+<div class="status-line"><span class="chip chip--live">Available</span></div>
+<p>The web widget, the Swift package for iOS and macOS, and the Android library are built into the product they report on, so there is nothing to download from this page. <a href="/setup">Setup</a> shows the snippet for each.</p>
+<div class="table-scroll"><table class="table stack"><thead><tr><th>Asks for</th><th>Why</th></tr></thead><tbody><tr><td>Web widget: nothing</td><td>It draws the page it is on into a picture. No browser permission prompt.</td></tr><tr><td>iOS and macOS kit: nothing</td><td>It draws the app’s own window. No permissions and no Info.plist keys.</td></tr><tr><td>Android kit: <code>INTERNET</code>, <code>DETECT_SCREEN_CAPTURE</code></td><td>Send the report, and open the sheet after a screenshot. Both are granted at install with no prompt. It copies the app’s own window and never reads the system screenshot.</td></tr></tbody></table></div>
+</div>
+</main>
+<footer class="footer"><div class="wrap">
+<a href="/privacy">Privacy</a>
+<a href="/support">Support</a>
+<a href="/llms.txt">llms.txt</a>
+<a href="https://github.com/arfct/feedback">GitHub</a>
+<span class="end">Feedback is made by Artifact.</span>
+</div></footer>
+</body>
+</html>

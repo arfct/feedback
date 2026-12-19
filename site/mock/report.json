@@ -1,0 +1,28 @@
+{
+  "id": "6f1c2a9e-3b7d-4c55-9a10-2e8f4d1b7c03",
+  "product": "orbit",
+  "number": 143,
+  "status": "fixed",
+  "kind": "bug",
+  "title": "Nothing happens when I click this.",
+  "fixedIn": "2026-12-19.3",
+  "previewUrl": "https://preview.example/orbit/2026-12-19.3",
+  "createdAt": "2026-12-19T17:04:11Z",
+  "envelope": {
+    "schema": "feedback.report/2",
+    "id": "6f1c2a9e-3b7d-4c55-9a10-2e8f4d1b7c03",
+    "product": "orbit",
+    "createdAt": "2026-12-19T17:04:11Z",
+    "client": { "name": "feedback-web", "version": "2.0.0", "kind": "web" },
+    "message": "Nothing happens when I click this."
+  },
+  "deliveries": [{ "adapter": "github", "state": "delivered", "url": "https://github.com/example/orbit/issues/211" }],
+  "thread": [
+    { "id": 1, "at": "2026-12-19T17:09:30Z", "actor": "charles-babbage", "actorKind": "user", "type": "status", "body": { "status": "triaged" } },
+    { "id": 2, "at": "2026-12-19T17:12:02Z", "actor": "orbit-agent", "actorKind": "agent", "type": "claim", "body": { "minutes": 30 } },
+    { "id": 3, "at": "2026-12-19T17:26:47Z", "actor": "orbit-agent", "actorKind": "agent", "type": "reply", "body": { "text": "The button had no click handler. Added in the linked pull request." } },
+    { "id": 4, "at": "2026-12-19T17:26:49Z", "actor": "orbit-agent", "actorKind": "agent", "type": "link", "body": { "kind": "pull_request", "url": "https://github.com/example/orbit/pull/212" } },
+    { "id": 5, "at": "2026-12-19T17:26:50Z", "actor": "orbit-agent", "actorKind": "agent", "type": "status", "body": { "status": "fix_proposed" } },
+    { "id": 6, "at": "2026-12-19T18:40:15Z", "actor": "ci", "actorKind": "system", "type": "status", "body": { "status": "fixed", "fixedIn": "2026-12-19.3" } }
+  ]
+}

@@ -48,6 +48,7 @@ export function generateConfig(manifest, outputPath) {
     preview_urls: false,
     observability: template.observability,
     version_metadata: template.version_metadata,
+    ...(template.assets ? { assets: { ...template.assets, directory: relative(path.resolve(templateDir, template.assets.directory)) } } : {}),
     durable_objects: template.durable_objects,
     migrations: template.migrations,
     d1_databases: d1,

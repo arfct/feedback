@@ -8,3 +8,4 @@ src/generated/
 .feedback/
 .build/
 .swiftpm/
+site/test/artifacts/

@@ -1,0 +1,7 @@
+{
+  "products": [
+    { "id": "orbit", "repo": "example/orbit", "canPush": true },
+    { "id": "difference-engine", "repo": "example/difference-engine", "canPush": true },
+    { "id": "almanac", "repo": "example/almanac", "canPush": false }
+  ]
+}
