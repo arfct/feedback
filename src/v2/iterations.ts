@@ -397,6 +397,9 @@ export async function applyVerdict(env: Env, report: StoredReport, verdict: Verd
   await addEvent(env, report.id, { actor, type: "verdict", body: { verdict: verdict.works ? "works" : "broken", iteration: report.fixedIn, ...(verdict.note ? { note: verdict.note } : {}) } });
   const next = verdictStatus(verdict);
   // A report that is still broken is no longer fixed anywhere; the verdict event keeps the name.
+  // A broken verdict on a report someone already triaged or is working on only adds the
+  // verdict, note included; from new, fixed or verified it goes back to triaged.
+  if (!verdict.works && !["new", "fixed", "verified"].includes(report.status)) return (await getReport(env, report.id))!;
   return (await setStatus(env, report.id, next, actor, { note: verdict.note, ...(verdict.works ? {} : { fixedIn: null }) }))!;
 }
 
@@ -407,7 +410,9 @@ async function verdictRoute(request: Request, env: Env, id: string, body: Record
   const parsed = parseVerdict(body);
   if (!parsed.ok) return problem(400, "invalid_event", parsed.message, { path: parsed.path });
   const report = (await getReport(env, id))!;
-  if (report.status !== "fixed") return problem(409, "not_fixed", "A verdict answers a fixed report; this one is not fixed.", { status: report.status });
+  // "Works now" answers a fix. "Still broken" may come on any report not closed, and puts it back to triage.
+  if (parsed.value.works && report.status !== "fixed") return problem(409, "not_fixed", "Works now answers a fixed report; this one is not fixed.", { status: report.status });
+  if (!parsed.value.works && (report.status === "declined" || report.status === "duplicate")) return problem(409, "closed", "This report was closed without a fix.", { status: report.status });
   const updated = await applyVerdict(env, report, parsed.value);
   return ok({ id: updated.id, status: updated.status, fixed_in: updated.fixedIn }, 201);
 }

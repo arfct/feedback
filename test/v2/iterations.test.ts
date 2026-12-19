@@ -210,6 +210,12 @@ describe("iterations endpoints", () => {
     const res = await post(`/v2/reports/${report.id}/events`, { type: "verdict", verdict: "works" }, { "X-Feedback-Status-Token": report.token });
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: "not_fixed", status: "new" });
+    const broken = await post(`/v2/reports/${report.id}/events`, { type: "verdict", verdict: "broken", note: "Never worked." }, { "X-Feedback-Status-Token": report.token });
+    expect(await broken.json()).toEqual({ id: report.id, status: "triaged", fixed_in: null });
+    const again = await post(`/v2/reports/${report.id}/events`, { type: "verdict", verdict: "broken", note: "Still not." }, { "X-Feedback-Status-Token": report.token });
+    expect(await again.json()).toEqual({ id: report.id, status: "triaged", fixed_in: null });
+    const thread = await listEvents(env, report.id);
+    expect(thread.map((e) => [e.type, e.body.note])).toEqual([["verdict", "Never worked."], ["status", "Never worked."], ["verdict", "Still not."]]);
   });
 
   it("comments on the GitHub issue for a signed-in reporter when the report is fixed", async () => {
