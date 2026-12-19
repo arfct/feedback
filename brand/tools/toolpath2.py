@@ -13,8 +13,10 @@ POOL = range(12, 18)  # drafts an animated stack can show while the loop runs fr
 
 
 def axes(n):
-    """Draft number to Roboto Flex weight and width. The two periods do not line up, so the pair does not repeat."""
-    return round(640 + 300 * math.sin(n * 1.1 + 4)), round(96 + 48 * math.sin(n * 0.7 + 5))
+    """Draft number to Roboto Flex weight and width: a slow drift. Each axis is a long wave plus a longer, smaller one.
+    The four periods (37, 88, 57 and 146 drafts) do not line up, so the pair does not repeat."""
+    return (round(620 + 230 * math.sin(0.17 * n + 0.7) + 50 * math.sin(0.071 * n + 1)),
+            round(100 + 26 * math.sin(0.11 * n + 1.49) + 8 * math.sin(0.043 * n + 2)))
 
 
 def fv(n):
@@ -153,7 +155,7 @@ h2 { font-size: 54px; font-weight: 800; font-stretch: 106%; letter-spacing: -.02
 .marks { grid-template-columns: 300px 1fr; }
 .tile { min-height: 300px; display: grid; place-items: center; }
 .tile .cap { position: absolute; left: 16px; right: 16px; bottom: 12px; }
-.tile .wm { font-size: 104px; margin: 0 0 20px 20px; }
+.tile .wm { font-size: 104px; margin: 0 0 20px 20px; gap: .5em; }  /* the older, wider drafts stick out to the right; the box clears them */
 .run6 { grid-template-columns: repeat(6, 1fr); margin-top: 24px; }
 .run6 .panel { padding: 22px 0 16px; text-align: center; }
 .run6 .rm { display: block; margin: 0 auto 14px; }
@@ -273,14 +275,15 @@ const snap = (a, b, t) => (t < .5 ? a : b);
 const fillAt = (s, d) => { d = Math.max(0, Math.min(s.length - 1, d)); const i = Math.min(s.length - 2, Math.floor(d)); return i === 0 ? snap(s[0], s[1], d) : mix(s[i], s[i + 1], d - i); };
 
 // Time to state. cur: the current draft. p: how much of draft cur+1 is laid, 0 to 1. l: how far the pile has dropped, 0 to 1.
+// m: how far the new layer has settled from draft cur's weight and width to its own, 0 to 1.
 function state(t, T) {
   const fw = T.head + T.per * T.n, L = fw + T.home;
   let u = ((t % L) + L) % L;
   if (u > fw) u = fw * (1 - ez((u - fw) / T.home));           // home: the same frames, backwards
   const a = u - T.head;
-  if (a <= 0) return { cur: B, p: 0, l: 0 };
+  if (a <= 0) return { cur: B, p: 0, l: 0, m: 0 };
   const i = Math.min(T.n - 1, Math.floor(a / T.per)), x = a - i * T.per, k = T.k;
-  return { cur: B + i, p: cl((x - .2 * k) / (1.5 * k)), l: out(cl((x - 1.75 * k) / (.45 * k))) };
+  return { cur: B + i, p: cl((x - .2 * k) / (1.5 * k)), l: out(cl((x - 1.75 * k) / (.45 * k))), m: ez(cl((x - 1.75 * k) / (.9 * k))) };
 }
 
 // The nozzle cools what it passes. The twin is the current draft again, in the colour below lime, shown only behind the nozzle,
@@ -294,11 +297,16 @@ function cool(o, s) {
   tw.style.clipPath = "inset(-40% " + Math.max(0, cur.el.offsetWidth - b) + "px -40% -40%)";
 }
 
+// The layer being laid starts as a copy of the current draft and settles to its own setting, so draft n becomes n + 1.
+const lerpAx = (c, m) => { const a = ax[c], b = ax[c + 1]; return [+a[0] + (b[0] - a[0]) * m, +a[1] + (b[1] - a[1]) * m]; };
+const fvs = (c, m) => { const v = lerpAx(c, m); return '"wght" ' + v[0] + ', "wdth" ' + v[1]; };
+
 function paint(el, d, s, o) {
   let depth = 0, vis = 0, fill = null, clip = "none";
   if (d <= s.cur) { depth = s.cur - d + s.l; vis = cl(o.keep + 1 - depth); fill = fillAt(o.pal, depth); }
   else if (d === s.cur + 1 && s.p > 0) { depth = s.l - 1; vis = 1; fill = snap(BLUE, o.pal[0], s.l); if (s.p < 1) clip = "inset(-40% " + (1 - s.p) * 100 + "% -40% -40%)"; }
   el.style.setProperty("--dp", depth);
+  if (!o.slab && ax[d]) el.style.fontVariationSettings = d === s.cur + 1 ? fvs(s.cur, s.m) : ax[d][2];
   el.style.zIndex = 2 * d;
   el.style.opacity = vis;
   el.style.clipPath = clip;
@@ -322,7 +330,7 @@ const fades = [...document.querySelectorAll("[data-on]")], bars = [...document.q
 const TXT = {
   nav: (s, v) => "D" + v.shown,
   sheet: (s, v) => v.shown + " OF \u221E",
-  axes: (s, v) => "WGHT " + ax[v.shown][0] + " \u00B7 WDTH " + ax[v.shown][1],
+  axes: (s, v) => { const a = lerpAx(s.cur, s.m); return "WGHT " + Math.round(a[0]) + " \u00B7 WDTH " + Math.round(a[1]); },
   rev: (s, v) => v.laying ? "D" + (s.cur + 1) + " \u00B7 " + v.pct + "% LAID" : "D" + v.shown + " \u00B7 CURRENT DRAFT",
   loader: (s, v) => v.laying ? "LAYING DRAFT " + (s.cur + 1) + " \u00B7 " + String(v.pct).padStart(2, "0") + "%" : "DRAFT " + v.shown + " IS CURRENT",
   cardhead: (s, v) => v.landed ? "D16 \u00B7 ready" : "D16 \u00B7 " + v.pct + "% laid",
@@ -337,7 +345,7 @@ function render(t) {
     for (const L of o.layers) paint(L.el, L.d, s, o);
     if (o.tw) cool(o, s);
     if (o.sz) {
-      o.sz.style.fontVariationSettings = ax[s.cur + 1][2];
+      o.sz.style.fontVariationSettings = fvs(s.cur, s.m);
       o.noz.style.left = s.p * 100 + "%";
       o.noz.style.opacity = cl(s.p * 40) * (s.l > 0 ? 0 : 1);
       o.noz.firstElementChild.textContent = "DRAFT " + (s.cur + 1) + " \u00B7 " + V[o.tl].pct + "% LAID";
@@ -445,7 +453,7 @@ def build():
 <section>
   <p class="label"><b>01</b> The mark</p>
   <h2>A pile of every draft so far, with the newest on top.</h2>
-  <p class="note">The wordmark is set in one variable font, and its weight and width come from the draft number. Draft 15 is heavy and a little wide. Draft 16 is narrower. The drafts before it stay underneath as solid layers, each one step down and to the left, each still at the weight and width it had when it was current. Three earlier drafts show. The top layer is lime. Below it the layers cool: ink, grey, rule. The fifth is gone. The R mark is the same pile, one letter wide. The draft number sits beside the wordmark in a box, as a revision block sits on a circuit board.</p>
+  <p class="note">The wordmark is set in one variable font, and its weight and width drift with the draft number: a little each draft, a long way over many. Draft 16 is a touch lighter and narrower than draft 15, and you would need both in front of you to tell. The drafts before it stay underneath as solid layers, each one step down and to the left, each still at the weight and width it had when it was current. Three earlier drafts show. The top layer is lime. Below it the layers cool: ink, grey, rule. The fifth is gone. The R mark is the same pile, one letter wide. The draft number sits beside the wordmark in a box, as a revision block sits on a circuit board.</p>
   <div class="cols marks">
     <div class="panel tile">{rmark(15, 196)}<span class="cap">App icon, draft 15</span></div>
     <div class="panel tile"><span class="wm">{stack(15, 3)}<span class="rev">D15</span></span><span class="cap">Wordmark at draft 15 · Roboto Flex, wght {w15}, wdth {d15} · drafts 14, 13 and 12 beneath, at their own settings</span></div>
@@ -470,7 +478,7 @@ def build():
 
 <section>
   <p class="label"><b>03</b> Type</p>
-  <h2>One font at a different setting on every draft, and a mono built on a grid.</h2>
+  <h2>One font, nudged a little on every draft, and a mono built on a grid.</h2>
   <div class="cols type">
     <div class="panel spec">
       <div class="rows">{rows}</div>
@@ -540,15 +548,15 @@ answer     keep | revise again</pre>
     <div class="panel supspec">
       <div class="name">Supersede</div>
       <dl>
-        <dt>Duration</dt><dd>3.0 s per draft: 1.5 s to lay, 0.45 s to drop, 0.8 s held. The hero loop is two drafts and a 0.8 s return: 7.2 s.</dd>
-        <dt>Easing</dt><dd>The nozzle moves at one speed, as a print head does. The drop eases out, cubic. The return plays the same frames backwards.</dd>
-        <dt>What moves</dt><dd>A nozzle crosses once, left to right, and lays the next draft in blue, one step above the pile and at its own weight and width. Then the pile drops one step. The new layer turns lime, each older layer takes the colour below it, the fourth fades, and the counter ticks.</dd>
+        <dt>Duration</dt><dd>3.0 s per draft: 1.5 s to lay, 0.45 s to drop, 0.9 s to settle, starting with the drop. The hero loop is two drafts and a 0.8 s return: 7.2 s.</dd>
+        <dt>Easing</dt><dd>The nozzle moves at one speed, as a print head does. The drop eases out, cubic. The settle eases in and out. The return plays the same frames backwards.</dd>
+        <dt>What moves</dt><dd>A nozzle crosses once, left to right, and lays a blue copy of the current draft one step above the pile. Then the pile drops one step and the new layer settles from the old weight and width to its own, so draft 15 is seen to become draft 16. It turns lime, each older layer takes the colour below it, the fourth fades, and the counter ticks.</dd>
       </dl>
-      <svg viewBox="0 0 600 74" role="img" aria-label="Timing of one draft: lay from 0.2 to 1.7 seconds, drop from 1.75 to 2.2, hold to 3.0">
-        <path d="M0 52.5h600" stroke="{INK}"/><g font-family="Martian Mono" font-size="9" fill="{GREY}" letter-spacing=".06em"><text x="0" y="70">0 S</text><text x="196" y="70">1.0</text><text x="396" y="70">2.0</text><text x="578" y="70">3.0</text></g>
-        <g stroke="{INK}"><path d="M0.5 46v12M200 48v8M400 48v8M599.5 46v12"/></g>
-        <rect x="40" y="22" width="300" height="22" fill="{BLUE}"/><rect x="350" y="22" width="90" height="22" fill="{LIME}" stroke="{INK}"/><rect x="440.5" y="22.5" width="159" height="21" fill="none" stroke="{INK}" stroke-dasharray="3 3"/>
-        <g font-family="Martian Mono" font-size="9.5" font-weight="600" letter-spacing=".08em"><text x="48" y="37" fill="#fff">LAY</text><text x="358" y="37" fill="{INK}">DROP</text><text x="449" y="37" fill="{INK}">HOLD</text></g>
+      <svg viewBox="0 0 600 100" role="img" aria-label="Timing of one draft: lay from 0.2 to 1.7 seconds, drop from 1.75 to 2.2, settle from 1.75 to 2.65, hold to 3.0">
+        <path d="M0 78.5h600" stroke="{INK}"/><g font-family="Martian Mono" font-size="9" fill="{GREY}" letter-spacing=".06em"><text x="0" y="97">0 S</text><text x="196" y="97">1.0</text><text x="396" y="97">2.0</text><text x="578" y="97">3.0</text></g>
+        <g stroke="{INK}"><path d="M0.5 72v12M200 74v8M400 74v8M599.5 72v12"/></g>
+        <rect x="40" y="22" width="300" height="22" fill="{BLUE}"/><rect x="350" y="22" width="90" height="22" fill="{LIME}" stroke="{INK}"/><rect x="350" y="48" width="180" height="22" fill="{INK}"/><rect x="530.5" y="22.5" width="69" height="47" fill="none" stroke="{INK}" stroke-dasharray="3 3"/>
+        <g font-family="Martian Mono" font-size="9.5" font-weight="600" letter-spacing=".08em"><text x="48" y="37" fill="#fff">LAY</text><text x="358" y="37" fill="{INK}">DROP</text><text x="358" y="63" fill="#fff">SETTLE</text><text x="539" y="50" fill="{INK}">HOLD</text></g>
         <text x="0" y="12" font-family="Martian Mono" font-size="9" fill="{GREY}" letter-spacing=".06em">ONE DRAFT</text>
       </svg>
     </div>
