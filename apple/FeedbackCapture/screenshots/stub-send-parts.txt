@@ -1,0 +1,6 @@
+POST http://127.0.0.1:9/v2/reports
+Authorization: token (redacted)
+Content-Type: multipart/form-data
+
+report application/json - 1107 bytes
+shot-1 image/png shot-1.png 139770 bytes

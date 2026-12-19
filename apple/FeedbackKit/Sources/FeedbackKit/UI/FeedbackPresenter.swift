@@ -246,7 +246,11 @@ final class FeedbackPresenter: NSObject, NSWindowDelegate {
             cornerRadius: corner,
             script: script
         )
-        model.onClose = { [weak self] in self?.dismiss() }
+        model.onClose = { [weak self, weak model] in
+            let kept = model?.kept == true
+            self?.dismiss()
+            if kept { Feedback.onAddAnother?() }
+        }
         model.submit = Feedback.submit
         let screenshot = model.screenshot
         let host = NSHostingController(rootView: FeedbackSheetView(model: model))
@@ -276,6 +280,11 @@ final class FeedbackPresenter: NSObject, NSWindowDelegate {
 
     func dismiss() {
         window?.close()
+    }
+
+    /// "Add another" from outside the sheet: closes it keeping the draft and the tray.
+    func setAside() {
+        model?.addAnother()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -321,6 +330,16 @@ extension Feedback {
     /// captures the key window.
     public static func present(capturing window: NSWindow) {
         presenter.present(capturing: window, reason: "present")
+    }
+
+    /// Called after "Add another screen" closes the sheet, so an app that
+    /// captures other apps can offer its next capture.
+    public static var onAddAnother: (@MainActor () -> Void)?
+
+    /// Closes the sheet as "Add another screen" does: the draft and the
+    /// screenshots stay for the next `present`. Does nothing when it is closed.
+    public static func setAside() {
+        presenter.setAside()
     }
 
     /// Adds a picture the app took itself, such as a ScreenCaptureKit capture

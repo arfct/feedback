@@ -1,0 +1,62 @@
+name: FeedbackCapture
+options:
+  bundleIdPrefix: com.artifact
+  deploymentTarget:
+    macOS: "26.0"
+  xcodeVersion: "27.2"
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "6.0"
+    # Signed for running on this Mac only until distribution is decided (plan, Open 4).
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    ENABLE_HARDENED_RUNTIME: NO
+packages:
+  FeedbackKit:
+    path: ../FeedbackKit
+schemes:
+  FeedbackCapture:
+    build:
+      targets:
+        FeedbackCapture: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+targets:
+  # A menu bar app that captures any window, region or screen and sends it
+  # as a version 2 report (client kind "system"). See README.md.
+  FeedbackCapture:
+    type: application
+    platform: macOS
+    sources:
+      - Sources
+    settings:
+      base:
+        # A local placeholder (plan, Open 3); not uploaded anywhere.
+        PRODUCT_BUNDLE_IDENTIFIER: com.artifact.feedback.capture
+        PRODUCT_NAME: FeedbackCapture
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - package: FeedbackKit
+        product: FeedbackKit
+      - sdk: ScreenCaptureKit.framework
+      - sdk: Carbon.framework
+    info:
+      path: Info.plist
+      properties:
+        CFBundleName: FeedbackCapture
+        CFBundleDisplayName: Feedback Capture
+        CFBundleDevelopmentRegion: en
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.developer-tools
+        ITSAppUsesNonExemptEncryption: false
+        NSScreenCaptureUsageDescription: Feedback Capture takes a picture of the window, region or screen you choose, only when you ask, to attach to your report.
+        # A Debug build may point at the local relay (FEEDBACK_RELAY), plain http on the loopback.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
