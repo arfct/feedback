@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Record errors on this site</title>
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<main>
+  <h1>Record errors on <span id="host"></span>?</h1>
+  <p>The extension keeps the page's last 200 console entries and last 100 request lines (method, address, status, duration; no headers or bodies) inside the page. They are added to a report only when you send one.</p>
+  <p class="hint">Chrome will ask to let the extension read and change this site.</p>
+  <div class="row">
+    <button type="button" class="primary" id="allow">Allow</button>
+    <button type="button" id="cancel">Cancel</button>
+  </div>
+  <p id="result" role="status"></p>
+</main>
+<script type="module" src="permit.js"></script>
+</body>
+</html>
