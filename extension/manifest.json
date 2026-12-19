@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "description": "Point at something on any web page and send a report with a screenshot, pins and the page's context.",
   "minimum_chrome_version": "116",
-  "permissions": ["activeTab", "scripting", "storage", "contextMenus"],
+  "permissions": ["activeTab", "scripting", "storage", "contextMenus", "alarms"],
   "host_permissions": ["https://feedback.artifact.com/*"],
   "optional_host_permissions": ["<all_urls>"],
   "background": { "service_worker": "src/background.js", "type": "module" },

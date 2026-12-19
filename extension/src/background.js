@@ -12,7 +12,7 @@ import { account, read, relayOrigin, write } from "./lib/settings.js";
 const MENU_ID = "send-feedback";
 const COMMAND = "send-feedback";
 const VERSION = ext.runtime.getManifest().version;
-const RETRY_DELAYS_MS = [5_000, 30_000, 120_000];
+const RETRY_DELAYS_MIN = [0.5, 2, 10, 30];
 
 ext.runtime.onInstalled.addListener(() => {
   ext.contextMenus.create({ id: MENU_ID, title: "Send feedback on this page", contexts: ["page", "selection", "link", "image", "frame"] }, () => void ext.runtime.lastError);
@@ -24,20 +24,34 @@ ext.action.onClicked.addListener((tab) => void invoke(tab));
 ext.contextMenus.onClicked.addListener((info, tab) => { if (info.menuItemId === MENU_ID && tab) void invoke(tab); });
 ext.commands.onCommand.addListener((command, tab) => { if (command === COMMAND && tab) void invoke(tab); });
 
-// Retries while the worker is alive. Chrome stops an idle worker after about 30 seconds,
-// so queued reports are also retried on browser start and on every invocation.
-let retryStep = 0;
-/** @type {ReturnType<typeof setTimeout> | null} */
-let retryTimer = null;
+// Retries queued reports on an alarm, which wakes the worker after Chrome has stopped it.
+// Back-off of 30 seconds, 2, 10 and then every 30 minutes; also on browser start and on
+// every invocation. The step lives in session storage, which outlives the worker.
+const RETRY_ALARM = "outbox-retry";
+let flushing = false;
 async function retrySoon() {
-  const results = await flush().catch(() => ({}));
-  const left = Object.values(results).filter((state) => state === "queued").length;
-  if (retryTimer) clearTimeout(retryTimer);
-  retryTimer = null;
-  if (left === 0) { retryStep = 0; return; }
-  const delay = RETRY_DELAYS_MS[Math.min(retryStep++, RETRY_DELAYS_MS.length - 1)];
-  retryTimer = setTimeout(() => void retrySoon(), delay);
+  if (flushing) return;
+  flushing = true;
+  try {
+    const results = await flush().catch(() => ({}));
+    const left = Object.values(results).filter((state) => state === "queued").length;
+    if (left === 0) {
+      await ext.alarms.clear(RETRY_ALARM);
+      await ext.storage.session.set({ retryStep: 0 });
+      return;
+    }
+    await scheduleRetry();
+  } finally {
+    flushing = false;
+  }
 }
+
+async function scheduleRetry() {
+  const { retryStep = 0 } = await ext.storage.session.get("retryStep");
+  await ext.storage.session.set({ retryStep: retryStep + 1 });
+  await ext.alarms.create(RETRY_ALARM, { delayInMinutes: RETRY_DELAYS_MIN[Math.min(retryStep, RETRY_DELAYS_MIN.length - 1)] });
+}
+ext.alarms.onAlarm.addListener((alarm) => { if (alarm.name === RETRY_ALARM) void retrySoon(); });
 
 /** @param {number} tabId */
 async function overlayOpen(tabId) {
@@ -49,9 +63,21 @@ async function overlayOpen(tabId) {
   }
 }
 
-/** @param {number} windowId */
-function capture(windowId) {
-  return ext.tabs.captureVisibleTab(windowId, { format: "png" });
+/**
+ * The visible part of the window's active tab. Chrome sometimes fails right after a tab
+ * switch, before the tab has painted ("image readback failed"), so it is tried 3 times.
+ * @param {number} windowId
+ */
+async function capture(windowId) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await ext.tabs.captureVisibleTab(windowId, { format: "png" });
+    } catch (e) {
+      // Chrome allows 2 captures per second; the waits also stay under that.
+      if (attempt >= 3 || !/readback|MAX_CAPTURE|quota/i.test(String(/** @type {Error} */ (e).message))) throw e;
+      await new Promise((r) => setTimeout(r, 300 * attempt));
+    }
+  }
 }
 
 /**
@@ -79,6 +105,8 @@ async function invoke(tab) {
     await badge(tab.id, "Chrome refused the screenshot: " + /** @type {Error} */ (e).message);
     return;
   }
+  await ext.action.setBadgeText({ tabId: tab.id, text: "" });
+  await ext.action.setTitle({ tabId: tab.id, title: "" });
   if (state === "absent") {
     await ext.scripting.executeScript({ target: { tabId: tab.id }, files: ["build/overlay.js"] });
   }
@@ -219,11 +247,6 @@ async function send(draft) {
   return { ...outcome, login };
 }
 
-async function scheduleRetry() {
-  if (retryTimer) return;
-  retryTimer = setTimeout(() => { retryTimer = null; void retrySoon(); }, RETRY_DELAYS_MS[0]);
-}
-
 /** @type {Record<string, (msg: any, sender: chrome.runtime.MessageSender) => Promise<unknown>>} */
 const handlers = {
   async state(msg) { return stateFor(msg.origin); },
@@ -263,3 +286,4 @@ ext.runtime.onMessage.addListener((msg, sender, reply) => {
 // The Playwright test reaches the same entry point the command uses, for runs where the
 // browser does not deliver the shortcut to the extension.
 /** @type {any} */ (globalThis).feedbackInvoke = invoke;
+/** @type {any} */ (globalThis).feedbackRetryNow = retrySoon;
