@@ -15,6 +15,7 @@ import { releaseExpiredClaims, sweepReportAttachments } from "./store";
 import { handleKeys } from "./v2/keys";
 import { handlePostReport, handleReadReports, serveSchema } from "./v2/reports";
 import { handleProducts } from "./v2/resolve";
+import { handleIterations } from "./v2/iterations";
 
 /** The ES module reads import.meta.url so the browser uses the actual serving origin. */
 function serveClient(bundle: string): Response {
@@ -59,6 +60,12 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
   const key = `${request.method} ${url.pathname}`;
   if (url.pathname === "/v1/studio" || url.pathname.startsWith("/v1/studio/")) return handleStudio(request, env);
   if (url.pathname === "/v1/inbox" || url.pathname.startsWith("/v1/inbox/")) return handleInbox(request, env);
+  // Iterations (src/v2/iterations.ts): before the /v2/reports routes, so /v2/reports/status
+  // is not read as a report id and a verdict event is answered here.
+  if (url.pathname.startsWith("/v2/iterations") || url.pathname.startsWith("/v2/reports/")) {
+    const answered = await handleIterations(request, env);
+    if (answered) return answered;
+  }
   if (key === "POST /v2/reports") return handlePostReport(request, env, ctx);
   if (url.pathname === "/v2/reports" || url.pathname.startsWith("/v2/reports/")) return handleReadReports(request, env, ctx, url);
   if (url.pathname === "/v2/keys" || url.pathname.startsWith("/v2/keys/")) return handleKeys(request, env, url);
