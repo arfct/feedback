@@ -4,9 +4,10 @@ import importlib, pathlib, sys
 
 here = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(here))
-for slug in sys.argv[1:] or ["toolpath", "loom", "tween"]:
+OUT = {"toolpath2": "toolpath-2"}  # module name to board slug, where they differ
+for slug in sys.argv[1:] or ["toolpath2", "toolpath", "loom", "tween"]:
     html = importlib.import_module(slug).build()
-    out = here.parent / f"revision-{slug}" / "index.html"
+    out = here.parent / f"revision-{OUT.get(slug, slug)}" / "index.html"
     out.parent.mkdir(exist_ok=True)
     out.write_text(html)
     print(out, len(html))
