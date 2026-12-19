@@ -14,7 +14,7 @@
   "d1_databases": [{ "binding": "DB", "database_name": "feedback", "migrations_dir": "migrations" }],
   "r2_buckets": [{ "binding": "CAPTURES", "bucket_name": "feedback-captures" }],
   // The daily inbox sweep: screenshot retention and expiry of untriaged entries.
-  "triggers": { "crons": ["17 4 * * *"] },
+  "triggers": { "crons": ["17 4 * * *", "*/5 * * * *"] },
   "vars": {
     "GITHUB_OAUTH_CLIENT_ID": "Ov23lit2es3xxQI6IrAA",
     // The OAuth App's registered callback is this origin's /auth/callback.

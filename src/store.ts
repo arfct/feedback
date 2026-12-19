@@ -93,6 +93,8 @@ export interface NewAttachment {
   mediaType: string;
   bytes: ArrayBuffer;
   sha256: string;
+  /** Bytes already in R2 under this key (an inbox entry's screenshot): not written again. */
+  r2Key?: string;
 }
 
 export interface NewReport {
@@ -105,6 +107,8 @@ export interface NewReport {
   statusTokenHash: string;
   /** Adapters in order; one pending deliveries row each. */
   destinations?: string[];
+  /** A number already taken from the counters table (an inbox entry's seq). */
+  number?: number;
   now?: number;
 }
 
@@ -252,21 +256,27 @@ export async function putReport(env: Env, input: NewReport): Promise<PutResult> 
   const written: string[] = [];
   const cols = copiedColumns(envelope);
   try {
+    const keys: string[] = [];
     for (const a of input.attachments) {
+      if (a.r2Key) { keys.push(a.r2Key); continue; }
       const key = attachmentKey(envelope.product, envelope.id, a.id, now);
       await env.CAPTURES.put(key, a.bytes, { httpMetadata: { contentType: a.mediaType }, sha256: a.sha256, customMetadata: { report: envelope.id, attachment: a.id } });
       written.push(key);
+      keys.push(key);
     }
+    const counter = input.number === undefined
+      ? [env.DB.prepare("INSERT INTO counters (product, next_seq) VALUES (?1, 2) ON CONFLICT (product) DO UPDATE SET next_seq = next_seq + 1").bind(envelope.product)]
+      : [];
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO counters (product, next_seq) VALUES (?1, 2) ON CONFLICT (product) DO UPDATE SET next_seq = next_seq + 1").bind(envelope.product),
+      ...counter,
       env.DB.prepare(
         `INSERT INTO reports (id, owner, product, number, status, kind, title, envelope, content_hash, reporter_login, status_token_hash,
            iteration, sha, route, target_key, created_at, updated_at)
-         VALUES (?1, ?2, ?3, (SELECT next_seq - 1 FROM counters WHERE product = ?3), 'new', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14)`,
+         VALUES (?1, ?2, ?3, COALESCE(?15, (SELECT next_seq - 1 FROM counters WHERE product = ?3)), 'new', ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?14)`,
       ).bind(envelope.id, input.owner, envelope.product, cols.kind, input.title, JSON.stringify(envelope), hash, input.reporterLogin, input.statusTokenHash,
-        cols.iteration, cols.sha, cols.route, cols.targetKey, now),
+        cols.iteration, cols.sha, cols.route, cols.targetKey, now, input.number ?? null),
       ...input.attachments.map((a, i) => env.DB.prepare("INSERT INTO report_attachments (report_id, id, type, media_type, bytes, sha256, r2_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
-        .bind(envelope.id, a.id, a.type, a.mediaType, a.bytes.byteLength, a.sha256, written[i])),
+        .bind(envelope.id, a.id, a.type, a.mediaType, a.bytes.byteLength, a.sha256, keys[i])),
       ...(input.destinations ?? []).map((adapter, position) => env.DB.prepare("INSERT INTO deliveries (report_id, adapter, position, state, attempts) VALUES (?1, ?2, ?3, 'pending', 0)")
         .bind(envelope.id, adapter, position)),
     ]);
@@ -547,4 +557,25 @@ export async function mirrorInboxStatus(env: Env, id: string, inboxStatus: "new"
   const report = await getReport(env, id);
   if (!report || report.status === status) return;
   await setStatus(env, id, status, { name: actor, kind: actor === "relay" ? "relay" : "person" }, options);
+}
+
+// ---------------------------------------------------------------------------------------
+// Retention (Open 2): attachment bytes go 30 days after the primary delivery succeeded,
+// the envelope stays. Inbox reports are left to the inbox sweep, which owns their keys.
+
+export const REPORT_ATTACHMENT_DAYS = 30;
+
+export async function sweepReportAttachments(env: Env, now = Date.now()): Promise<string[]> {
+  const cutoff = now - REPORT_ATTACHMENT_DAYS * 86_400_000;
+  const { results } = await env.DB.prepare(
+    `SELECT a.report_id, a.id, a.r2_key FROM report_attachments a
+       JOIN reports r ON r.id = a.report_id
+       JOIN deliveries d ON d.report_id = a.report_id AND d.position = 0
+     WHERE a.r2_key IS NOT NULL AND a.deleted_at IS NULL AND d.state = 'delivered' AND d.adapter != 'inbox' AND r.created_at < ?1
+     LIMIT 500`,
+  ).bind(cutoff).all<{ report_id: string; id: string; r2_key: string }>();
+  if (!results.length) return [];
+  await env.CAPTURES.delete(results.map((r) => r.r2_key));
+  await env.DB.batch(results.map((r) => env.DB.prepare("UPDATE report_attachments SET r2_key = NULL, deleted_at = ?3 WHERE report_id = ?1 AND id = ?2").bind(r.report_id, r.id, now)));
+  return results.map((r) => r.r2_key);
 }
