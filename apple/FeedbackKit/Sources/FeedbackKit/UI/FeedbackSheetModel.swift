@@ -33,6 +33,11 @@ final class FeedbackSheetModel {
     /// Asks before closing a sheet that has comments or drawings.
     var confirmDiscard = false
     var onClose: () -> Void = {}
+    /// `Feedback.submit`: sends the report itself (a version 2 envelope) instead of
+    /// `POST /v1/reports`, and every screenshot goes.
+    var submit: Feedback.Submit? {
+        didSet { if submit != nil { maxScreenshots = FeedbackLimits.maxScreenshots } }
+    }
 
     /// The report's `meta.platform`.
     #if os(iOS)
@@ -81,7 +86,7 @@ final class FeedbackSheetModel {
     private func loadSettings(applyMode: Bool) async {
         guard let settings = try? await relay.settings() else { return }
         settingsLoaded = true
-        maxScreenshots = settings.maxScreenshots
+        if submit == nil { maxScreenshots = settings.maxScreenshots }
         assignee = settings.assignee
         log.info("settings maxScreenshots=\(settings.maxScreenshots.map(String.init) ?? "-", privacy: .public)")
         if applyMode {
@@ -234,7 +239,18 @@ final class FeedbackSheetModel {
         report.assign = assign
         let token = tokens.token()
         do {
-            let receipt = try await relay.send(report, token: token)
+            let receipt: FeedbackReceipt
+            if let submit {
+                let screenshots = zip(pages, images).map { page, image in
+                    let shot = shots[page]
+                    let size = FeedbackImageEncoder.pixelSize(image.data) ?? (shot.image.pixelWidth, shot.image.pixelHeight)
+                    let scale = shot.image.size.width > 0 ? Double(shot.image.pixelWidth) / Double(shot.image.size.width) : nil
+                    return ReportEnvelope.Screenshot(data: image.data, mediaType: image.mimeType, pixelWidth: size.0, pixelHeight: size.1, scale: scale, capturedAt: shot.capturedAt, route: shot.route)
+                }
+                receipt = try await submit(FeedbackSubmission(message: report.message, comments: report.comments, screenshots: screenshots, assign: assign, token: token))
+            } else {
+                receipt = try await relay.send(report, token: token)
+            }
             log.info("sent number=\(receipt.number, privacy: .public) as=\(receipt.as, privacy: .public) issue=\(receipt.issue ?? "-", privacy: .public) entry=\(receipt.entry ?? "-", privacy: .public) images=\(images.count, privacy: .public) bytes=\(images.reduce(0) { $0 + $1.data.count }, privacy: .public) comments=\(report.comments.count, privacy: .public) maxScreenshots=\(self.maxScreenshots.map(String.init) ?? "-", privacy: .public) review=\(report.review, privacy: .public) assigned=\(receipt.assigned.map(String.init) ?? "-", privacy: .public)")
             tray.clear()
             withAnimation(.snappy) { step = .sent(receipt) }

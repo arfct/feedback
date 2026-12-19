@@ -106,6 +106,7 @@ final class FeedbackPresenter {
             script: script
         )
         model.onClose = { [weak self] in self?.dismiss() }
+        model.submit = Feedback.submit
         let host = UIHostingController(rootView: FeedbackSheetView(model: model))
         host.view.backgroundColor = .clear
         let overlay = UIWindow(windowScene: scene)
@@ -204,6 +205,33 @@ final class FeedbackPresenter: NSObject, NSWindowDelegate {
             tray.add(FeedbackTray.Shot(image: image, capturedAt: Date(), route: Feedback.route?()))
             select = tray.count - 1
         }
+        open(select: select, near: key, screen: key.screen, config: config, reason: reason)
+    }
+
+    /// Adds `image` to the tray and opens the sheet on it, for a capture the
+    /// app made itself (ScreenCaptureKit) rather than of one of its windows.
+    func present(image: CGImage, scale: CGFloat, capturedAt: Date, route: String?, screen: NSScreen?, reason: String) {
+        if let window {
+            log.info("\(reason, privacy: .public) ignored: the sheet is already open")
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
+        guard let config = Feedback.configuration else {
+            log.error("Feedback.present(image:) before Feedback.configure(product:)")
+            return
+        }
+        let tray = Feedback.tray
+        var select: Int?
+        if !tray.isFull {
+            let points = NSSize(width: CGFloat(image.width) / max(1, scale), height: CGFloat(image.height) / max(1, scale))
+            tray.add(FeedbackTray.Shot(image: NSImage(cgImage: image, size: points), capturedAt: capturedAt, route: route))
+            select = tray.count - 1
+        }
+        open(select: select, near: nil, screen: screen, config: config, reason: reason)
+    }
+
+    private func open(select: Int?, near key: NSWindow?, screen: NSScreen?, config: Feedback.Configuration, reason: String) {
+        let tray = Feedback.tray
         guard tray.count > 0 else { return }
         let corner = Feedback.screenCornerRadius ?? 0
         let script = nextScript
@@ -219,11 +247,12 @@ final class FeedbackPresenter: NSObject, NSWindowDelegate {
             script: script
         )
         model.onClose = { [weak self] in self?.dismiss() }
+        model.submit = Feedback.submit
         let screenshot = model.screenshot
         let host = NSHostingController(rootView: FeedbackSheetView(model: model))
         host.sizingOptions = []
         host.sceneBridgingOptions = [.toolbars]
-        let frame = Self.frame(for: screenshot.size, near: key)
+        let frame = Self.frame(for: screenshot.size, on: screen)
         let sheet = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         sheet.contentViewController = host
         sheet.title = "Send Feedback"
@@ -231,7 +260,7 @@ final class FeedbackPresenter: NSObject, NSWindowDelegate {
         sheet.titlebarAppearsTransparent = true
         sheet.isReleasedWhenClosed = false
         sheet.minSize = NSSize(width: 560, height: 440)
-        sheet.appearance = key.appearance
+        sheet.appearance = key?.appearance
         sheet.identifier = Feedback.windowIdentifier
         sheet.delegate = self
         sheet.setFrame(sheet.frameRect(forContentRect: frame), display: false)
@@ -272,8 +301,8 @@ final class FeedbackPresenter: NSObject, NSWindowDelegate {
 
     /// Big enough for the screenshot at full size where the screen allows,
     /// centred on the captured window's screen.
-    static func frame(for image: CGSize, near window: NSWindow) -> CGRect {
-        let visible = (window.screen ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+    static func frame(for image: CGSize, on screen: NSScreen?) -> CGRect {
+        let visible = (screen ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
         let margin: CGFloat = 48, bars: CGFloat = 60
         let maxWidth = visible.width * 0.85, maxHeight = visible.height * 0.85
         let scale = min(1, (maxWidth - margin) / max(1, image.width), (maxHeight - margin - bars) / max(1, image.height))
@@ -292,6 +321,14 @@ extension Feedback {
     /// captures the key window.
     public static func present(capturing window: NSWindow) {
         presenter.present(capturing: window, reason: "present")
+    }
+
+    /// Adds a picture the app took itself, such as a ScreenCaptureKit capture
+    /// of another app's window, to the report's screenshots (up to five) and
+    /// opens the sheet on it in a window of its own, centred on `screen`.
+    /// - Parameter scale: Pixels per point of the display it came from.
+    public static func present(image: CGImage, scale: CGFloat, capturedAt: Date = Date(), route: String? = nil, screen: NSScreen? = nil) {
+        presenter.present(image: image, scale: scale, capturedAt: capturedAt, route: route, screen: screen, reason: "present image")
     }
 }
 #endif
