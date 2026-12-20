@@ -190,7 +190,6 @@ footer span { background: var(--bed); }
 @keyframes tick { 0% { left: -13%; } 45.833%, 100% { left: 106%; } }
 .path.live .tick, .extrude .w.live i u { animation: none; }
 .extrude .w { touch-action: pan-y; }
-.vocab .hi { box-shadow: inset 0 0 0 1px var(--ink); }
 .sw.lime { box-shadow: inset 1px 0 0 var(--ink); }
 
 /* Pass: each letter dips from wght 900 to 600 and back, one letter after the next, each layer after the one above.
@@ -214,6 +213,25 @@ footer span { background: var(--bed); }
 .extrude .ly.g { color: #4A5261; -webkit-text-stroke-color: #4A5261; }
 .extrude .face { position: relative; }
 .extrude .top { white-space: nowrap; }
+/* the cut board */
+.hero { padding-top: 8px; }
+.hero .label .r { margin-left: auto; }
+.lower { display: block; }
+.hero .sub2 { max-width: 34em; }
+.strata { margin-top: 56px; }
+section { padding-top: 80px; }
+.note { font-size: 17px; max-width: 38em; margin-top: 20px; display: block; background: none; }
+.marks { grid-template-columns: 1fr 300px; margin-top: 16px; }
+.tile .cap { text-transform: none; letter-spacing: .02em; font-size: 11.5px; }
+.run5 .cap { text-transform: none; }
+.swatches { margin-top: 16px; grid-template-columns: repeat(5, 1fr) 1.6fr; }
+.sw { height: 170px; }
+.type, .stage { margin-top: 16px; }
+.spec .big { font-size: 96px; }
+.spec .mbig { margin-bottom: 0; }
+.spec .cap { text-transform: none; letter-spacing: .02em; font-size: 11.5px; }
+.spec.m { display: flex; flex-direction: column; justify-content: space-between; }
+.wrap { padding-top: 48px; padding-bottom: 96px; }
 .wread { display: none; }
 .shot-wave .wread { display: block; position: relative; height: 30px; font: 600 13px/1 var(--mono); font-stretch: 87.5%; margin-top: -8px; }
 .shot-wave .wread span { position: absolute; top: 0; text-align: center; }
@@ -223,135 +241,87 @@ footer span { background: var(--bed); }
 .shot-wave .extrude b.noz, .shot-wave .path { visibility: hidden; }
 .shot-wave .wread b { display: inline-block; background: var(--ink); color: var(--hot); padding: 4px 6px 3px; font-weight: 600; }
 .shot-wave .extrude { padding-bottom: 36px; }
-.tolp { margin-top: 24px; display: grid; grid-template-columns: 1fr 1.5fr; }
-.tolp > div { padding: 22px 24px 24px; }
-.tolp > div + div { border-left: 1px solid var(--ink); }
-.tolp .wm { font-size: 58px; display: flex; margin: 4px 0 16px; }
-.tolp b.n { font-weight: 800; font-stretch: 112%; font-size: 20px; display: block; letter-spacing: -.02em; }
-.tolp p { font-size: 15px; line-height: 1.4; color: #252A35; margin-top: 4px; max-width: 30em; }
-.tolp dl { margin: 0; display: grid; grid-template-columns: 96px 1fr; gap: 12px 18px; font-size: 15.5px; line-height: 1.4; }
-.tolp dt { font: 600 11.5px/1 var(--mono); font-stretch: 87.5%; letter-spacing: .04em; padding-top: 2px; }
-.tolp dt b { background: var(--hot); box-shadow: 0 0 0 1px var(--ink); padding: 3px 5px 2px; display: inline-block; }
-.tolp dd { margin: 0; }
-.tolp p.cap { font-size: 10.5px; margin-top: 18px; line-height: 1.6; max-width: none; color: var(--steel); }
 
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="bar">
-    <span class="wm tol" aria-label="Revision"><span aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span> <span class="rev">D15</span></span>
-    <nav><span>How a draft is made</span><span>For iterators</span><span>Docs</span><span>Mark a draft</span></nav>
-  </div>
-
   <div class="hero">
-    <div class="zones"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
-    <p class="label"><b>Chosen</b> Revision · Toolpath in lime · revision.fyi · do not scale from this drawing</p>
+    <p class="label">Revision · Toolpath in lime<span class="r">Sheet 15 of ∞</span></p>
     <div class="build" style="display:block">
       <div class="extrude" aria-label="Revision"><span class="w tol"><span class="ly g" style="--k:14" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly" style="--k:13" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly g" style="--k:12" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly" style="--k:11" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly g" style="--k:10" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly" style="--k:9" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly g" style="--k:8" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly" style="--k:7" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly g" style="--k:6" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly" style="--k:5" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly g" style="--k:4" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly" style="--k:3" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly g" style="--k:2" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly" style="--k:1" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="face" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="top" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><b class="noz"></b></span></div><div class="wread" aria-hidden="true"></div>
     </div>
     <div class="path" aria-hidden="true"><i class="tick"></i></div>
-    <div class="lower"><div>
+    <div class="lower">
     <h1>Design is never done.</h1>
     <p class="sub">Mark up draft 15. Get draft 16.</p>
-    <p class="sub2">Revision puts a marking tool on any live build: web, iOS, macOS or Android. A coding agent, the iterator, reads each revision over MCP and lays down the next draft. Whoever made the revision looks at it and says keep, or revise again.</p>
-    <div class="cta"><span class="btn k">Mark a draft</span><span class="btn">Connect an iterator</span></div>
-    </div>
-      <div class="readout">
-        <div class="full"><span>Title</span>REVISION</div>
-        <div class="l"><span>Dwg no.</span>revision.fyi</div>
-        <div><span>Sheet</span>15 OF ∞</div>
-        <div class="l"><span>Drawn</span>THE ITERATOR</div>
-        <div><span>Marked</span>A. LOVELACE</div>
-        <div class="l"><span>Approved</span>C. BABBAGE</div>
-        <div><span>Infill</span>45°</div>
-        <div class="full"><span>Pass</span>WGHT 900 › 600 › 900 · EVERY 6 S</div>
-        <div class="full"><span>Finish</span>NONE SPECIFIED. SEE NEXT DRAFT.</div>
-        <div class="full hot"><span>Rev</span>D15 · CURRENT DRAFT</div>
-      </div>
+    <p class="sub2">Mark anything on a live build. A coding agent, the iterator, ships the next draft. You say keep, or revise again.</p>
     </div>
     <div class="strata"><div style="height:29px">01</div><div style="height:36px">02</div><div style="height:43px">03</div><div style="height:50px">04</div><div style="height:57px">05</div><div style="height:64px">06</div><div style="height:71px">07</div><div style="height:78px">08</div><div style="height:85px">09</div><div style="height:92px">10</div><div style="height:99px">11</div><div style="height:106px">12</div><div style="height:113px">13</div><div style="height:120px">14</div><div style="height:127px" class=cur>15</div><div class="nxt" style="height:134px">16</div></div>
   </div>
 
 <section>
-  <p class="label"><b>01</b> The mark</p>
-  <h2>An R, printed again on every draft.</h2>
-  <p class="note">The wordmark is drawn mid-print: the top layer is the next draft, and it is always part laid. A slicer draws the outline of a layer, fills it with parallel lines, and turns those lines on the next layer so the layers bind. The mark does the same. The perimeter of the R is fixed. The infill turns 15° per draft, so two consecutive drafts never carry the same mark. Twelve angles, then the cycle repeats. The draft number sits beside it in a box, as a revision block sits on a circuit board. Every six seconds a pulse crosses the word and each letter thins from Black to SemiBold and back: see Pass, under Motion.</p>
+  <p class="label">Mark</p>
   <div class="cols marks">
+    <div class="panel tile"><span class="wm tol" aria-label="Revision"><span aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span> <span class="rev">D15</span></span><span class="cap">Archivo, wght 900, wdth 122. The box holds the current draft number.</span></div>
     <div class="panel tile k"><svg viewBox="0 0 120 120" width="190" height="190" role="img" aria-label="Revision mark at draft 15">
 <defs><pattern id="h15big" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
 <rect width="120" height="120" rx="24" fill="#0B0D12"/>
 <text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h15big)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
-</svg><span class="cap">App icon, draft 15</span></div>
-    <div class="panel tile"><span class="wm tol" aria-label="Revision"><span aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span> <span class="rev">D15</span></span><span class="cap">Wordmark · Archivo Black, width 122 · live draft block</span></div>
+</svg><span class="cap">App icon</span></div>
   </div>
   <div class="cols run5"><div class="panel"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 11">
 <defs><pattern id="h11r" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(165 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
 <rect width="120" height="120" rx="24" fill="#0B0D12"/>
 <text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h11r)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
-</svg><b>D11</b><span class="cap">infill 165°</span></div><div class="panel"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 12">
+</svg><b>D11</b><span class="cap">165°</span></div><div class="panel"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 12">
 <defs><pattern id="h12r" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(0 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
 <rect width="120" height="120" rx="24" fill="#0B0D12"/>
 <text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h12r)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
-</svg><b>D12</b><span class="cap">infill 0°</span></div><div class="panel"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 13">
+</svg><b>D12</b><span class="cap">0°</span></div><div class="panel"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 13">
 <defs><pattern id="h13r" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(15 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
 <rect width="120" height="120" rx="24" fill="#0B0D12"/>
 <text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h13r)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
-</svg><b>D13</b><span class="cap">infill 15°</span></div><div class="panel"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 14">
+</svg><b>D13</b><span class="cap">15°</span></div><div class="panel"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 14">
 <defs><pattern id="h14r" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
 <rect width="120" height="120" rx="24" fill="#0B0D12"/>
 <text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h14r)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
-</svg><b>D14</b><span class="cap">infill 30°</span></div><div class="panel"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 15">
+</svg><b>D14</b><span class="cap">30°</span></div><div class="panel"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 15">
 <defs><pattern id="h15r" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
 <rect width="120" height="120" rx="24" fill="#0B0D12"/>
 <text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h15r)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
-</svg><b>D15</b><span class="cap">infill 45°</span></div><div class="panel nxt"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 16">
+</svg><b>D15</b><span class="cap">45°</span></div><div class="panel nxt"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 16">
 <defs><pattern id="h16r" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(60 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
 <rect width="120" height="120" rx="24" fill="#0B0D12"/>
 <text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h16r)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
-</svg><b>D16</b><span class="cap">infill 60°</span></div></div>
+</svg><b>D16</b><span class="cap">60°</span></div></div>
+  <p class="note">The outline of the R is fixed. Its infill turns 15° with each draft and repeats after twelve.</p>
+  <p class="note">A pulse from wght 900 to 600 crosses the wordmark every 6 s and takes 2.75 s. On the large wordmark it follows the pointer.</p>
 </section>
 
 <section>
-  <p class="label"><b>02</b> Palette</p>
-  <h2>One live colour. The rest has set.</h2>
-  <div class="cols swatches">
-    <div class="sw" style="background:#0B0D12;color:#fff"><b>Ink</b>#0B0D12<br>text, set layers, Keep</div>
-    <div class="sw" style="background:#F3F5F9"><b>Bed</b>#F3F5F9<br>ground</div>
-    <div class="sw" style="background:#FFFFFF"><b>Paper</b>#FFFFFF<br>panels</div>
-    <div class="sw" style="background:#D5DAE3"><b>Rule</b>#D5DAE3<br>hairlines</div>
-    <div class="sw" style="background:#5B6474;color:#fff"><b>Grey</b>#5B6474<br>captions</div>
-    <div class="sw lime" style="background:#C6FF00"><b>Lime</b>#C6FF00<br>live: an unanswered revision, the newest draft. A fill with ink on it or round it.</div>
-  </div>
-  <p class="note">Lime is wet ink. It marks a revision that has not been answered and the layer that was laid down last. When the author says keep, the lime sets to ink. Lime is only ever a fill with ink on it or round it, because a lime line on white paper cannot be seen and lime text cannot be read.</p>
+  <p class="label">Colour</p>
+  <div class="cols swatches"><div class="sw" style="background:#0B0D12;color:#fff"><b>Ink</b>#0B0D12<br>text</div><div class="sw" style="background:#F3F5F9"><b>Bed</b>#F3F5F9<br>page</div><div class="sw" style="background:#FFFFFF"><b>Paper</b>#FFFFFF<br>panels</div><div class="sw" style="background:#D5DAE3"><b>Rule</b>#D5DAE3<br>hairlines</div><div class="sw" style="background:#5B6474;color:#fff"><b>Grey</b>#5B6474<br>captions</div><div class="sw lime" style="background:#C6FF00"><b>Lime</b>#C6FF00</div></div>
+  <p class="note">Lime marks an open revision and the newest draft. It turns to ink when its author says keep. Use it as a fill with ink text on it or an ink edge round it. Lime text and lime lines on paper cannot be read.</p>
 </section>
 
 <section>
-  <p class="label"><b>03</b> Type</p>
-  <h2>Archivo, at any width. Martian Mono for the numbers.</h2>
+  <p class="label">Type</p>
   <div class="cols type">
     <div class="panel spec">
       <div class="big">Draft 15</div>
-      <div class="widths"><span style="font-stretch:62%">Width 62. Keep or revise again?</span><span style="font-stretch:100%">Width 100. Keep or revise again?</span><span style="font-stretch:125%">Width 125. Keep or revise?</span></div>
       <p class="body">Ada Lovelace made three revisions on draft 14. The iterator changed two of them, and draft 15 reached her eleven minutes later.</p>
-      <p class="cap">Archivo · Omnibus-Type · SIL OFL 1.1 · variable weight 100 to 900, width 62 to 125 · wordmark, headings, text</p>
+      <p class="cap">Archivo. Wordmark at wght 900, wdth 122. Headings at 700, 112. Text at 400, 100.</p>
     </div>
-    <div class="panel spec">
+    <div class="panel spec m">
       <div class="mbig">D15 14.1</div>
-      <pre>draft      14 → <b>15</b>
-revision   14.1  td.result, row "B7"
-change     src/bernoulli.ts:42
-infill     30° → 45°
-answer     keep | revise again</pre>
-      <p class="cap">Martian Mono · Evil Martians · SIL OFL 1.1 · variable weight and width · draft blocks, addresses, code</p>
+      <p class="cap">Martian Mono. Draft numbers, revision addresses, code.</p>
     </div>
   </div>
 </section>
 
 <section>
-  <p class="label"><b>04</b> The capture overlay</p>
-  <h2>Trace what you mean. It gets an address.</h2>
-  <p class="note">The overlay traces each element with perimeter lines, the way a toolpath outlines a part before filling it. Four registration marks pin the corners of the screen. Every revision gets an address: 14.1 is the first revision on draft 14.</p>
+  <p class="label">In use</p>
   <div class="cols stage">
     <div class="surface">
       <div class="chrome"><i></i><i></i><i></i><span>engine.example/notes/g</span></div>
@@ -368,11 +338,11 @@ answer     keep | revise again</pre>
   <span class="run tgt">Run the cards<i class="ring"></i><b class="tag"><i>R</i> 14.2</b></span>
 </div>
       <div class="ov"><i class="fid" style="left:14px; top:14px"><i></i></i><i class="fid" style="right:14px; top:14px"><i></i></i><i class="fid" style="left:14px; bottom:14px"><i></i></i><i class="fid" style="right:14px; bottom:14px"><i></i></i></div>
-      <div class="tools"><span class="on">Mark</span><span>Trace</span><span>Mask</span><span>Add a view</span><span class="send">Send 3 revisions</span></div>
+      <div class="tools"><span class="on">Mark</span><span class="send">Send 3 revisions</span></div>
     </div>
     <div>
       <div class="panel card">
-        <header><span>D15 · ready</span><span>11 min after 14.1</span></header>
+        <header><span>D15 · ready</span></header>
         <div class="in">
           <h3>Draft 15 is ready. Keep or revise again?</h3>
           <p>You made revision 14.1 on draft 14: "The sign is wrong. B7 should be −1/30."</p>
@@ -380,83 +350,10 @@ answer     keep | revise again</pre>
           <div class="acts"><span class="btn k">Keep</span><span class="btn h">Revise again</span></div>
         </div>
       </div>
-      <div class="log">
-        <div><b>D14</b><span>Ada Lovelace made 3 revisions.</span></div>
-        <div><b>14.1</b><span>The iterator proposed a change in <span class="mono" style="font-size:12.5px">bernoulli.ts</span>. Charles Babbage approved it.</span></div>
-        <div><b>D15</b><span>Draft 15 went live with 14.1 and 14.2. 14.3 carries to draft 16.</span></div>
-      </div>
     </div>
   </div>
+  <p class="note">A build is a draft. A note on a draft is a revision, and 14.1 is the first one on draft 14. The agent is the iterator. The newest draft is the current draft, and no draft is called final.</p>
 </section>
-
-<section>
-  <p class="label"><b>05</b> A run of drafts</p>
-  <h2>Five layers of one screen. Four are superseded.</h2>
-  <p class="note">Old drafts are kept, the way a drawing keeps its revision table. Each one shows what it changed in lime. There is no FINAL stamp. Nobody ordered one.</p>
-  <div class="cols drafts"><div class="dr"><header><b>DRAFT 11</b><svg viewBox="0 0 120 120" width="34" height="34" role="img" aria-label="Revision mark at draft 11">
-<defs><pattern id="h11d" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(165 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
-<rect width="120" height="120" rx="24" fill="#0B0D12"/>
-<text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h11d)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
-</svg></header>
-<svg class="th" viewBox="0 0 200 130"><svg viewBox="0 0 200 130" width="200" height="130" role="img" aria-label="Sample screen at draft 11"><rect width="200" height="130" fill="#FFFFFF"/><rect x="16" y="14" width="92" height="8" rx="1.5" fill="#0B0D12" /><rect x="16" y="27" width="60" height="4" rx="1.5" fill="#AEB5C2" /><rect x="16" y="41" width="18" height="4" rx="1.5" fill="#AEB5C2" /><rect x="56" y="41" width="16" height="4" rx="1.5" fill="#AEB5C2" /><rect x="118" y="41" width="22" height="4" rx="1.5" fill="#AEB5C2" /><rect x="162" y="41" width="20" height="4" rx="1.5" fill="#AEB5C2" /><path d="M16 49.5h168" stroke="#AEB5C2" stroke-width=".7"/><rect x="16" y="55" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="55" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="55" width="14" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="55" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="68" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="68" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="68" width="24" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="68" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="81" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="81" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="81" width="16" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="81" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="94" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="94" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="94" width="16" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="94" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="11" y="36" width="178" height="72" rx="3" fill="none" stroke="#0B0D12" stroke-width="3.6" stroke-dasharray="4 3"/><rect x="11" y="36" width="178" height="72" rx="3" fill="none" stroke="#C6FF00" stroke-width="1.8" stroke-dasharray="4 3"/></svg></svg>
-<span class="stamp">Superseded by D12</span>
-<div class="in"><p>The Bernoulli table appears.</p><div class="cap"><b>2 revisions</b><span>Both kept</span></div></div></div><div class="dr"><header><b>DRAFT 12</b><svg viewBox="0 0 120 120" width="34" height="34" role="img" aria-label="Revision mark at draft 12">
-<defs><pattern id="h12d" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(0 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
-<rect width="120" height="120" rx="24" fill="#0B0D12"/>
-<text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h12d)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
-</svg></header>
-<svg class="th" viewBox="0 0 200 130"><svg viewBox="0 0 200 130" width="200" height="130" role="img" aria-label="Sample screen at draft 12"><rect width="200" height="130" fill="#FFFFFF"/><rect x="16" y="14" width="92" height="8" rx="1.5" fill="#0B0D12" /><rect x="16" y="27" width="60" height="4" rx="1.5" fill="#AEB5C2" /><rect x="16" y="41" width="18" height="4" rx="1.5" fill="#AEB5C2" /><rect x="56" y="41" width="44" height="4" rx="1.5" fill="#C6FF00"  stroke="#0B0D12" stroke-width="1"/><rect x="118" y="41" width="22" height="4" rx="1.5" fill="#AEB5C2" /><rect x="162" y="41" width="20" height="4" rx="1.5" fill="#AEB5C2" /><path d="M16 49.5h168" stroke="#AEB5C2" stroke-width=".7"/><rect x="16" y="55" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="55" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="55" width="14" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="55" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="68" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="68" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="68" width="24" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="68" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="81" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="81" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="81" width="16" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="81" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="94" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="94" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="94" width="16" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="94" width="22" height="5" rx="1.5" fill="#AEB5C2" /></svg></svg>
-<span class="stamp">Superseded by D13</span>
-<div class="in"><p>The column heading reads Operation cards.</p><div class="cap"><b>1 revision</b><span>Kept</span></div></div></div><div class="dr"><header><b>DRAFT 13</b><svg viewBox="0 0 120 120" width="34" height="34" role="img" aria-label="Revision mark at draft 13">
-<defs><pattern id="h13d" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(15 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
-<rect width="120" height="120" rx="24" fill="#0B0D12"/>
-<text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h13d)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
-</svg></header>
-<svg class="th" viewBox="0 0 200 130"><svg viewBox="0 0 200 130" width="200" height="130" role="img" aria-label="Sample screen at draft 13"><rect width="200" height="130" fill="#FFFFFF"/><rect x="16" y="14" width="92" height="8" rx="1.5" fill="#0B0D12" /><rect x="16" y="27" width="60" height="4" rx="1.5" fill="#AEB5C2" /><rect x="16" y="41" width="18" height="4" rx="1.5" fill="#AEB5C2" /><rect x="56" y="41" width="44" height="4" rx="1.5" fill="#AEB5C2" /><rect x="128" y="41" width="22" height="4" rx="1.5" fill="#AEB5C2" /><rect x="162" y="41" width="20" height="4" rx="1.5" fill="#AEB5C2" /><path d="M16 49.5h168" stroke="#AEB5C2" stroke-width=".7"/><rect x="16" y="55" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="55" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="136" y="55" width="14" height="5" rx="1.5" fill="#C6FF00"  stroke="#0B0D12" stroke-width="1"/><rect x="162" y="55" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="68" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="68" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="126" y="68" width="24" height="5" rx="1.5" fill="#C6FF00"  stroke="#0B0D12" stroke-width="1"/><rect x="162" y="68" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="81" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="81" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="134" y="81" width="16" height="5" rx="1.5" fill="#C6FF00"  stroke="#0B0D12" stroke-width="1"/><rect x="162" y="81" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="94" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="94" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="134" y="94" width="16" height="5" rx="1.5" fill="#C6FF00"  stroke="#0B0D12" stroke-width="1"/><rect x="162" y="94" width="22" height="5" rx="1.5" fill="#AEB5C2" /></svg></svg>
-<span class="stamp">Superseded by D14</span>
-<div class="in"><p>Results align right, in tabular figures.</p><div class="cap"><b>1 revision</b><span>Kept</span></div></div></div><div class="dr"><header><b>DRAFT 14</b><svg viewBox="0 0 120 120" width="34" height="34" role="img" aria-label="Revision mark at draft 14">
-<defs><pattern id="h14d" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
-<rect width="120" height="120" rx="24" fill="#0B0D12"/>
-<text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h14d)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
-</svg></header>
-<svg class="th" viewBox="0 0 200 130"><svg viewBox="0 0 200 130" width="200" height="130" role="img" aria-label="Sample screen at draft 14"><rect width="200" height="130" fill="#FFFFFF"/><rect x="16" y="14" width="92" height="8" rx="1.5" fill="#0B0D12" /><rect x="16" y="27" width="60" height="4" rx="1.5" fill="#AEB5C2" /><rect x="16" y="41" width="18" height="4" rx="1.5" fill="#AEB5C2" /><rect x="56" y="41" width="44" height="4" rx="1.5" fill="#AEB5C2" /><rect x="128" y="41" width="22" height="4" rx="1.5" fill="#AEB5C2" /><rect x="162" y="41" width="20" height="4" rx="1.5" fill="#AEB5C2" /><path d="M16 49.5h168" stroke="#AEB5C2" stroke-width=".7"/><rect x="16" y="55" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="55" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="136" y="55" width="14" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="55" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="68" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="68" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="126" y="68" width="24" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="68" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="81" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="81" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="134" y="81" width="16" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="81" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="94" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="94" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="134" y="94" width="16" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="94" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="111" width="52" height="12" rx="3" fill="none" stroke="#0B0D12" stroke-width="3.6"/><rect x="16" y="111" width="52" height="12" rx="3" fill="none" stroke="#C6FF00" stroke-width="1.8"/><rect x="26" y="115" width="32" height="4" rx="1.5" fill="#AEB5C2" /></svg></svg>
-<span class="stamp">Superseded by D15</span>
-<div class="in"><p>Run the cards moves under the table.</p><div class="cap"><b>3 revisions</b><span>2 changed, 1 carried</span></div></div></div><div class="dr cur"><header><b>DRAFT 15</b><svg viewBox="0 0 120 120" width="34" height="34" role="img" aria-label="Revision mark at draft 15">
-<defs><pattern id="h15d" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45 60 60)"><rect width="6" height="2.6" fill="#0B0D12"/></pattern></defs>
-<rect width="120" height="120" rx="24" fill="#FFFFFF"/>
-<text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h15d)" stroke="#0B0D12" stroke-width="2.4" stroke-linejoin="round">R</text>
-</svg></header>
-<svg class="th" viewBox="0 0 200 130"><svg viewBox="0 0 200 130" width="200" height="130" role="img" aria-label="Sample screen at draft 15"><rect width="200" height="130" fill="#FFFFFF"/><rect x="16" y="14" width="92" height="8" rx="1.5" fill="#0B0D12" /><rect x="16" y="27" width="60" height="4" rx="1.5" fill="#AEB5C2" /><rect x="16" y="41" width="18" height="4" rx="1.5" fill="#AEB5C2" /><rect x="56" y="41" width="44" height="4" rx="1.5" fill="#AEB5C2" /><rect x="128" y="41" width="22" height="4" rx="1.5" fill="#AEB5C2" /><rect x="162" y="41" width="20" height="4" rx="1.5" fill="#AEB5C2" /><path d="M16 49.5h168" stroke="#AEB5C2" stroke-width=".7"/><rect x="16" y="55" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="55" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="136" y="55" width="14" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="55" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="68" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="68" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="126" y="68" width="24" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="68" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="81" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="81" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="134" y="81" width="16" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="81" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="94" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="94" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="126" y="94" width="24" height="5" rx="1.5" fill="#C6FF00"  stroke="#0B0D12" stroke-width="1"/><rect x="162" y="94" width="22" height="5" rx="1.5" fill="#AEB5C2" /><rect x="16" y="111" width="52" height="12" rx="3" fill="#C6FF00"  stroke="#0B0D12" stroke-width="1"/><rect x="26" y="115" width="32" height="4" rx="1.5" fill="#FFFFFF" /></svg></svg>
-<span class="stamp">Current draft</span>
-<div class="in"><p>B7 reads −1/30. The button is filled.</p><div class="cap"><b>Current draft</b><span>Waiting for Ada</span></div></div></div></div>
-</section>
-
-<section>
-  <p class="label"><b>06</b> Vocabulary</p>
-  <h2>Eight words from the tracker, struck out and replaced.</h2>
-  <div class="vocab"><div><s>Report</s><b>Revision</b><span>A note on a draft. Numbered by draft: 14.1 is the first on draft 14.</span></div><div><s>Build</s><b>Draft</b><span>Every build, numbered from 1. There is no final one.</span></div><div><s>Fix</s><b>Change</b><span>What the iterator ships in answer to a revision.</span></div><div><s>Coding agent</s><b>Iterator</b><span>Reads revisions over MCP and makes the next draft.</span></div><div><s>Reporter</s><b>Author</b><span>The person who made the revision, and the only one who can answer it.</span></div><div class=hi><s>Verified</s><b>Keep</b><span>The author's yes. The change stays in every later draft.</span></div><div><s>Reopened</s><b>Revise again</b><span>The author's no. The revision carries to the next draft.</span></div><div><s>Closed, final</s><b>Current draft</b><span>The top status. The next draft replaces it.</span></div></div>
-</section>
-
-<section>
-  <p class="label"><b>07</b> Motion</p>
-  <h2>A new draft is laid down, left to right.</h2>
-  <div class="cols motion">
-    <div class="panel mo"><svg viewBox="0 0 200 104"><rect x="26" y="60" width="148" height="9" fill="#0B0D12"/><rect x="26" y="71" width="148" height="9" fill="#4A5261"/><rect x="26" y="82" width="148" height="9" fill="#0B0D12"/><rect class="grow" x="26" y="49" width="148" height="9" fill="#C6FF00" stroke="#0B0D12" stroke-width="1"/><g class="sweep"><path d="M26 20v24" stroke="#0B0D12" stroke-width="2"/><path d="M19 20h14l-7 12z" fill="#0B0D12"/></g></svg><b>Deposit</b><span>Draft n+1 is drawn over draft n in one pass, left to right, in 600 ms. Only the regions that changed are redrawn.</span></div>
-    <div class="panel mo"><svg viewBox="0 0 200 104"><rect x="40" y="26" width="120" height="52" fill="none" stroke="#0B0D12" stroke-width="7"/><rect x="40" y="26" width="120" height="52" fill="none" stroke="#C6FF00" stroke-width="4"/><rect x="50" y="36" width="100" height="32" fill="none" stroke="#0B0D12" stroke-width="1.2"/><circle cx="160" cy="52" r="5" fill="#0B0D12"/></svg><b>Trace</b><span>Marking an element runs a line once around its edge, then a second line inside the first.</span></div>
-    <div class="panel mo"><svg viewBox="0 0 200 104"><rect x="20" y="36" width="46" height="32" fill="#C6FF00" stroke="#0B0D12" stroke-width="1"/><rect x="77" y="36" width="46" height="32" fill="#6F8A0A"/><rect x="134" y="36" width="46" height="32" fill="#0B0D12"/><path d="M68 52h7M125 52h7" stroke="#0B0D12" stroke-width="1.5"/></svg><b>Set</b><span>What changed arrives lime and sets to ink when its author says keep. Unanswered changes stay lime.</span></div>
-    <div class="panel mo"><svg viewBox="0 0 200 104"><g transform="translate(64 16)"><rect width="72" height="72" rx="14" fill="#0B0D12"/><g stroke="#C6FF00" stroke-width="2.4" opacity=".4"><path d="M12 30h48M12 42h48M12 54h48M12 18h48"/></g><g stroke="#C6FF00" stroke-width="2.4" transform="rotate(15 36 36)"><path d="M12 30h48M12 42h48M12 54h48M12 18h48"/></g></g></svg><b>Turn</b><span>When a draft lands, the infill of the mark turns 15° in 240 ms. The perimeter does not move.</span></div>
-  </div>
-<div class="panel tolp">
-    <div><span class="wm tol" aria-label="Revision"><span aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span> <span class="rev">D15</span></span><b class="n">Pass</b><p>The head makes a pass over the word. Under it each letter thins from Black to SemiBold, then fills back to Black. Each letter keeps its place while it thins.</p></div>
-    <div><dl><dt><b>weight</b></dt><dd>Archivo wght 900 at rest, 600 at the bottom of the dip. Width stays at 122.</dd>
-<dt><b>pulse</b></dt><dd>Each letter takes 1 s to dip and return, on a sine curve, 0.25 s after the letter to its left. About 3 letters are visibly thinner at any moment, and the pulse crosses the word in 2.75 s.</dd>
-<dt><b>cycle</b></dt><dd>One pass every 6 s. Between passes the word is still.</dd>
-<dt><b>layers</b></dt><dd>Each printed layer dips 0.02 s after the layer above it, so the pulse reaches the bottom of the stack 0.28 s after the face.</dd></dl>
-    <p class="cap">CSS only: font-variation-settings "wght" animated per letter, delay set from --j (letter) and --k (layer) · each letter sits in a box as wide as its Black form · holds at 900 under prefers-reduced-motion · the R mark does not take part</p></div>
-  </div>
-</section>
-
-<footer><span>Revision · Toolpath in lime · arfct/feedback · 2026-12-19</span><span>Archivo and Martian Mono are vendored under the SIL Open Font License 1.1</span></footer>
 </div>
 <script>
 // Pass on the hero wordmark. One number, the head position u in letters (0 is R, 7 is n), sets every letter's weight
