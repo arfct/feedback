@@ -31,7 +31,13 @@ FIX_CSS = '''
 .fid i { position: absolute; inset: 6px; border-radius: 50%; background: var(--hot); box-shadow: 0 0 0 1px var(--ink); z-index: 1; }
 .ring { border: 1.5px solid var(--ink); box-shadow: 0 0 0 4px var(--hot), 0 0 0 5.5px var(--ink); }
 .ba .to { background: var(--hot); } .ba .to small { color: var(--ink); }
-.path .go { animation-duration: 6s; }
+/* the line under the word: a rule with one tick, the head. The script places the tick; without script it crosses on the same clock. */
+.path { position: relative; overflow: hidden; }
+.path::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; border-top: 1.5px solid var(--rule); }
+.path .tick { position: absolute; left: 0; top: 6px; width: 28px; height: 13px; margin-left: -14px; box-sizing: border-box; background: var(--hot); border: 2px solid var(--ink); animation: tick CYCLEs linear infinite; }
+@keyframes tick { 0% { left: -13%; } TRAVEL%, 100% { left: 106%; } }
+.path.live .tick, .extrude .w.live i u { animation: none; }
+.extrude .w { touch-action: pan-y; }
 .vocab .hi { box-shadow: inset 0 0 0 1px var(--ink); }
 .sw.lime { box-shadow: inset 1px 0 0 var(--ink); }
 
@@ -46,7 +52,7 @@ FIX_CSS = '''
   0% { font-variation-settings: "wght" REST, "wdth" WDTH; animation-timing-function: cubic-bezier(.37,0,.63,1); }
   HALF% { font-variation-settings: "wght" DIP, "wdth" WDTH; animation-timing-function: cubic-bezier(.37,0,.63,1); }
   FULL%, 100% { font-variation-settings: "wght" REST, "wdth" WDTH; } }
-@media (prefers-reduced-motion: reduce) { .tol i u, .path .go, .sweep, .grow { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tol i u, .path .tick, .sweep, .grow { animation: none; } .path .tick { left: -13%; } }
 .wm.tol i { margin-right: -.02em; }
 .tol .rev { font-variation-settings: normal; }
 .extrude .w { text-shadow: none; font-size: 194px; }
@@ -79,26 +85,90 @@ FIX_CSS = '''
 '''
 
 SCRIPT = '''<script>
-// Recording aid only. The wave itself is CSS. ?t=seconds paints one exact frame; ?shot=wave prints each letter's weight.
+// Pass on the hero wordmark. One number, the head position u in letters (0 is R, 7 is n), sets every letter's weight
+// and the tick on the line under the word. Idle: u crosses the word once per cycle. Pointer over the word: u goes to the pointer.
+// Recording: ?t=seconds paints one frame, ?cursor=x puts a pointer at client x, ?shot=wave prints each letter's weight.
 (() => {
   const q = new URLSearchParams(location.search);
   if (q.get("shot")) document.documentElement.classList.add("shot-" + q.get("shot"));
-  const face = [...document.querySelectorAll(".extrude .face u")], read = document.querySelector(".wread");
-  const readout = () => { if (!read || !q.get("shot")) return; read.innerHTML = face.map((e) => {
-    const w = +getComputedStyle(e).fontVariationSettings.match(/"wght" ([\d.]+)/)[1];
-    const r = e.parentNode.getBoundingClientRect(), o = read.getBoundingClientRect();
-    return `<span style="left:${r.left - o.left}px;width:${r.width}px"><b>${w.toFixed(0)}</b></span>`; }).join("") + `<em>t = ${(+read.dataset.t).toFixed(2)} s · wght per letter</em>`; };
-  window.__revLoop = 12;
-  window.__rev = (t) => { document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t * 1000; }); if (read) read.dataset.t = t; readout(); };
-  if (q.has("t")) addEventListener("load", () => window.__rev(+q.get("t")));
+  const REST = _REST_, DIP = _DIP_, WDTH = _WDTH_, CYCLE = _CYCLE_, LAG = _LLAG_, KLAG = _KLAG_, HALF = _HALF_, SPRING = 9;
+  const w = document.querySelector(".extrude .w"), line = document.querySelector(".path"), tick = line.querySelector(".tick");
+  const rows = [...w.querySelectorAll(".ly, .face, .top")].map((r) => ({ k: +r.style.getPropertyValue("--k") || 0, u: [...r.querySelectorAll("u")], last: [] }));
+  const boxes = [...w.querySelectorAll(".face i")], N = boxes.length, END = N - 1 + HALF;
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let cx = [], pitch = 1;
+  const measure = () => { const o = line.getBoundingClientRect().left;
+    cx = boxes.map((b) => { const r = b.getBoundingClientRect(); return r.left + r.width / 2 - o; }); pitch = (cx[N - 1] - cx[0]) / (N - 1); };
+  const xOf = (u) => { if (u <= 0) return cx[0] + u * pitch; if (u >= N - 1) return cx[N - 1] + (u - N + 1) * pitch;
+    const i = Math.floor(u); return cx[i] + (u - i) * (cx[i + 1] - cx[i]); };
+  const uOf = (x) => { if (x <= cx[0]) return (x - cx[0]) / pitch; if (x >= cx[N - 1]) return N - 1 + (x - cx[N - 1]) / pitch;
+    let i = 0; while (x > cx[i + 1]) i++; return i + (x - cx[i]) / (cx[i + 1] - cx[i]); };
+  const idle = (tau) => Math.min(-HALF + (((tau % CYCLE) + CYCLE) % CYCLE) / LAG, END);
+
+  // T: clock. tau: idle clock, which runs at `rate` so the head can pick the pass back up from wherever the pointer left it.
+  let T = 0, tau = 0, rate = 1, mode = "idle", u = -HALF, v = 0, a = 1, cu = 0, hist = [];
+  const reset = (t) => { T = tau = t; rate = 1; mode = "idle"; v = 0; a = still.matches ? 0 : 1; hist = [];
+    for (let s = 0.5; s >= 0; s -= 1 / 120) hist.push([t - s, idle(t - s), a]); u = idle(t); };
+  const enter = (x) => { cu = Math.max(-0.5, Math.min(N - 0.5, uOf(x - line.getBoundingClientRect().left)));
+    if (mode === "cursor") return; mode = "cursor";
+    if (still.matches) { if (a < 0.02) { u = cu; v = 0; } return; }
+    if (u <= -HALF || u >= END) { u = cu < (N - 1) / 2 ? -HALF : END; v = 0; } else v = rate / LAG; };
+  const leave = () => { if (mode !== "cursor") return; mode = "idle"; tau = (u + HALF) * LAG; rate = Math.max(0, Math.min(1, v * LAG)); };
+  const step = (dt) => { T += dt;
+    if (mode === "cursor") { v += (SPRING * SPRING * (cu - u) - 2 * SPRING * v) * dt; u += v * dt; }
+    else if (!still.matches) { rate = rate > 0.999 ? 1 : rate + (1 - rate) * (1 - Math.exp(-dt / 0.2)); tau += dt * rate; u = idle(tau); v = rate / LAG; }
+    if (still.matches) a += ((mode === "cursor" ? 1 : 0) - a) * (1 - Math.exp(-dt / 0.12)); else a = 1;
+    hist.push([T, u, a]); while (hist.length > 2 && hist[1][0] < T - 0.5) hist.shift(); };
+  const at = (t) => { let i = hist.length - 1; while (i > 0 && hist[i - 1][0] >= t) i--; const B = hist[i], A = hist[i - 1] || B;
+    const f = B[0] === A[0] ? 1 : Math.max(0, Math.min(1, (t - A[0]) / (B[0] - A[0]))); return [A[1] + (B[1] - A[1]) * f, A[2] + (B[2] - A[2]) * f]; };
+  const paint = () => { for (const r of rows) { const [hu, ha] = at(T - r.k * KLAG);
+      r.u.forEach((e, j) => { const d = Math.abs(hu - j), dip = d < HALF ? 0.5 * (1 + Math.cos(Math.PI * d / HALF)) : 0;
+        const g = (REST - (REST - DIP) * ha * dip).toFixed(1); if (r.last[j] !== g) { r.last[j] = g; e.style.fontVariationSettings = `"wght" ${g}, "wdth" ${WDTH}`; } }); }
+    tick.style.transform = `translateX(${xOf(u).toFixed(2)}px)`; tick.style.opacity = a; };
+  const advance = (to) => { while (T < to - 1e-9) step(Math.min(1 / 120, to - T)); };
+
+  const near = (e) => { const r = w.getBoundingClientRect(), l = line.getBoundingClientRect();
+    return e.clientX > r.left - 70 && e.clientX < r.right + 70 && e.clientY > r.top - 50 && e.clientY < l.bottom + 30; };
+  let pressed = false;
+  const point = (e) => { if (e.pointerType === "touch" && !pressed) return; near(e) ? enter(e.clientX) : leave(); };
+  addEventListener("pointermove", point);
+  addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") { pressed = true; point(e); } });
+  for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => { if (e.pointerType === "touch") { pressed = false; leave(); } });
+  document.documentElement.addEventListener("pointerleave", leave);
+  addEventListener("resize", measure);
+
+  const face = rows.find((r) => r.u[0].closest(".face")).u, read = document.querySelector(".wread");
+  const readout = () => { if (!read || !q.get("shot")) return; const o = read.getBoundingClientRect();
+    read.innerHTML = face.map((e, j) => { const r = boxes[j].getBoundingClientRect();
+      return `<span style="left:${r.left - o.left}px;width:${r.width}px"><b>${(+rows[rows.length - 2].last[j]).toFixed(0)}</b></span>`; }).join("") + `<em>t = ${T.toFixed(2)} s · wght per letter</em>`; };
+  let manual = false, lastT = null;
+  window.__revLoop = 2 * CYCLE;
+  window.__rev = (t) => { manual = true; document.getAnimations().forEach((an) => { an.pause(); an.currentTime = t * 1000; });
+    if (lastT === null || t < lastT) { measure(); reset(t); if (q.has("cursor")) { reset(0); enter(+q.get("cursor")); advance(t); } } else advance(t);
+    lastT = t; paint(); readout(); };
+  window.__revHead = () => ({ u, x: xOf(u) + line.getBoundingClientRect().left, mode, weights: rows[rows.length - 2].last.map(Number) });
+  const start = () => { w.classList.add("live"); line.classList.add("live"); measure();
+    if (q.has("t")) return window.__rev(+q.get("t"));
+    reset((document.timeline.currentTime || 0) / 1000); if (q.has("cursor")) enter(+q.get("cursor"));
+    let then = performance.now(); const frame = (now) => { if (manual) return; advance(T + Math.min(0.1, (now - then) / 1000)); then = now; paint(); requestAnimationFrame(frame); };
+    requestAnimationFrame(frame); };
+  document.fonts.ready.then(start);
 })();
 </script>'''
+
+
+def script():
+    out = SCRIPT
+    for k, v in [("REST", REST), ("DIP", DIP), ("WDTH", WDTH), ("CYCLE", CYCLE), ("LLAG", LETTER_LAG), ("KLAG", LAYER_LAG), ("HALF", DIP_S / LETTER_LAG / 2)]:
+        out = out.replace(f"_{k}_", f"{v:g}")
+    return out
 
 
 def css():
     out = FIX_CSS
     for k, v in [("REST", REST), ("DIP", DIP), ("WDTH", WDTH), ("CYCLE", CYCLE), ("LLAG", LETTER_LAG), ("KLAG", LAYER_LAG),
-                 ("HALF", round(DIP_S / 2 / CYCLE * 100, 3)), ("FULL", round(DIP_S / CYCLE * 100, 3))]:
+                 ("HALF", round(DIP_S / 2 / CYCLE * 100, 3)), ("FULL", round(DIP_S / CYCLE * 100, 3)),
+                 ("TRAVEL", round(((len(WORD) - 1) * LETTER_LAG + DIP_S) / CYCLE * 100, 3))]:
         out = out.replace(k, str(v))
     return out
 
@@ -144,7 +214,7 @@ def build():
     assert "255,77,0" in h
     h = h.replace("rgba(255,77,0,.2)", LIME).replace("rgba(255,77,0,.55)", INK)
     h = sub(h, "\n</style>", css() + "\n</style>")
-    h = sub(h, "</body>", SCRIPT + "\n</body>")
+    h = sub(h, "</body>", script() + "\n</body>")
     h = sub(h, "<title>Revision, treatment A: Toolpath</title>", "<title>Revision: Toolpath in lime</title>")
 
     # wordmarks, per letter
@@ -157,8 +227,8 @@ def build():
     assert h.count("<i></i></i>") == 4
 
     # lime lines on light grounds in the drawings
-    h = sub(h, f'<path class="go" d="M0 13h1152" stroke="{LIME}" stroke-width="5"/>',
-            f'<path class="go" d="M0 13h1152" stroke="{INK}" stroke-width="9"/><path class="go" d="M1.5 13h1149" stroke="{LIME}" stroke-width="6" style="stroke-dasharray:11 1141"/>')
+    h, n = re.subn(r'<svg class="path".*?</svg>', '<div class="path" aria-hidden="true"><i class="tick"></i></div>', h, flags=re.S)
+    assert n == 1
     h = sub(h, f'<rect class="grow" x="26" y="49" width="148" height="9" fill="{LIME}"/>', f'<rect class="grow" x="26" y="49" width="148" height="9" fill="{LIME}" stroke="{INK}" stroke-width="1"/>')
     h = sub(h, f'<rect x="40" y="26" width="120" height="52" fill="none" stroke="{LIME}" stroke-width="2.5"/><rect x="47" y="33" width="106" height="38" fill="none" stroke="{LIME}" stroke-width="1.2"/>',
             f'<rect x="40" y="26" width="120" height="52" fill="none" stroke="{INK}" stroke-width="7"/><rect x="40" y="26" width="120" height="52" fill="none" stroke="{LIME}" stroke-width="4"/><rect x="50" y="36" width="100" height="32" fill="none" stroke="{INK}" stroke-width="1.2"/>')
