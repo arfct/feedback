@@ -3,30 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Privacy policy: Feedback</title>
-<meta name="description" content="What a Feedback report contains, where it is stored, how long it is kept, and what log capture does and does not record.">
-<meta name="color-scheme" content="light dark">
+<title>Privacy policy: Revision</title>
+<meta name="description" content="What a revision contains, where it is sent, how long it is kept and what is never collected.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#0B0D12">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/quantum.css">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preload" href="/fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
+<script type="module" src="/site.js"></script>
 </head>
-<body data-page="privacy">
+<body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="bar"><div class="wrap">
-<a class="mark" href="/"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="var(--primary-fill)"/><circle cx="14" cy="14" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="2.5" fill="#fff"/></svg><span>Feedback</span></a>
+<a class="mark tol" href="/" aria-label="Revision"><span aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span></a>
 <nav aria-label="Site"><a href="/setup">Setup</a><a href="/docs">Docs</a><a href="/agents">Agents</a><a href="/download">Download</a></nav>
 </div></header>
 <main id="main">
 <div class="head"><div class="wrap narrow">
-<span class="overline">Feedback</span>
+<span class="overline">Revision</span>
 <h1 class="h3">Privacy policy</h1>
-<p class="sub">Last updated: <time datetime="2026-12-19">December 19, 2026</time></p>
-<p class="sub">Feedback is made by the Artifact Creative Foundation. This policy covers the relay at feedback.artifact.com, this site, and the Feedback clients. It is written from the code in <a href="https://github.com/arfct/feedback">arfct/feedback</a>. Parts marked “in development” describe version 2, which is not deployed. Someone who runs their own relay is responsible for the data on it.</p>
+<p class="sub">Last updated: <time datetime="2026-12-20">December 20, 2026</time></p>
+<p class="sub">Revision is made by the Artifact Creative Foundation. It was first named Feedback, and the code and the relay's address keep that name. This policy covers the relay at feedback.artifact.com, this site, and the clients. It is written from the code in <a href="https://github.com/arfct/feedback">arfct/feedback</a>. Parts marked "in development" describe version 2, which is not deployed. Someone who runs their own relay is responsible for the data on it.</p>
 </div></div>
 <div class="wrap narrow doc">
 
-<h2 id="report">What a report contains</h2>
-<p>Nothing is sent until you press send. A report sent today contains:</p>
+<h2 id="report">What a revision contains</h2>
+<p>Nothing is sent until you press send. A revision is one marked moment with your comments. One sent today contains:</p>
 <ul>
 <li>the message you typed, up to 5000 characters;</li>
 <li>up to 5 screenshots of the app or page you were in, with any pen, box or redaction marks drawn into the picture on your device before it is sent;</li>
@@ -38,48 +41,48 @@
 
 <h2 id="where">Where it goes</h2>
 <ul>
-<li><strong>The relay</strong>, a Cloudflare Worker. Cloudflare processes the request, including your IP address. The relay counts reports per IP address to enforce its limit of 10 per 10 minutes. It writes a log line per report with the product, the outcome and the issue number. The line has no message text, no picture and no IP address.</li>
-<li><strong>GitHub</strong>, for a product whose destination is GitHub. The report becomes an issue in the product's repository. Anyone who can read that repository can read the issue and its screenshots. If you signed in and can write to the repository, the issue is filed under your name. Otherwise it is filed by the relay's account, and if you signed in the issue reads “From @login” so that GitHub tells you about replies.</li>
+<li><strong>The relay</strong>, a Cloudflare Worker. Cloudflare processes the request, including your IP address. The relay counts revisions per IP address to enforce its limit of 10 per 10 minutes. It writes a log line per revision with the product, the outcome and the issue number. The line has no message text, no picture and no IP address.</li>
+<li><strong>GitHub</strong>, for a product whose destination is GitHub. The revision becomes an issue in the product's repository. Anyone who can read that repository can read the issue and its screenshots. If you signed in and can write to the repository, the issue is filed under your name. Otherwise it is filed by the relay's account, and if you signed in the issue reads "From @login" so that GitHub tells you about replies.</li>
 <li><strong>The relay's own storage</strong>, for a product that uses the inbox or the workspace: text in a Cloudflare D1 database, screenshots in a Cloudflare R2 bucket. The relay checks a reader's write access to the product's repository on each request.</li>
 </ul>
 
 <h2 id="retention">How long it is kept</h2>
 <ul>
 <li>An issue on GitHub stays until someone with access to the repository deletes it.</li>
-<li>Inbox screenshots are deleted 30 days after the report is accepted, declined or marked duplicate. The text record stays.</li>
-<li>An inbox report nobody has triaged after 180 days is declined by the relay.</li>
-<li>The per-address counter is held in memory and drops a report from its count after 10 minutes.</li>
+<li>Inbox screenshots are deleted 30 days after the revision is accepted, declined or marked duplicate. The text record stays.</li>
+<li>An inbox revision nobody has triaged after 180 days is declined by the relay.</li>
+<li>The per-address counter is held in memory and drops a revision from its count after 10 minutes.</li>
 </ul>
 
 <h2 id="signin">Signing in</h2>
 <p>Sign-in is GitHub OAuth. The web flow asks GitHub for the <code>repo</code> scope, which the relay uses to check your access and to file the issue as you. The token is kept on your device: in the browser's storage for the web widget, in the Keychain on iOS and macOS, and in the app's token store on Android. The relay uses the token for the request that carries it and does not store it.</p>
 
 <h2 id="logs">Log capture <span class="chip chip--dev">In development</span></h2>
-<p>Version 2 clients can attach context to a report. The client bounds and strips it before sending, and the relay enforces the same bounds.</p>
+<p>Version 2 clients can attach context to a revision. The client bounds and strips it before sending, and the relay enforces the same bounds.</p>
 <ul>
 <li><strong>Console:</strong> the last 200 entries, 2000 characters each.</li>
 <li><strong>Network:</strong> the last 100 request lines: method, URL, status and duration. No request bodies, no response bodies and no headers. Query strings are removed from URLs unless the product's operator has set <code>keepQuery</code>.</li>
 <li><strong>Recent actions:</strong> the last 50 taps, clicks and route changes. An input action never carries the text you typed.</li>
 <li><strong>What a pin is on:</strong> a selector or view path, role, label and up to 500 characters of the element's text.</li>
 </ul>
-<p>In the browser extension this recording is off until you turn it on for a site. Nothing recorded leaves the page until you send a report. The in-app kits record their own app's logs only.</p>
+<p>In the browser extension this recording is off until you turn it on for a site. Nothing recorded leaves the page until you send a revision. The in-app kits record their own app's logs only.</p>
 
-<h2 id="v2">Stored reports <span class="chip chip--dev">In development</span></h2>
-<p>Version 2 stores every report on the relay, whatever its destination, so that status, duplicates and replies have a record. The proposed retention is: attachment bytes are deleted 30 days after the report reaches its primary destination, and the text record is kept. That period is a proposal and is not decided. This section will change, with its date, when version 2 is deployed.</p>
-<p>Each stored report has a status page at <code>/r/&lt;id&gt;</code>. Its access token is in the part of the link after <code>#</code>, which browsers do not send to servers in the address. Anyone with the whole link can read that report's status and thread.</p>
+<h2 id="v2">Stored revisions <span class="chip chip--dev">In development</span></h2>
+<p>Version 2 stores every revision on the relay, whatever its destination, so that status, duplicates and replies have a record. The proposed retention is: attachment bytes are deleted 30 days after the revision reaches its primary destination, and the text record is kept. That period is a proposal and is not decided. This section will change, with its date, when version 2 is deployed.</p>
+<p>Each stored revision has a status page at <code>/r/&lt;id&gt;</code>. Its access token is in the part of the link after <code>#</code>, which browsers do not send to servers in the address. Anyone with the whole link can read that revision's status and thread.</p>
 
 <h2 id="site">This site</h2>
 <p>This site sets no cookies for analytics and loads no third-party scripts, fonts or trackers. The setup page keeps your GitHub token in the tab's session storage and removes it when the tab closes. Sign-in sets one cookie for up to 10 minutes to bind GitHub's answer to the browser that asked.</p>
 
 <h2 id="not">What does not happen</h2>
 <ul>
-<li>No report content is sold, shared for advertising or used to train models by Artifact.</li>
-<li>No client records the screen, the console or the network in the background and sends it without a report.</li>
+<li>No revision content is sold, shared for advertising or used to train models by Artifact.</li>
+<li>No client records the screen, the console or the network in the background and sends it unless you send a revision.</li>
 <li>No client reads keystrokes, passwords, request bodies or response bodies.</li>
 </ul>
 
 <h2 id="contact">Contact and changes</h2>
-<p>Questions and deletion requests go to <a href="mailto:support@artifact.com">support@artifact.com</a>. Include the report's issue link or number so it can be found. When this policy changes, the date at the top changes with it.</p>
+<p>Questions and deletion requests go to <a href="mailto:support@artifact.com">support@artifact.com</a>. Include the revision's issue link or number so it can be found. When this policy changes, the date at the top changes with it.</p>
 </div>
 </main>
 <footer class="footer"><div class="wrap">
@@ -87,7 +90,7 @@
 <a href="/support">Support</a>
 <a href="/llms.txt">llms.txt</a>
 <a href="https://github.com/arfct/feedback">GitHub</a>
-<span class="end">Feedback is made by Artifact.</span>
+<span class="end">Revision is made by Artifact. Design is never done.</span>
 </div></footer>
 </body>
 </html>

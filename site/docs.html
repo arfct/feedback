@@ -3,37 +3,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Docs: the report envelope, endpoints, credentials and adapters</title>
-<meta name="description" content="Reference for the Feedback relay: the version 2 report envelope, endpoints, credentials, destination adapters and limits.">
-<meta name="color-scheme" content="light dark">
+<title>Docs: Revision</title>
+<meta name="description" content="Reference for the Revision relay: the envelope, endpoints, credentials, destination adapters, the status model and limits.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#0B0D12">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/quantum.css">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preload" href="/fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
 <script type="module" src="/site.js"></script>
 </head>
 <body data-page="docs">
 <a class="skip" href="#main">Skip to content</a>
 <header class="bar"><div class="wrap">
-<a class="mark" href="/"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="var(--primary-fill)"/><circle cx="14" cy="14" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="2.5" fill="#fff"/></svg><span>Feedback</span></a>
+<a class="mark tol" href="/" aria-label="Revision"><span aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span></a>
 <nav aria-label="Site"><a href="/setup">Setup</a><a href="/docs" aria-current="page">Docs</a><a href="/agents">Agents</a><a href="/download">Download</a></nav>
 </div></header>
 <main id="main">
 <div class="head"><div class="wrap">
 <span class="overline">Docs</span>
 <h1 class="h3">Relay reference</h1>
-<p class="sub">Version 1 is deployed: <code>POST /v1/reports</code> takes a multipart form and files a GitHub issue. Version 2 adds a JSON envelope, a stored record for every report, keys and destination adapters. Version 2 is specified here and is in development. Version 1 does not change on the wire.</p>
-<nav class="toc" aria-label="On this page"><a href="#envelope">Envelope</a><a href="#send">Sending</a><a href="#endpoints">Endpoints</a><a href="#credentials">Credentials</a><a href="#adapters">Adapters</a><a href="#status">Status</a><a href="#limits">Limits</a><a href="#v1">Version 1</a></nav>
+<p class="sub">Version 1 is deployed: <code>POST /v1/reports</code> takes a multipart form and files a GitHub issue. Version 2 adds a JSON envelope, a stored record for every revision, keys and destination adapters. It is specified here and is not deployed.</p>
+<nav class="toc" aria-label="On this page"><a href="#words">Words</a><a href="#envelope">Envelope</a><a href="#send">Sending</a><a href="#endpoints">Endpoints</a><a href="#credentials">Credentials</a><a href="#adapters">Adapters</a><a href="#status">Status</a><a href="#limits">Limits</a><a href="#v1">Version 1</a></nav>
 </div></div>
 <div class="wrap doc">
 
-<h2 id="envelope">Report envelope <span class="chip chip--dev">In development</span></h2>
-<p>A report is one JSON object, <code>feedback.report/2</code>. The client generates <code>id</code>, a UUID, and the relay treats it as the idempotency key. Unknown fields are refused. A sender's own data goes in <code>context.custom</code> (up to 20 scalar values) or in a <code>context</code> block whose name starts with <code>x-</code>.</p>
-<p>The table below is built in your browser from <a href="/v2/schema/report.json"><code>/v2/schema/report.json</code></a>, so it matches the relay you are reading this on. <span id="schema-source" class="muted"></span></p>
+<h2 id="words">Words and identifiers</h2>
+<p>Revision is the name of the product. The code keeps its first name, Feedback, and nothing in it was renamed. Prose on this site uses the words on the left. Requests, fields and packages use the identifiers on the right.</p>
+<dl class="defs">
+<div><dt>Revision</dt><dd>One marked moment with its comment. In the API it is a report: <code>/v1/reports</code>, <code>/v2/reports</code>, <code>feedback.report/2</code>.</dd></div>
+<div><dt>Draft</dt><dd>A named build. In the API it is an iteration: <code>/v2/iterations</code>, <code>fixedIn</code>.</dd></div>
+<div><dt>Change</dt><dd>What answers a revision. In the API it is a fix: <code>fix_proposed</code>, <code>fixed</code>, <code>fixes</code>.</dd></div>
+<div><dt>Iterator</dt><dd>A coding agent that ships the next draft. In the API it is an agent: <code>actorKind: "agent"</code>, <code>POST /mcp</code>.</dd></div>
+<div><dt>Author</dt><dd>The person who made the revision. In the API they are the reporter.</dd></div>
+<div><dt>Keep, revise again</dt><dd>The author's two answers. In the API they are the verdicts <code>works</code> and <code>broken</code>.</dd></div>
+<div><dt>The kits and the widget</dt><dd><code>FeedbackKit</code>, <code>Feedback.configure</code>, <code>&lt;feedback-widget&gt;</code>, <code>X-Feedback-Key</code>, keys that start with <code>fbk_</code>.</dd></div>
+</dl>
+
+<h2 id="envelope">Envelope <span class="chip chip--dev">In development</span></h2>
+<p>A revision is sent as one JSON object, <code>feedback.report/2</code>. The client generates <code>id</code>, a UUID, and the relay treats it as the idempotency key. Unknown fields are refused. A sender's own data goes in <code>context.custom</code> (up to 20 scalar values) or in a <code>context</code> block whose name starts with <code>x-</code>.</p>
+<p>The table below is built in your browser from <a href="/v2/schema/report.json"><code>/v2/schema/report.json</code></a> on this relay. <span id="schema-source" class="muted"></span></p>
 <div id="schema" class="table-scroll" aria-live="polite"><p class="muted">Loading the schema.</p></div>
 <noscript><p>This table needs JavaScript. The schema file is at <a href="/v2/schema/report.json">/v2/schema/report.json</a>.</p></noscript>
 
-<h2 id="send">Sending a report <span class="chip chip--dev">In development</span></h2>
-<p><code>POST /v2/reports</code> takes <code>multipart/form-data</code>: one part named <code>report</code> with the envelope as <code>application/json</code>, and one part per attachment, named by the attachment's <code>id</code>. A report with no attachments may be a plain <code>application/json</code> body.</p>
+<h2 id="send">Sending a revision <span class="chip chip--dev">In development</span></h2>
+<p><code>POST /v2/reports</code> takes <code>multipart/form-data</code>: one part named <code>report</code> with the envelope as <code>application/json</code>, and one part per attachment, named by the attachment's <code>id</code>. An envelope with no attachments may be a plain <code>application/json</code> body.</p>
 <div class="code"><div class="label"><span>curl</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>curl https://feedback.artifact.com/v2/reports \
   -H "X-Feedback-Key: fbk_pub_..." \
   -F 'report={
@@ -59,24 +73,24 @@
   ],
   "replayed": false
 }</code></pre></div>
-<p>A retry with the same <code>id</code> and the same content returns the first receipt with <code>"replayed": true</code>. The same <code>id</code> with different content is <code>409 id_conflict</code>. <code>statusUrl</code> is the reporter's page for this report. The token after <code>#</code> stays in the fragment, and the page's script sends it as a header.</p>
+<p>A retry with the same <code>id</code> and the same content returns the first receipt with <code>"replayed": true</code>. The same <code>id</code> with different content is <code>409 id_conflict</code>. <code>statusUrl</code> is the author's page for this revision. The token after <code>#</code> stays in the fragment, and the page's script sends it as a header.</p>
 <p>Errors are <code>{ "error": code, "message": text }</code>, as in version 1.</p>
 <div class="table-scroll"><table class="table stack"><thead><tr><th>Status</th><th>Code</th><th>When</th></tr></thead><tbody><tr><td>400</td><td><code>invalid_envelope</code></td><td>The envelope fails the schema. <code>path</code> is the JSON pointer of the first failure.</td></tr><tr><td>401</td><td><code>no_credential</code></td><td>No token, key or allowed origin.</td></tr><tr><td>403</td><td><code>key_revoked</code></td><td>The key was revoked.</td></tr><tr><td>403</td><td><code>not_permitted</code></td><td>The login cannot read the product's repo.</td></tr><tr><td>409</td><td><code>id_conflict</code></td><td>The id was used with different content.</td></tr><tr><td>415</td><td><code>unsupported_attachment</code></td><td>An attachment type the relay does not take yet. <code>video</code> is one.</td></tr><tr><td>422</td><td><code>missing_part</code></td><td>An attachment is listed with no part.</td></tr></tbody></table></div>
 
 <h2 id="endpoints">Endpoints <span class="chip chip--dev">In development</span></h2>
-<div class="table-scroll"><table class="table stack"><thead><tr><th>Request</th><th>Does</th><th>Access</th></tr></thead><tbody><tr><td><code>POST /v2/reports</code></td><td>Accepts an envelope and returns the receipt.</td><td>See <a href="#credentials">Credentials</a></td></tr><tr><td><code>GET /v2/reports?product=&amp;status=&amp;iteration=&amp;since=&amp;cursor=</code></td><td>Lists stored reports.</td><td>Push access to the product's repo</td></tr><tr><td><code>GET /v2/reports/&lt;id&gt;</code></td><td>The stored envelope with <code>status</code>, <code>number</code>, <code>deliveries</code> and <code>thread</code>.</td><td>Push access, or the reporter's status token</td></tr><tr><td><code>GET /v2/reports/&lt;id&gt;.md</code></td><td>The same report as Markdown for a model. See <a href="/agents#markdown">Agents</a>.</td><td>Same</td></tr><tr><td><code>GET /v2/reports/&lt;id&gt;/attachments/&lt;attachmentId&gt;</code></td><td>The bytes.</td><td>Same</td></tr><tr><td><code>POST /v2/reports/&lt;id&gt;/events</code></td><td>Adds a thread event: <code>reply</code>, <code>link</code>, <code>status</code>, <code>claim</code>, <code>release</code>.</td><td>Push access. A status token may add <code>verdict</code> only</td></tr><tr><td><code>GET /v2/reports/status?ids=</code></td><td>Status, <code>fixed_in</code> and preview link for each id whose status token is in <code>X-Feedback-Status-Tokens</code>.</td><td>Status tokens</td></tr><tr><td><code>GET /v2/products</code></td><td>The products the login can read, with <code>canPush</code> on each.</td><td>GitHub token</td></tr><tr><td><code>GET /v2/products/resolve?origin=&amp;bundleId=&amp;package=</code></td><td>Product names whose configured surfaces match.</td><td>GitHub token</td></tr><tr><td><code>POST /v2/keys</code>, <code>GET /v2/keys?product=</code>, <code>DELETE /v2/keys/&lt;id&gt;</code></td><td>Create, list and revoke publishable and secret keys.</td><td>Push access</td></tr><tr><td><code>POST /v2/iterations</code>, <code>GET /v2/iterations?product=</code>, <code>GET /v2/iterations/compare?product=&amp;from=&amp;to=</code></td><td>Register a named build, list builds, and compare two: fixed, still open, new, verified.</td><td>Secret key to register</td></tr><tr><td><code>GET /v2/schema/report.json</code></td><td>The schema file.</td><td>None</td></tr><tr><td><code>POST /mcp</code></td><td>The MCP server. See <a href="/agents">Agents</a>.</td><td>Push access</td></tr><tr><td><code>GET /r/&lt;id&gt;</code></td><td>The reporter's status page.</td><td>Status token in the fragment</td></tr></tbody></table></div>
+<div class="table-scroll"><table class="table stack"><thead><tr><th>Request</th><th>Does</th><th>Access</th></tr></thead><tbody><tr><td><code>POST /v2/reports</code></td><td>Accepts an envelope and returns the receipt.</td><td>See <a href="#credentials">Credentials</a></td></tr><tr><td><code>GET /v2/reports?product=&amp;status=&amp;iteration=&amp;since=&amp;cursor=</code></td><td>Lists stored revisions.</td><td>Push access to the product's repo</td></tr><tr><td><code>GET /v2/reports/&lt;id&gt;</code></td><td>The stored envelope with <code>status</code>, <code>number</code>, <code>deliveries</code> and <code>thread</code>.</td><td>Push access, or the author's status token</td></tr><tr><td><code>GET /v2/reports/&lt;id&gt;.md</code></td><td>The same revision as Markdown for a model. See <a href="/agents#markdown">Agents</a>.</td><td>Same</td></tr><tr><td><code>GET /v2/reports/&lt;id&gt;/attachments/&lt;attachmentId&gt;</code></td><td>The bytes.</td><td>Same</td></tr><tr><td><code>POST /v2/reports/&lt;id&gt;/events</code></td><td>Adds a thread event: <code>reply</code>, <code>link</code>, <code>status</code>, <code>claim</code>, <code>release</code>.</td><td>Push access. A status token may add <code>verdict</code> only</td></tr><tr><td><code>GET /v2/reports/status?ids=</code></td><td>Status, <code>fixed_in</code> and preview link for each id whose status token is in <code>X-Feedback-Status-Tokens</code>.</td><td>Status tokens</td></tr><tr><td><code>GET /v2/products</code></td><td>The products the login can read, with <code>canPush</code> on each.</td><td>GitHub token</td></tr><tr><td><code>GET /v2/products/resolve?origin=&amp;bundleId=&amp;package=</code></td><td>Product names whose configured surfaces match.</td><td>GitHub token</td></tr><tr><td><code>POST /v2/keys</code>, <code>GET /v2/keys?product=</code>, <code>DELETE /v2/keys/&lt;id&gt;</code></td><td>Create, list and revoke publishable and secret keys.</td><td>Push access</td></tr><tr><td><code>POST /v2/iterations</code>, <code>GET /v2/iterations?product=</code>, <code>GET /v2/iterations/compare?product=&amp;from=&amp;to=</code></td><td>Register a draft, list drafts, and compare two: fixed, still open, new, verified.</td><td>Secret key to register</td></tr><tr><td><code>GET /v2/schema/report.json</code></td><td>The schema file.</td><td>None</td></tr><tr><td><code>POST /mcp</code></td><td>The MCP server. See <a href="/agents">Agents</a>.</td><td>Push access</td></tr><tr><td><code>GET /r/&lt;id&gt;</code></td><td>The author's status page.</td><td>Status token in the fragment</td></tr></tbody></table></div>
 
 <h2 id="credentials">Credentials <span class="chip chip--dev">In development</span></h2>
 <p>The relay accepts a <code>POST /v2/reports</code> when one of these holds, checked in this order.</p>
 <ol>
 <li><strong>GitHub token.</strong> <code>Authorization: token &lt;token&gt;</code>, issued by the relay's device or web sign-in, for a login that can read the product's repo. Required when <code>client.kind</code> is <code>extension</code> or <code>system</code>, because those clients can capture any screen.</li>
-<li><strong>Publishable key.</strong> <code>X-Feedback-Key: fbk_pub_...</code>. It is not a secret: it ships inside apps. It names the product, can be revoked, and has its own rate limit, 60 reports per 10 minutes per key by default, on top of 10 per 10 minutes per address. The relay stores its SHA-256.</li>
+<li><strong>Publishable key.</strong> <code>X-Feedback-Key: fbk_pub_...</code>. It is not a secret: it ships inside apps. It names the product, can be revoked, and has its own rate limit, 60 revisions per 10 minutes per key by default, on top of 10 per 10 minutes per address. The relay stores its SHA-256.</li>
 <li><strong>Allowed origin.</strong> The request's <code>Origin</code> is one of the product's configured origins, as in version 1. Browser extension origins never match and fall through to rule 1.</li>
 </ol>
-<p>A request with none of these gets <code>401 no_credential</code>. Server-side callers, such as CI registering a build, use a secret key, <code>fbk_sec_...</code>, created the same way and shown once.</p>
+<p>A request with none of these gets <code>401 no_credential</code>. Server-side callers, such as CI registering a draft, use a secret key, <code>fbk_sec_...</code>, created the same way and shown once.</p>
 
 <h2 id="adapters">Destination adapters <span class="chip chip--dev">In development</span></h2>
-<p>A product lists its destinations in order. The first is the primary: it runs before the response, so the receipt carries its URL. The rest run after the response. A failed secondary delivery is retried up to 6 times with doubling delay, then left <code>failed</code> and shown on the report.</p>
+<p>A product lists its destinations in order. The first is the primary: it runs before the response, so the receipt carries its URL. The rest run after the response. A failed secondary delivery is retried up to 6 times with doubling delay, then left <code>failed</code> and shown on the revision.</p>
 <div class="code"><div class="label"><span>wrangler.jsonc, one product</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>"menagerie": {
   "repo": "arfct/menagerie",
   "origins": ["https://menagerie.fyi"],
@@ -88,20 +102,20 @@
   ]
 }</code></pre></div>
 <div class="grid grid--2">
-<article class="card card--outlined"><h3>github</h3><p>Files the issue in the product's repo. Mirrors replies as issue comments and <code>fixed</code> as a close.</p><div class="code"><div class="label"><span>Config</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>{ "adapter": "github" }</code></pre></div></article>
-<article class="card card--outlined"><h3>inbox</h3><p>No external record. The report waits in the store for triage. Accepting it runs the product's next adapter.</p><div class="code"><div class="label"><span>Config</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>{ "adapter": "inbox" }</code></pre></div></article>
-<article class="card card--outlined"><h3>webhook</h3><p>A <code>POST</code> of <code>{ event, report }</code>, signed <code>X-Feedback-Signature: sha256=&lt;hmac&gt;</code>, with a stable <code>X-Feedback-Delivery</code> id. Events: <code>report.created</code>, <code>report.status</code>, <code>report.reply</code>.</p><div class="code"><div class="label"><span>Config</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>{ "adapter": "webhook", "url": "https://example.com/hooks/feedback", "secret": "WEBHOOK_SECRET_MENAGERIE" }</code></pre></div></article>
-<article class="card card--outlined"><h3>slack, discord</h3><p>A message to an incoming webhook with the title, the reporter, a link to the first screenshot and the status link. <code>secret</code> names the Worker secret that holds the webhook URL.</p><div class="code"><div class="label"><span>Config</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>{ "adapter": "slack", "secret": "SLACK_WEBHOOK_MENAGERIE" }
+<article class="card"><h3>github</h3><p>Files the issue in the product's repo. Mirrors replies as issue comments and <code>fixed</code> as a close.</p><div class="code"><div class="label"><span>Config</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>{ "adapter": "github" }</code></pre></div></article>
+<article class="card"><h3>inbox</h3><p>No external record. The revision waits in the store for triage. Accepting it runs the product's next adapter.</p><div class="code"><div class="label"><span>Config</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>{ "adapter": "inbox" }</code></pre></div></article>
+<article class="card"><h3>webhook</h3><p>A <code>POST</code> of <code>{ event, report }</code>, signed <code>X-Feedback-Signature: sha256=&lt;hmac&gt;</code>, with a stable <code>X-Feedback-Delivery</code> id. Events: <code>report.created</code>, <code>report.status</code>, <code>report.reply</code>.</p><div class="code"><div class="label"><span>Config</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>{ "adapter": "webhook", "url": "https://example.com/hooks/feedback", "secret": "WEBHOOK_SECRET_MENAGERIE" }</code></pre></div></article>
+<article class="card"><h3>slack, discord</h3><p>A message to an incoming webhook with the title, the author, a link to the first screenshot and the status link. <code>secret</code> names the Worker secret that holds the webhook URL.</p><div class="code"><div class="label"><span>Config</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>{ "adapter": "slack", "secret": "SLACK_WEBHOOK_MENAGERIE" }
 { "adapter": "discord", "secret": "DISCORD_WEBHOOK_MENAGERIE" }</code></pre></div></article>
 </div>
 <p>The old <code>destination</code> string still parses: <code>"github"</code> means <code>[{ "adapter": "github" }]</code> and <code>"inbox"</code> means <code>[{ "adapter": "inbox" }]</code>. A Linear adapter is planned after these five and is not built.</p>
 
 <h2 id="status">Status model <span class="chip chip--dev">In development</span></h2>
-<p>People and agents use one set of states.</p>
-<div class="table-scroll"><table class="table stack"><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td><code>new</code></td><td>Stored, not looked at.</td></tr><tr><td><code>triaged</code></td><td>Accepted as work. The inbox's "accepted".</td></tr><tr><td><code>claimed</code></td><td>A person or an agent holds a lease on it.</td></tr><tr><td><code>fix_proposed</code></td><td>A fix is linked and not yet in a build.</td></tr><tr><td><code>fixed</code></td><td>A person set it, or a registered build contains the fix. The reporter is told.</td></tr><tr><td><code>verified</code></td><td>The reporter answered "Works now".</td></tr><tr><td><code>declined</code></td><td>Will not be done.</td></tr><tr><td><code>duplicate</code></td><td>Same as another report, named in <code>duplicateOf</code>.</td></tr></tbody></table></div>
+<p>People and iterators use one set of states. The status page shows each under the name in the last column.</p>
+<div class="table-scroll"><table class="table stack"><thead><tr><th>Status</th><th>Meaning</th><th>Shown as</th></tr></thead><tbody><tr><td><code>new</code></td><td>Stored, not looked at.</td><td>Received</td></tr><tr><td><code>triaged</code></td><td>Accepted as work. The inbox's "accepted".</td><td>Accepted</td></tr><tr><td><code>claimed</code></td><td>A person or an agent holds a lease on it.</td><td>In progress</td></tr><tr><td><code>fix_proposed</code></td><td>A change is linked and not yet in a draft.</td><td>Change proposed</td></tr><tr><td><code>fixed</code></td><td>A person set it, or a registered draft contains the change. The author is told.</td><td>In a draft</td></tr><tr><td><code>verified</code></td><td>The author answered Keep.</td><td>Kept</td></tr><tr><td><code>declined</code></td><td>Will not be done.</td><td>Declined</td></tr><tr><td><code>duplicate</code></td><td>Same as another revision, named in <code>duplicateOf</code>.</td><td>Duplicate</td></tr></tbody></table></div>
 
 <h2 id="limits">Limits</h2>
-<div class="table-scroll"><table class="table stack"><thead><tr><th>Limit</th><th>Value</th><th>Since</th></tr></thead><tbody><tr><td>Screenshots per report</td><td>5</td><td>Version 1</td></tr><tr><td>Bytes per image</td><td>10 MB</td><td>Version 1</td></tr><tr><td>Bytes per request</td><td>25 MB</td><td>Version 1</td></tr><tr><td>Annotations per report</td><td>20, with 3000 characters of text in total</td><td>Version 1</td></tr><tr><td>Message</td><td>5000 characters</td><td>Version 1</td></tr><tr><td>Reports per address</td><td>10 per 10 minutes</td><td>Version 1</td></tr><tr><td>Attachments per report</td><td>12</td><td>Version 2</td></tr><tr><td><code>log</code>, <code>har</code>, <code>hierarchy</code> attachments</td><td>1 MB each</td><td>Version 2</td></tr><tr><td><code>audio</code> attachments</td><td>10 MB</td><td>Version 2</td></tr><tr><td>Console entries</td><td>The last 200, 2000 characters each</td><td>Version 2</td></tr><tr><td>Network request lines</td><td>The last 100: method, URL, status, duration</td><td>Version 2</td></tr><tr><td>Recent actions</td><td>The last 50</td><td>Version 2</td></tr></tbody></table></div>
+<div class="table-scroll"><table class="table stack"><thead><tr><th>Limit</th><th>Value</th><th>Since</th></tr></thead><tbody><tr><td>Screenshots per revision</td><td>5</td><td>Version 1</td></tr><tr><td>Bytes per image</td><td>10 MB</td><td>Version 1</td></tr><tr><td>Bytes per request</td><td>25 MB</td><td>Version 1</td></tr><tr><td>Annotations per revision</td><td>20, with 3000 characters of text in total</td><td>Version 1</td></tr><tr><td>Message</td><td>5000 characters</td><td>Version 1</td></tr><tr><td>Revisions per address</td><td>10 per 10 minutes</td><td>Version 1</td></tr><tr><td>Attachments per revision</td><td>12</td><td>Version 2</td></tr><tr><td><code>log</code>, <code>har</code>, <code>hierarchy</code> attachments</td><td>1 MB each</td><td>Version 2</td></tr><tr><td><code>audio</code> attachments</td><td>10 MB</td><td>Version 2</td></tr><tr><td>Console entries</td><td>The last 200, 2000 characters each</td><td>Version 2</td></tr><tr><td>Network request lines</td><td>The last 100: method, URL, status, duration</td><td>Version 2</td></tr><tr><td>Recent actions</td><td>The last 50</td><td>Version 2</td></tr></tbody></table></div>
 <p>The relay enforces the context bounds and truncates rather than refuses. Annotation coordinates are fractions of the image, 0 to 1, with four decimal places. Pen, box and redaction are drawn into the pixels by the client and declared as <code>"markup": "burned"</code>.</p>
 
 <h2 id="v1">Version 1 <span class="chip chip--live">Available</span></h2>
@@ -114,7 +128,7 @@
 <a href="/support">Support</a>
 <a href="/llms.txt">llms.txt</a>
 <a href="https://github.com/arfct/feedback">GitHub</a>
-<span class="end">Feedback is made by Artifact.</span>
+<span class="end">Revision is made by Artifact. Design is never done.</span>
 </div></footer>
 </body>
 </html>

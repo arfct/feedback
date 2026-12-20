@@ -3,45 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Report status: Feedback</title>
-<meta name="description" content="The status of one feedback report.">
-<meta name="color-scheme" content="light dark">
+<title>Revision status</title>
+<meta name="description" content="The status of one revision.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#0B0D12">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/quantum.css">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preload" href="/fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
 <script type="module" src="/site.js"></script>
 </head>
 <body data-page="status">
 <a class="skip" href="#main">Skip to content</a>
 <header class="bar"><div class="wrap">
-<a class="mark" href="/"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="var(--primary-fill)"/><circle cx="14" cy="14" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="2.5" fill="#fff"/></svg><span>Feedback</span></a>
+<a class="mark tol" href="/" aria-label="Revision"><span aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span></a>
 <nav aria-label="Site"><a href="/setup">Setup</a><a href="/docs">Docs</a><a href="/agents">Agents</a><a href="/download">Download</a></nav>
 </div></header>
 <main id="main">
 <div class="status-page">
-<div id="status-loading"><p class="wait"><span class="spinner" aria-hidden="true"></span><span>Loading the report.</span></p></div>
-<noscript><p class="note">This page needs JavaScript to read the report. The access token is in the link, after the #, and only a script can send it.</p></noscript>
+<div id="status-loading"><p class="wait"><span class="spinner" aria-hidden="true"></span><span>Loading the revision.</span></p></div>
+<noscript><p class="note">This page needs JavaScript to read the revision. The access token is in the link, after the #, and only a script can send it.</p></noscript>
 <div id="status-error" hidden>
-<span class="overline">Report</span>
-<h1 class="h4" id="status-error-title">This link does not open a report</h1>
+<span class="overline">Revision</span>
+<h1 class="h4" id="status-error-title">This link does not open a revision</h1>
 <p class="sub" id="status-error-text"></p>
-<p class="body2" style="margin-top: var(--space-16)">Help is at <a href="/support">/support</a>.</p>
+<p class="body2">Help is at <a href="/support">/support</a>.</p>
 </div>
-<div id="status-body" hidden style="display: grid; gap: var(--space-16)">
-<div class="banner" id="mock-banner" role="status" hidden style="margin-top: 0">Mock mode. This report is a recorded file from <code>/mock/</code>.</div>
+<div id="status-body" hidden class="stack">
+<div class="banner" id="mock-banner" role="status" hidden>Mock mode. This revision is a recorded file from <code>/mock/</code>.</div>
 <div><span class="overline" id="s-product"></span>
 <h1 class="h4" id="s-title"></h1>
 <p class="caption" id="s-meta"></p></div>
 <section class="card" aria-labelledby="s-status-h">
-<div class="top"><h2 class="h6" id="s-status-h">Status</h2><span class="chip chip--info" id="s-status"></span></div>
+<div class="top"><h2 class="h6" id="s-status-h">Status</h2><span class="chip" id="s-status"></span></div>
 <ol class="track" id="s-track"></ol>
 <p id="s-explain"></p>
 </section>
 <section class="card" id="s-fixed" hidden aria-labelledby="s-fixed-h">
 <h2 class="h6" id="s-fixed-h"></h2>
 <p id="s-fixed-text"></p>
-<div class="actions" id="s-verdict"><a class="btn btn--outlined" id="s-preview" target="_blank" rel="noopener" hidden>Open the build</a><button class="btn btn--contained" type="button" id="works">Works now</button><button class="btn btn--outlined" type="button" id="broken">Still broken</button></div>
-<div id="s-note" hidden style="display: grid; gap: var(--space-8)"><div class="field"><label for="s-note-text">What is still wrong</label><input id="s-note-text" maxlength="500"></div><div class="actions"><button class="btn btn--contained" type="button" id="broken-send">Send</button></div></div>
+<div class="actions" id="s-verdict"><a class="btn btn--outlined" id="s-preview" target="_blank" rel="noopener" hidden>Open the draft</a><button class="btn btn--contained" type="button" id="works">Keep</button><button class="btn btn--again" type="button" id="broken">Revise again</button></div>
+<div id="s-note" hidden class="stack"><div class="field"><label for="s-note-text">What should change</label><input id="s-note-text" maxlength="500"></div><div class="actions"><button class="btn btn--contained" type="button" id="broken-send">Send</button></div></div>
 <p class="error-text" id="s-error" role="alert" hidden></p>
 </section>
 <section class="card" aria-labelledby="s-thread-h">
@@ -57,7 +61,7 @@
 <a href="/support">Support</a>
 <a href="/llms.txt">llms.txt</a>
 <a href="https://github.com/arfct/feedback">GitHub</a>
-<span class="end">Feedback is made by Artifact.</span>
+<span class="end">Revision is made by Artifact. Design is never done.</span>
 </div></footer>
 </body>
 </html>

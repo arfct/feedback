@@ -3,25 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agents: connect a coding agent to the report queue</title>
-<meta name="description" content="The Feedback relay as an MCP server: the URL, config for Claude Code, Codex and Cursor, the tools, the Markdown report format and a worked example.">
-<meta name="color-scheme" content="light dark">
+<title>Agents: Revision</title>
+<meta name="description" content="Connect a coding agent to Revision over MCP: the tools, the Markdown format and a worked example. In development.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#0B0D12">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/quantum.css">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preload" href="/fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
 <script type="module" src="/site.js"></script>
 </head>
-<body data-page="agents">
+<body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="bar"><div class="wrap">
-<a class="mark" href="/"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="var(--primary-fill)"/><circle cx="14" cy="14" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="2.5" fill="#fff"/></svg><span>Feedback</span></a>
+<a class="mark tol" href="/" aria-label="Revision"><span aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span></a>
 <nav aria-label="Site"><a href="/setup">Setup</a><a href="/docs">Docs</a><a href="/agents" aria-current="page">Agents</a><a href="/download">Download</a></nav>
 </div></header>
 <main id="main">
 <div class="head"><div class="wrap">
 <span class="overline">Agents <span class="chip chip--dev">In development</span></span>
-<h1 class="h3">Connect an agent to the report queue</h1>
-<p class="sub">The relay is an MCP server. An agent lists reports, reads one as Markdown, claims it, replies and links its work. This page describes the interface as specified. The server is in development and is not deployed, so the config below was not run against it.</p>
+<h1 class="h3">Connect an iterator</h1>
+<p class="sub">An iterator is a coding agent that reads revisions and ships the next draft. It reaches them over MCP at <code>POST /mcp</code> on the relay. The server is not deployed, so nothing on this page was run against it. The tools and fields say <code>report</code> where this site says revision.</p>
 <nav class="toc" aria-label="On this page"><a href="#connect">Connect</a><a href="#tools">Tools</a><a href="#markdown">Markdown</a><a href="#example">Worked example</a><a href="#rules">Rules</a></nav>
 </div></div>
 <div class="wrap doc">
@@ -29,7 +31,7 @@
 <h2 id="connect">Connect</h2>
 <p>The server is <code>POST /mcp</code> on the relay, Streamable HTTP transport, stateless: each request is one JSON-RPC exchange. Send <code>Authorization: Bearer &lt;GitHub token&gt;</code>, a person's or a machine account's, with push access to the product's repo.</p>
 <div class="code"><div class="label"><span>MCP URL</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>https://feedback.artifact.com/mcp</code></pre></div>
-<div class="grid grid--3 grid--wide">
+<div class="grid grid--3">
 <div><h3>Claude Code</h3><div class="code"><div class="label"><span>Shell</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>claude mcp add --transport http feedback \
   https://feedback.artifact.com/mcp \
   --header "Authorization: Bearer $GITHUB_TOKEN"</code></pre></div></div>
@@ -47,13 +49,13 @@ bearer_token_env_var = "GITHUB_TOKEN"</code></pre></div></div>
   }
 }</code></pre></div></div>
 </div>
-<p>A product leaves the queue by setting <code>"agents": false</code> in its configuration. Every other stored report is visible to MCP.</p>
+<p>A product with <code>"agents": false</code> in its configuration is hidden from MCP.</p>
 
 <h2 id="tools">Tools</h2>
-<div class="table-scroll"><table class="table stack"><thead><tr><th>Tool</th><th>Arguments</th><th>Returns</th></tr></thead><tbody><tr><td><code>list_reports</code></td><td><code>product</code>, <code>status?</code>, <code>iteration?</code>, <code>since?</code>, <code>limit?</code></td><td>Front matter of each report</td></tr><tr><td><code>get_report</code></td><td><code>id</code>, <code>format?</code>: <code>markdown</code> by default, or <code>json</code></td><td>The report</td></tr><tr><td><code>get_attachment</code></td><td><code>id</code>, <code>attachment</code></td><td>Image content for images up to 5 MB after downscale to 2000 px on the long edge. Text for logs and hierarchies</td></tr><tr><td><code>find_similar</code></td><td><code>id</code></td><td>Reports in the same product with the same route and target, or similar text, with a score</td></tr><tr><td><code>claim_report</code></td><td><code>id</code>, <code>minutes?</code>: 30 by default, 120 at most</td><td>The lease. Fails with the holder's name if someone else holds it</td></tr><tr><td><code>release_report</code></td><td><code>id</code></td><td>Nothing</td></tr><tr><td><code>reply</code></td><td><code>id</code>, <code>text</code></td><td>Adds to the thread, mirrored to the primary destination</td></tr><tr><td><code>link</code></td><td><code>id</code>, <code>kind</code>: <code>pull_request</code>, <code>commit</code>, <code>preview</code> or <code>issue</code>, <code>url</code></td><td>Adds to the thread</td></tr><tr><td><code>set_status</code></td><td><code>id</code>, <code>status</code>, <code>duplicateOf?</code>, <code>fixedIn?</code></td><td>Agents may set <code>triaged</code>, <code>fix_proposed</code>, <code>duplicate</code> and <code>declined</code></td></tr><tr><td><code>watch_reports</code></td><td><code>product</code>, <code>after</code>: an event cursor</td><td>Waits up to 25 seconds for new reports or events, then returns them and a new cursor</td></tr></tbody></table></div>
+<dl class="defs"><div><dt><code>list_reports</code></dt><dd>Takes <code>product</code>, <code>status?</code>, <code>iteration?</code>, <code>since?</code>, <code>limit?</code>. Returns: front matter of each report.</dd></div><div><dt><code>get_report</code></dt><dd>Takes <code>id</code>, <code>format?</code>: <code>markdown</code> by default, or <code>json</code>. Returns: the report.</dd></div><div><dt><code>get_attachment</code></dt><dd>Takes <code>id</code>, <code>attachment</code>. Returns: image content for images up to 5 MB after downscale to 2000 px on the long edge. Text for logs and hierarchies.</dd></div><div><dt><code>find_similar</code></dt><dd>Takes <code>id</code>. Returns: reports in the same product with the same route and target, or similar text, with a score.</dd></div><div><dt><code>claim_report</code></dt><dd>Takes <code>id</code>, <code>minutes?</code>: 30 by default, 120 at most. Returns: the lease. Fails with the holder's name if someone else holds it.</dd></div><div><dt><code>release_report</code></dt><dd>Takes <code>id</code>. Returns nothing.</dd></div><div><dt><code>reply</code></dt><dd>Takes <code>id</code>, <code>text</code>. Adds to the thread, mirrored to the primary destination.</dd></div><div><dt><code>link</code></dt><dd>Takes <code>id</code>, <code>kind</code>: <code>pull_request</code>, <code>commit</code>, <code>preview</code> or <code>issue</code>, <code>url</code>. Adds to the thread.</dd></div><div><dt><code>set_status</code></dt><dd>Takes <code>id</code>, <code>status</code>, <code>duplicateOf?</code>, <code>fixedIn?</code>. An agent may set <code>triaged</code>, <code>fix_proposed</code>, <code>duplicate</code> and <code>declined</code>.</dd></div><div><dt><code>watch_reports</code></dt><dd>Takes <code>product</code>, <code>after</code>: an event cursor. Waits up to 25 seconds for new reports or events, then returns them and a new cursor.</dd></div></dl>
 
 <h2 id="markdown">The Markdown format</h2>
-<p><code>GET /v2/reports/&lt;id&gt;.md</code> and <code>get_report</code> return the same text: YAML front matter, the message as the title, then sections in a fixed order. Annotations, Errors, Environment, Attachments, Thread. A section with no data is omitted.</p>
+<p><code>GET /v2/reports/&lt;id&gt;.md</code> and <code>get_report</code> return the same text: YAML front matter, the message as the title, then Annotations, Errors, Environment, Attachments and Thread, in that order. A section with no data is left out.</p>
 <div class="code"><div class="label"><span>report.md</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code><span class="tok-dim">---</span>
 <span class="tok-key">id</span>: 6f1c2a9e-3b7d-4c55-9a10-2e8f4d1b7c03
 <span class="tok-key">product</span>: orbit
@@ -87,20 +89,20 @@ web, Chrome 143 on macOS, 1280x800 @2x, en-US, light
 <span class="tok-head">## Thread</span>
 (empty)
 </code></pre></div>
-<p>An annotation's position is a fraction of the image, so <code>(0.8420, 0.2220)</code> is 84% across and 22% down <code>shot-1</code>. The lines under it are the annotation's <code>target</code>: what the pin was on, in terms a model can search the code for. A web client sends a CSS selector, role, name and text. A native client sends a view path and an accessibility identifier. <code>component</code> and <code>source</code> appear when the build exposes them.</p>
+<p>An annotation's position is a fraction of the image, so <code>(0.8420, 0.2220)</code> is 84% across and 22% down <code>shot-1</code>. The lines under it are the annotation's <code>target</code>, what the pin was on. A web client sends a CSS selector, role, name and text. A native client sends a view path and an accessibility identifier. <code>component</code> and <code>source</code> appear when the build exposes them.</p>
 
 <h2 id="example">Worked example: claim, reply, link</h2>
-<p>The calls below are JSON-RPC bodies for <code>POST /mcp</code>. The report is the one above.</p>
+<p>JSON-RPC bodies for <code>POST /mcp</code>, on the revision above.</p>
 <div class="code"><div class="label"><span>1. Claim</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>{ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
   "params": { "name": "claim_report",
               "arguments": { "id": "6f1c2a9e-3b7d-4c55-9a10-2e8f4d1b7c03", "minutes": 30 } } }</code></pre></div>
-<p>The report moves to <code>claimed</code>. If another identity holds it, the call fails with the holder's name. A lease that runs out is released by the relay's sweep, with a <code>release</code> event in the thread.</p>
+<p>The revision moves to <code>claimed</code>. If another identity holds it, the call fails with the holder's name. A lease that runs out is released by the relay's sweep, with a <code>release</code> event in the thread.</p>
 <div class="code"><div class="label"><span>2. Reply</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>{ "jsonrpc": "2.0", "id": 2, "method": "tools/call",
   "params": { "name": "reply",
               "arguments": { "id": "6f1c2a9e-3b7d-4c55-9a10-2e8f4d1b7c03",
                              "text": "The button had no click handler. Added in the linked pull request." } } }</code></pre></div>
 <p>The reply joins the thread and is mirrored to the primary destination. With the <code>github</code> adapter that is a comment on the issue.</p>
-<div class="code"><div class="label"><span>3. Link, then propose the fix</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>{ "jsonrpc": "2.0", "id": 3, "method": "tools/call",
+<div class="code"><div class="label"><span>3. Link, then propose the change</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>{ "jsonrpc": "2.0", "id": 3, "method": "tools/call",
   "params": { "name": "link",
               "arguments": { "id": "6f1c2a9e-3b7d-4c55-9a10-2e8f4d1b7c03",
                              "kind": "pull_request",
@@ -109,12 +111,12 @@ web, Chrome 143 on macOS, 1280x800 @2x, en-US, light
   "params": { "name": "set_status",
               "arguments": { "id": "6f1c2a9e-3b7d-4c55-9a10-2e8f4d1b7c03", "status": "fix_proposed" } } }</code></pre></div>
 
-<h2 id="rules">What an agent may do without a person</h2>
+<h2 id="rules">What an iterator may do without a person</h2>
 <ul>
-<li>An agent may triage, mark duplicates, claim, reply, link and set <code>fix_proposed</code>.</li>
-<li>A report becomes <code>fixed</code> only when a person sets it or when a build registered by CI lists it in <code>fixes</code>.</li>
-<li>The reporter is told when a report becomes <code>fixed</code>, so an agent alone cannot message a reporter.</li>
-<li>An unattended agent signs in as a GitHub machine account with push access to the product repos. The relay checks its token the way it checks a person's.</li>
+<li>It may triage, mark duplicates, claim, reply, link and set <code>fix_proposed</code>.</li>
+<li>A revision becomes <code>fixed</code> only when a person sets it or when a draft registered by CI lists it in <code>fixes</code>.</li>
+<li>The author is told when their revision becomes <code>fixed</code>, so an iterator alone cannot message an author.</li>
+<li>An unattended iterator signs in as a GitHub machine account with push access to the product repos. The relay checks its token the way it checks a person's.</li>
 </ul>
 <p>The plain-text index of this page and the docs is <a href="/llms.txt">/llms.txt</a>.</p>
 </div>
@@ -124,7 +126,7 @@ web, Chrome 143 on macOS, 1280x800 @2x, en-US, light
 <a href="/support">Support</a>
 <a href="/llms.txt">llms.txt</a>
 <a href="https://github.com/arfct/feedback">GitHub</a>
-<span class="end">Feedback is made by Artifact.</span>
+<span class="end">Revision is made by Artifact. Design is never done.</span>
 </div></footer>
 </body>
 </html>

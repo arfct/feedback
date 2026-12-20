@@ -1,28 +1,30 @@
-# Feedback
+# Revision
 
-> Feedback is a sheet for web, iOS, macOS and Android apps and a relay on Cloudflare Workers. A person pins numbered comments to a screenshot and sends. The relay files a GitHub issue with the picture, the comments, the route, the build and the device. Version 2, in development, stores every report and serves it to coding agents as Markdown and over MCP.
+> Revision is a way to mark what should change on a running build of a web, iOS, macOS or Android app. A person pins numbered comments to a screenshot and sends. A relay on Cloudflare Workers files a GitHub issue with the picture, the comments, the route, the build and the device. Version 2, in development, stores every revision and serves it to coding agents as Markdown and over MCP.
 
-Status on December 19, 2026: version 1 (`/v1/*`) is deployed. Everything under `/v2/*` and `/mcp` is specified and in development. The source and the plan are at https://github.com/arfct/feedback.
+Names: Revision was first named Feedback. The repo, the relay's address, the packages and the API keep that name. In prose a revision is a `report`, a draft is an `iteration`, a change is a `fix`, the iterator is an `agent`, the author is the `reporter`, and keep and revise again are the verdicts `works` and `broken`.
+
+Status on December 20, 2026: version 1 (`/v1/*`) is deployed. Everything under `/v2/*` and `/mcp` is specified and in development. The source and the plan are at https://github.com/arfct/feedback.
 
 ## Docs
 
-- [Relay reference](https://feedback.artifact.com/docs): the version 2 report envelope, endpoints, credentials, destination adapters, status model, limits, and the version 1 endpoints.
+- [Relay reference](https://feedback.artifact.com/docs): words and identifiers, the version 2 envelope, endpoints, credentials, destination adapters, status model, limits, and the version 1 endpoints.
 - [Envelope schema](https://feedback.artifact.com/v2/schema/report.json): JSON Schema for `feedback.report/2`. In development. The same file is in the repo at `schema/report.v2.schema.json`.
 - [Readme](https://github.com/arfct/feedback#readme): the full version 1 reference, the web widget, the inbox and the workspace.
 - [Self-hosting](https://github.com/arfct/feedback/blob/main/deploy/README.md): deploy the relay on your own Cloudflare account and domain.
 
 ## Agents
 
-- [Connect an agent](https://feedback.artifact.com/agents): the MCP URL, config for Claude Code, Codex and Cursor, the tools, the Markdown report format, and a worked claim, reply and link.
+- [Connect an iterator](https://feedback.artifact.com/agents): the MCP URL, config for Claude Code, Codex and Cursor, the tools, the Markdown format, and a worked claim, reply and link.
 - MCP server: `POST https://feedback.artifact.com/mcp`, Streamable HTTP, stateless. `Authorization: Bearer <GitHub token>` with push access to the product's repo.
 - Tools: `list_reports`, `get_report`, `get_attachment`, `find_similar`, `claim_report`, `release_report`, `reply`, `link`, `set_status`, `watch_reports`.
-- One report as Markdown: `GET /v2/reports/<id>.md`. YAML front matter, the message as the title, then Annotations, Errors, Environment, Attachments, Thread, in that order. A section with no data is omitted.
-- An agent may set `triaged`, `fix_proposed`, `duplicate` and `declined`. A report becomes `fixed` when a person sets it or when a build registered by CI contains the fix.
+- One revision as Markdown: `GET /v2/reports/<id>.md`. YAML front matter, the message as the title, then Annotations, Errors, Environment, Attachments, Thread, in that order. A section with no data is left out.
+- An agent may set `triaged`, `fix_proposed`, `duplicate` and `declined`. A revision becomes `fixed` when a person sets it or when a draft registered by CI contains the change.
 
 ## Setup
 
-- [Set up a product](https://feedback.artifact.com/setup): sign in with GitHub, choose the product, choose the platform, verify the first report. `?mock=1` runs it against recorded responses.
-- [Capture clients](https://feedback.artifact.com/download): the browser extension, the macOS app and the Android app, with what each asks permission for. All three are in development.
+- [Set up a product](https://feedback.artifact.com/setup): sign in with GitHub, choose the product, choose the platform, see the first revision arrive. `?mock=1` runs it against recorded responses.
+- [Capture clients](https://feedback.artifact.com/download): the browser extension, the macOS app and the Android app, with what each asks permission for. None has a build yet.
 
 ## Optional
 

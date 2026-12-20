@@ -3,25 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Setup: sign in, choose a product, add a client, verify the first report</title>
-<meta name="description" content="Set up Feedback for a product in four steps: sign in with GitHub, choose the product, choose the platform and verify the first report.">
-<meta name="color-scheme" content="light dark">
+<title>Setup: Revision</title>
+<meta name="description" content="Set up a product on Revision: sign in with GitHub, choose the product and platform, and see the first revision arrive.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#0B0D12">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/quantum.css">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preload" href="/fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
 <script type="module" src="/site.js"></script>
 </head>
 <body data-page="setup">
 <a class="skip" href="#main">Skip to content</a>
 <header class="bar"><div class="wrap">
-<a class="mark" href="/"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="var(--primary-fill)"/><circle cx="14" cy="14" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="2.5" fill="#fff"/></svg><span>Feedback</span></a>
+<a class="mark tol" href="/" aria-label="Revision"><span aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span></a>
 <nav aria-label="Site"><a href="/setup" aria-current="page">Setup</a><a href="/docs">Docs</a><a href="/agents">Agents</a><a href="/download">Download</a></nav>
 </div></header>
 <main id="main">
 <div class="head"><div class="wrap">
 <span class="overline">Setup</span>
 <h1 class="h3">Set up a product</h1>
-<p class="sub">Four steps on one page. The address keeps your place, so a step can be linked. Steps 2 to 4 use version 2 endpoints, which are in development: add <a href="/setup?mock=1"><code>?mock=1</code></a> to run the whole flow against recorded responses.</p>
+<p class="sub">Four steps. Steps 2 to 4 call version 2 endpoints, which are not deployed. Add <a href="/setup?mock=1"><code>?mock=1</code></a> to run the flow against recorded responses.</p>
 <div class="banner" id="mock-banner" role="status" hidden>Mock mode. Every response on this page is a recorded file from <code>/mock/</code>. Nothing is sent to GitHub or to a relay.</div>
 </div></div>
 <div class="wrap steps" id="steps">
@@ -29,7 +31,7 @@
 <section class="step" data-step="1" data-state="active" aria-labelledby="step-1-title">
 <header><span class="step-n" aria-hidden="true">1</span><h2 id="step-1-title">Sign in with GitHub</h2><span class="summary" data-summary></span><button class="btn edit" type="button" data-edit hidden>Change</button></header>
 <div class="body">
-<p class="body2 muted">The relay checks which product repos you can push to. Sign-in uses GitHub's device flow through the relay: you type a short code on github.com. The token stays in this tab and is removed when the tab closes.</p>
+<p class="body2 muted">The relay checks which product repos you can push to. You type a short code on github.com. The token stays in this tab and is removed when the tab closes.</p>
 <div class="actions"><button class="btn btn--contained btn--large" type="button" id="sign-in">Sign in with GitHub</button></div>
 <div id="device" hidden>
 <p class="body2 muted">Enter this code at <a id="device-link" href="https://github.com/login/device" target="_blank" rel="noopener">github.com/login/device</a>.</p>
@@ -46,8 +48,8 @@
 <p class="error-text" id="products-error" role="alert" hidden></p>
 <details id="add-product">
 <summary class="btn btn--outlined">Add a product</summary>
-<div style="display: grid; gap: var(--space-16); margin-top: var(--space-16)">
-<p class="body2 muted">Products are configuration on the relay today. Fill these in, and the page writes the stanza and opens an issue on the relay's repo with it.</p>
+<div class="stack mt">
+<p class="body2 muted">Products are configuration on the relay. Fill these in. The page writes the stanza and opens an issue with it on the relay's repo.</p>
 <div class="fields">
 <div class="field"><label for="new-id">Product id</label><input id="new-id" autocomplete="off" spellcheck="false" placeholder="orbit"></div>
 <div class="field"><label for="new-repo">GitHub repo</label><input id="new-repo" autocomplete="off" spellcheck="false" placeholder="example/orbit"></div>
@@ -62,7 +64,7 @@
 <header><span class="step-n" aria-hidden="true">3</span><h2 id="step-3-title">Choose the platform</h2><span class="summary" data-summary></span><button class="btn edit" type="button" data-edit hidden>Change</button></header>
 <div class="body">
 <div class="choices" id="platforms"></div>
-<div id="snippet" hidden style="display: grid; gap: var(--space-16)">
+<div id="snippet" hidden class="stack">
 <p class="body2" id="snippet-note"></p>
 <div id="key-box" hidden><dl class="kv"><dt>Publishable key</dt><dd><code id="key-value"></code></dd></dl><p class="caption">Created with <code>POST /v2/keys</code>. It is not a secret: it ships inside the app and can be revoked.</p></div>
 <div class="code"><div class="label"><span id="snippet-label"></span><button class="btn" type="button" data-copy>Copy</button></div><pre><code id="snippet-code"></code></pre></div>
@@ -71,19 +73,19 @@
 </div></div>
 </section>
 <section class="step" data-step="4" data-state="todo" aria-labelledby="step-4-title">
-<header><span class="step-n" aria-hidden="true">4</span><h2 id="step-4-title">Verify the first report</h2><span class="summary" data-summary></span><button class="btn edit" type="button" data-edit hidden>Change</button></header>
+<header><span class="step-n" aria-hidden="true">4</span><h2 id="step-4-title">See the first revision arrive</h2><span class="summary" data-summary></span><button class="btn edit" type="button" data-edit hidden>Change</button></header>
 <div class="body">
-<div id="waiting" style="display: grid; gap: var(--space-16)">
-<p class="wait"><span class="spinner" aria-hidden="true"></span><span id="wait-text">Waiting for the first report.</span></p>
-<p class="body2 muted">Send a report from the client you just added. This page asks the relay every 3 seconds, for up to 10 minutes. With no client yet, send a test report: the page posts a report with only a message.</p>
-<div class="actions"><button class="btn btn--outlined" type="button" id="send-test">Send a test report</button></div>
+<div id="waiting" class="stack">
+<p class="wait"><span class="spinner" aria-hidden="true"></span><span id="wait-text">Waiting for the first revision.</span></p>
+<p class="body2 muted">Send a revision from the client you just added. This page asks the relay every 3 seconds, for up to 10 minutes. With no client yet, send a test: the page posts an envelope with only a message.</p>
+<div class="actions"><button class="btn btn--outlined" type="button" id="send-test">Send a test revision</button></div>
 <p class="error-text" id="verify-error" role="alert" hidden></p>
 </div>
 <div class="received" id="received" hidden>
-<div class="title"><span class="check" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg></span><h3 class="h6" id="received-title">First report received</h3></div>
+<div class="title"><span class="check" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg></span><h3 class="h6" id="received-title">First revision received</h3></div>
 <dl class="kv"><dt>Number</dt><dd id="r-number"></dd><dt>Title</dt><dd id="r-title"></dd><dt>Status</dt><dd id="r-status"></dd><dt>Delivered to</dt><dd id="r-delivery"></dd></dl>
-<div class="code"><div class="label"><span>The agent view, <code id="r-md-path"></code></span><button class="btn" type="button" data-copy>Copy</button></div><pre><code id="r-md"></code></pre></div>
-<div class="actions"><a class="btn btn--contained" href="/agents">Connect an agent</a><a class="btn btn--outlined" href="/docs">Read the docs</a></div>
+<div class="code"><div class="label"><span>What an iterator reads, <code id="r-md-path"></code></span><button class="btn" type="button" data-copy>Copy</button></div><pre><code id="r-md"></code></pre></div>
+<div class="actions"><a class="btn btn--contained" href="/agents">Connect an iterator</a><a class="btn btn--outlined" href="/docs">Read the docs</a></div>
 </div></div>
 </section>
 </div>
@@ -93,7 +95,7 @@
 <a href="/support">Support</a>
 <a href="/llms.txt">llms.txt</a>
 <a href="https://github.com/arfct/feedback">GitHub</a>
-<span class="end">Feedback is made by Artifact.</span>
+<span class="end">Revision is made by Artifact. Design is never done.</span>
 </div></footer>
 </body>
 </html>
