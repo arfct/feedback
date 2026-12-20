@@ -1,5 +1,5 @@
 """Toolpath in lime: the original Toolpath board (toolpath.py) in Tween's neutrals with lime for orange,
-plus Tolerance, a travelling wave in the wordmark's width. Builds from toolpath.build() and edits the result,
+plus Pass, a pulse of lighter weight that travels across the wordmark. Builds from toolpath.build() and edits the result,
 so the layout stays in one place."""
 import re
 
@@ -9,8 +9,9 @@ import toolpath as tp
 INK, BED, PAPER, GREY, RULE, GRID, LIME, OLIVE = "#0B0D12", "#F3F5F9", "#FFFFFF", "#5B6474", "#D5DAE3", "#E3E7EE", "#C6FF00", "#6F8A0A"
 POSITION = "Mark up draft 15. Get draft 16."
 
-# Tolerance: wdth centre and amplitude per use, period, lag per letter and per layer.
-PERIOD, LETTER_LAG, LAYER_LAG, LAYERS = 6, 0.75, 0.15, 14
+# Pass: letters rest at REST and dip to DIP for DIP_S seconds each, LETTER_LAG apart, once every CYCLE seconds.
+REST, DIP, WDTH = 900, 600, 122
+CYCLE, DIP_S, LETTER_LAG, LAYER_LAG, LAYERS = 6, 1, 0.25, 0.02, 14
 WORD = "Revision"
 
 SWAP = [  # the plain recolour, orange board to lime board
@@ -34,16 +35,21 @@ FIX_CSS = '''
 .vocab .hi { box-shadow: inset 0 0 0 1px var(--ink); }
 .sw.lime { box-shadow: inset 1px 0 0 var(--ink); }
 
-/* Tolerance: the wordmark's width wanders inside wdth c +/- a, one wave across the word, each layer behind the one above */
-.tol { --c: 122; --a: 1.5; --j: 0; --k: 0; font-stretch: normal; font-variation-settings: "wdth" var(--c); }
-.tol i { font-style: normal; display: inline-block; font-variation-settings: "wdth" var(--c);
-  animation: tolerance 3s cubic-bezier(.37,0,.63,1) infinite alternate; animation-delay: calc(var(--j) * .75s + var(--k) * .15s - 12s); }
-@keyframes tolerance { from { font-variation-settings: "wdth" calc(var(--c) - var(--a)); } to { font-variation-settings: "wdth" calc(var(--c) + var(--a)); } }
-@media (prefers-reduced-motion: reduce) { .tol i, .path .go, .sweep, .grow { animation: none; } }
-.bar .wm.tol { --a: 2.5; }
-.tile .wm.tol { --a: 2; }
+/* Pass: each letter dips from wght REST to DIP and back, one letter after the next, each layer after the one above.
+   A letter is a box the width of its REST form (the hidden s), with the moving copy (u) centred in it, so no letter changes position. */
+.tol { --j: 0; --k: 0; font-stretch: normal; font-weight: REST; font-variation-settings: "wght" REST, "wdth" WDTH; }
+.tol i { font-style: normal; display: inline-block; position: relative; }
+.tol i s { visibility: hidden; text-decoration: none; }
+.tol i u { position: absolute; left: 50%; top: 0; transform: translateX(-50%); text-decoration: none;
+  animation: pass CYCLEs infinite; animation-delay: calc(var(--j) * LLAGs + var(--k) * KLAGs - CYCLEs); }
+@keyframes pass {
+  0% { font-variation-settings: "wght" REST, "wdth" WDTH; animation-timing-function: cubic-bezier(.37,0,.63,1); }
+  HALF% { font-variation-settings: "wght" DIP, "wdth" WDTH; animation-timing-function: cubic-bezier(.37,0,.63,1); }
+  FULL%, 100% { font-variation-settings: "wght" REST, "wdth" WDTH; } }
+@media (prefers-reduced-motion: reduce) { .tol i u, .path .go, .sweep, .grow { animation: none; } }
 .wm.tol i { margin-right: -.02em; }
-.extrude .w { text-shadow: none; --c: HEROC; font-size: 194px; }
+.tol .rev { font-variation-settings: normal; }
+.extrude .w { text-shadow: none; font-size: 194px; }
 .extrude .w i { margin-right: -.035em; letter-spacing: 0; }
 .extrude .w { letter-spacing: 0; }
 .extrude .ly { position: absolute; left: 0; top: 0; white-space: nowrap; transform: translate(calc(var(--k) * -2px), calc(var(--k) * 2px)); color: var(--ink); -webkit-text-stroke: 2px var(--ink); }
@@ -73,15 +79,15 @@ FIX_CSS = '''
 '''
 
 SCRIPT = '''<script>
-// Recording aid only. The wave itself is CSS. ?t=seconds paints one exact frame; ?shot=wave prints each letter's width.
+// Recording aid only. The wave itself is CSS. ?t=seconds paints one exact frame; ?shot=wave prints each letter's weight.
 (() => {
   const q = new URLSearchParams(location.search);
   if (q.get("shot")) document.documentElement.classList.add("shot-" + q.get("shot"));
-  const face = [...document.querySelectorAll(".extrude .face i")], read = document.querySelector(".wread");
+  const face = [...document.querySelectorAll(".extrude .face u")], read = document.querySelector(".wread");
   const readout = () => { if (!read || !q.get("shot")) return; read.innerHTML = face.map((e) => {
-    const w = parseFloat(getComputedStyle(e).fontVariationSettings.split(" ")[1]);
-    const r = e.getBoundingClientRect(), o = read.getBoundingClientRect();
-    return `<span style="left:${r.left - o.left}px;width:${r.width}px"><b>${w.toFixed(2)}</b></span>`; }).join("") + `<em>t = ${(+read.dataset.t).toFixed(1)} s · wdth per letter</em>`; };
+    const w = +getComputedStyle(e).fontVariationSettings.match(/"wght" ([\d.]+)/)[1];
+    const r = e.parentNode.getBoundingClientRect(), o = read.getBoundingClientRect();
+    return `<span style="left:${r.left - o.left}px;width:${r.width}px"><b>${w.toFixed(0)}</b></span>`; }).join("") + `<em>t = ${(+read.dataset.t).toFixed(2)} s · wght per letter</em>`; };
   window.__revLoop = 12;
   window.__rev = (t) => { document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t * 1000; }); if (read) read.dataset.t = t; readout(); };
   if (q.has("t")) addEventListener("load", () => window.__rev(+q.get("t")));
@@ -89,8 +95,16 @@ SCRIPT = '''<script>
 </script>'''
 
 
+def css():
+    out = FIX_CSS
+    for k, v in [("REST", REST), ("DIP", DIP), ("WDTH", WDTH), ("CYCLE", CYCLE), ("LLAG", LETTER_LAG), ("KLAG", LAYER_LAG),
+                 ("HALF", round(DIP_S / 2 / CYCLE * 100, 3)), ("FULL", round(DIP_S / CYCLE * 100, 3))]:
+        out = out.replace(k, str(v))
+    return out
+
+
 def letters(word=WORD):
-    return "".join(f'<i style="--j:{j}">{ch}</i>' for j, ch in enumerate(word))
+    return "".join(f'<i style="--j:{j}"><s>{ch}</s><u>{ch}</u></i>' for j, ch in enumerate(word))
 
 
 def wm(extra=""):
@@ -117,7 +131,7 @@ def sub(html, old, new, count=1):
     return html.replace(old, new)
 
 
-def build(hero_c=122):
+def build():
     saved = {k: getattr(tp, k) for k in ("INK", "BED", "PLATE", "STEEL", "RULE", "HOT", "POSITION", "thumb")}
     tp.INK, tp.BED, tp.PLATE, tp.STEEL, tp.RULE, tp.HOT, tp.POSITION, tp.thumb = INK, BED, PAPER, GREY, RULE, LIME, POSITION, thumb
     try:
@@ -129,7 +143,7 @@ def build(hero_c=122):
         h = h.replace(a, b)
     assert "255,77,0" in h
     h = h.replace("rgba(255,77,0,.2)", LIME).replace("rgba(255,77,0,.55)", INK)
-    h = sub(h, "\n</style>", FIX_CSS.replace("HEROC", str(hero_c)) + "\n</style>")
+    h = sub(h, "\n</style>", css() + "\n</style>")
     h = sub(h, "</body>", SCRIPT + "\n</body>")
     h = sub(h, "<title>Revision, treatment A: Toolpath</title>", "<title>Revision: Toolpath in lime</title>")
 
@@ -158,10 +172,10 @@ def build(hero_c=122):
         ("Mark a moment on any live build. An iterator reads it over MCP and lays down the next draft. You look at it and say keep, or revise again.",
          "Revision puts a marking tool on any live build: web, iOS, macOS or Android. A coding agent, the iterator, reads each revision over MCP and lays down the next draft. Whoever made the revision looks at it and says keep, or revise again."),
         ("<div><span>Checked</span>A. LOVELACE</div>", "<div><span>Marked</span>A. LOVELACE</div>"),
-        ('<div class="full"><span>Finish</span>', '<div class="full"><span>Tolerance</span>WDTH %d ±1.5</div>\n        <div class="full"><span>Finish</span>' % hero_c),
+        ('<div class="full"><span>Finish</span>', '<div class="full"><span>Pass</span>WGHT %d › %d › %d · EVERY %d S</div>\n        <div class="full"><span>Finish</span>' % (REST, DIP, REST, CYCLE)),
         ("The draft number sits beside it in a box, as a revision block sits on a circuit board.",
-         "The draft number sits beside it in a box, as a revision block sits on a circuit board. The letters are held to a width with a tolerance, and they use it: see Tolerance, under Motion."),
-        ("Wordmark · Archivo Extra Bold, width 125 · live draft block", "Wordmark · Archivo Extra Bold, width 122 ±2 · live draft block"),
+         "The draft number sits beside it in a box, as a revision block sits on a circuit board. Every six seconds a pulse crosses the word and each letter thins from Black to SemiBold and back: see Pass, under Motion."),
+        ("Wordmark · Archivo Extra Bold, width 125 · live draft block", "Wordmark · Archivo Black, width 122 · live draft block"),
         ("One hot colour. Everything else has cooled.", "One live colour. The rest has set."),
         ("<b>Graphite</b>#0B0D12<br>text, cooled layers, Keep", "<b>Ink</b>#0B0D12<br>text, set layers, Keep"),
         ("<b>Plate</b>#FFFFFF<br>panels", "<b>Paper</b>#FFFFFF<br>panels"),
@@ -181,12 +195,15 @@ def build(hero_c=122):
     ]:
         h = sub(h, a, b)
 
+    band = DIP_S / LETTER_LAG
+    across = (len(WORD) - 1) * LETTER_LAG + DIP_S
     tol = f'''<div class="panel tolp">
-    <div>{wm()}<b class="n">Tolerance</b><p>No machine holds a dimension exactly, so a drawing says how far off is allowed. The wordmark is drawn at width 122 and wanders inside its tolerance. At a glance it is still. Watch it for three seconds and it is not.</p></div>
-    <div><dl><dt><b>amplitude</b></dt><dd>Width {hero_c} ±1.5 in the hero, 122 ±2 on a tile, 122 ±2.5 in the nav. Archivo's axis stops at 125.</dd>
-<dt><b>period</b></dt><dd>{PERIOD} s, sine, no pause. The word's length changes by about 4 px in 1,000.</dd>
-<dt><b>phase</b></dt><dd>Each letter runs {LETTER_LAG} s behind the one to its left, so one wave spans the eight letters. Each printed layer runs {LAYER_LAG} s behind the layer above it.</dd></dl>
-    <p class="cap">CSS only: font-variation-settings "wdth" animated per letter, delay set from --j (letter) and --k (layer) · holds at centre under prefers-reduced-motion · the R mark does not take part: its perimeter is fixed</p></div>
+    <div>{wm()}<b class="n">Pass</b><p>The head makes a pass over the word. Under it each letter thins from Black to SemiBold, then fills back to Black. Each letter keeps its place while it thins.</p></div>
+    <div><dl><dt><b>weight</b></dt><dd>Archivo wght {REST} at rest, {DIP} at the bottom of the dip. Width stays at {WDTH}.</dd>
+<dt><b>pulse</b></dt><dd>Each letter takes {DIP_S} s to dip and return, on a sine curve, {LETTER_LAG} s after the letter to its left. About {band - 1:g} letters are visibly thinner at any moment, and the pulse crosses the word in {across:g} s.</dd>
+<dt><b>cycle</b></dt><dd>One pass every {CYCLE} s. Between passes the word is still.</dd>
+<dt><b>layers</b></dt><dd>Each printed layer dips {LAYER_LAG} s after the layer above it, so the pulse reaches the bottom of the stack {LAYER_LAG * LAYERS:.2f} s after the face.</dd></dl>
+    <p class="cap">CSS only: font-variation-settings "wght" animated per letter, delay set from --j (letter) and --k (layer) · each letter sits in a box as wide as its Black form · holds at {REST} under prefers-reduced-motion · the R mark does not take part</p></div>
   </div>
 </section>
 
