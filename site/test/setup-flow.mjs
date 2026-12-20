@@ -48,13 +48,13 @@ try {
 
     await page.getByRole("button", { name: "Continue" }).click();
     assert.equal(await active(), "4");
-    await page.getByText("Waiting for the first report.").waitFor();
+    await page.getByText("Waiting for the first revision.").waitFor();
     await page.waitForTimeout(900);
     assert.equal(await page.locator("#received").isVisible(), false, "nothing received before a report is sent");
     await shot("step4-waiting");
-    await page.getByRole("button", { name: "Send a test report" }).click();
+    await page.getByRole("button", { name: "Send a test revision" }).click();
     await page.locator("#received").waitFor({ state: "visible" });
-    assert.equal((await page.locator("#received-title").textContent()).toLowerCase(), "first report received");
+    assert.equal((await page.locator("#received-title").textContent()).toLowerCase(), "first revision received");
     assert.equal(await page.locator("#r-number").textContent(), "#144");
     assert.match(await page.locator("#r-md").textContent(), /^---\nid: 11111111-/);
     await shot("step4-received");
@@ -67,11 +67,11 @@ try {
 
     await page.goto(`${base}/r/6f1c2a9e-3b7d-4c55-9a10-2e8f4d1b7c03?mock=1#st_mock`);
     await page.locator("#status-body").waitFor({ state: "visible" });
-    assert.equal(await page.locator("#s-fixed-h").textContent(), "Fixed in 2026-12-19.3");
+    assert.equal(await page.locator("#s-fixed-h").textContent(), "Draft 2026-12-19.3 is ready. Keep or revise again?");
     await page.screenshot({ path: path.join(out, `status-fixed-${name}-light.png`), fullPage: true });
-    await page.getByRole("button", { name: "Works now" }).click();
-    await page.getByText("You answered: works now.").waitFor();
-    assert.equal(await page.locator("#s-status").textContent(), "verified");
+    await page.getByRole("button", { name: "Keep", exact: true }).click();
+    await page.getByText("You answered: keep.").waitFor();
+    assert.equal(await page.locator("#s-status").textContent(), "kept");
     await page.screenshot({ path: path.join(out, `status-verified-${name}-light.png`), fullPage: true });
 
     await page.goto(`${base}/r/6f1c2a9e-3b7d-4c55-9a10-2e8f4d1b7c03`);

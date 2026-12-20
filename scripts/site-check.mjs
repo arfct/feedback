@@ -56,7 +56,7 @@ for (const [p, html] of pages) {
     check(!/^(https?:)?\/\//.test(src), `${p} loads ${src} from another host`);
   check(!/<script\b(?![^>]*\bsrc=)/.test(html), `${p} has an inline script`);
 }
-for (const file of ["site.css", "quantum.css", "site.js"]) {
+for (const file of ["site.css", "site.js"]) {
   const text = await (await get("/" + file)).text();
   check(!/@import|url\(\s*["']?(https?:)?\/\//.test(text), `/${file} loads from another host`);
   if (file === "site.js") check(!/\bimport\s*\(?["']https?:/.test(text), "/site.js imports from another host");
@@ -80,6 +80,18 @@ check((await get("/test/package.json")).status === 404, "/test/ is served");
 // The recorded copies match their sources.
 for (const [copy, source] of [["site/mock/schema.json", "schema/report.v2.schema.json"], ["site/mock/report-minimal.json", "fixtures/v2/report-minimal.json"]])
   check(readFileSync(path.join(root, copy), "utf8") === readFileSync(path.join(root, source), "utf8"), `${copy} differs from ${source}`);
+
+// The brand: every page carries the name, loads the wordmark font from this host, and none says "Feedback" as the product's name.
+for (const [p, html] of pages) {
+  if (p === "/llms.txt" || !html.includes("<html")) continue;
+  check(/<title>[^<]*Revision[^<]*<\/title>/.test(html), `${p} has no "Revision" in its title`);
+  check(html.includes('aria-label="Revision"'), `${p} has no wordmark`);
+  check(html.includes('<link rel="preload" href="/fonts/archivo-wdth.woff2"'), `${p} does not preload the wordmark font`);
+  check(!html.includes("quantum.css"), `${p} still loads quantum.css`);
+  check(!/Feedback is made by|: Feedback<\/title>/.test(html), `${p} still names the product Feedback`);
+}
+check((pages.get("/") ?? "").includes('<span class="vh">Revision</span>'), "the home wordmark has no text for assistive tech");
+for (const file of ["/fonts/archivo-wdth.woff2", "/fonts/martian-mono.woff2", "/favicon.svg", "/icon-180.png"]) check((await get(file)).status === 200, `${file} is not served`);
 
 // Copy rules: no em or en dashes on any page.
 for (const [p, html] of pages) check(!/[\u2013\u2014]/.test(html), `${p} has an em or en dash`);
