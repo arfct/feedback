@@ -1,5 +1,7 @@
-// The site's one module: copy buttons, the schema table on /docs, the setup
-// flow on /setup and the reporter status page at /r/<id>. No dependencies.
+// The site's one module: the wordmark on the home page, copy buttons, the schema
+// table on /docs, the setup flow on /setup and the author's page at /r/<id>.
+// No dependencies. Prose says revision, draft and author. Requests and fields keep
+// the relay's names: report, iteration, reporter.
 //
 // With ?mock=1 every relay call is answered from a recorded file in /mock/
 // (see mock/README.md), so the pages work before version 2 is deployed.
@@ -95,6 +97,136 @@ if (MOCK) {
 }
 
 
+// ---------------------------------------------------------------- / (home)
+
+// Pass on the hero wordmark. One number, the head position u in letters (0 is R, 7 is n),
+// sets every letter's weight and the tick on the line under the word. Idle: u crosses the
+// word once per 6 s cycle. Pointer or finger on the word: u follows it on a spring, and the
+// pass picks up from there when it leaves. With reduced motion the word rests at full weight
+// and only answers the pointer. Without script the CSS animation in site.css runs instead.
+// For recording only, with ?rec in the address: ?t=seconds paints one frame and stops,
+// ?cursor=x holds a pointer at client x, and window.__rev(t) steps the clock.
+function hero() {
+  const w = document.querySelector(".extrude .w"), line = document.querySelector(".path");
+  if (!w || !line) return;
+  const tick = line.querySelector(".tick");
+  const REC = params.has("rec");
+  const REST = 900, DIP = 600, WDTH = 122, CYCLE = 6, LAG = 0.25, KLAG = 0.02, HALF = 2, SPRING = 9;
+  const rows = [...w.querySelectorAll(".ly, .face, .top")].map((r) => ({ k: +r.style.getPropertyValue("--k") || 0, u: [...r.querySelectorAll("u")], last: [] }));
+  const boxes = [...w.querySelectorAll(".face i")], N = boxes.length, END = N - 1 + HALF;
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let cx = [], pitch = 1;
+  const measure = () => {
+    const o = line.getBoundingClientRect().left;
+    cx = boxes.map((b) => { const r = b.getBoundingClientRect(); return r.left + r.width / 2 - o; });
+    pitch = (cx[N - 1] - cx[0]) / (N - 1);
+  };
+  const xOf = (u) => {
+    if (u <= 0) return cx[0] + u * pitch;
+    if (u >= N - 1) return cx[N - 1] + (u - N + 1) * pitch;
+    const i = Math.floor(u);
+    return cx[i] + (u - i) * (cx[i + 1] - cx[i]);
+  };
+  const uOf = (x) => {
+    if (x <= cx[0]) return (x - cx[0]) / pitch;
+    if (x >= cx[N - 1]) return N - 1 + (x - cx[N - 1]) / pitch;
+    let i = 0;
+    while (x > cx[i + 1]) i++;
+    return i + (x - cx[i]) / (cx[i + 1] - cx[i]);
+  };
+  const idle = (tau) => Math.min(-HALF + (((tau % CYCLE) + CYCLE) % CYCLE) / LAG, END);
+
+  // T is the clock. tau is the idle clock, which runs at `rate` so the head can pick the pass back up from where the pointer left it.
+  let T = 0, tau = 0, rate = 1, mode = "idle", u = -HALF, v = 0, a = 1, cu = 0, hist = [];
+  const reset = (t) => {
+    T = tau = t; rate = 1; mode = "idle"; v = 0; a = still.matches ? 0 : 1; hist = [];
+    for (let s = 0.5; s >= 0; s -= 1 / 120) hist.push([t - s, idle(t - s), a]);
+    u = idle(t);
+  };
+  const enter = (x) => {
+    cu = Math.max(-0.5, Math.min(N - 0.5, uOf(x - line.getBoundingClientRect().left)));
+    if (mode === "cursor") return;
+    mode = "cursor";
+    if (still.matches) { if (a < 0.02) { u = cu; v = 0; } return; }
+    if (u <= -HALF || u >= END) { u = cu < (N - 1) / 2 ? -HALF : END; v = 0; } else v = rate / LAG;
+  };
+  const leave = () => {
+    if (mode !== "cursor") return;
+    mode = "idle"; tau = (u + HALF) * LAG; rate = Math.max(0, Math.min(1, v * LAG));
+  };
+  const step = (dt) => {
+    T += dt;
+    if (mode === "cursor") { v += (SPRING * SPRING * (cu - u) - 2 * SPRING * v) * dt; u += v * dt; }
+    else if (!still.matches) { rate = rate > 0.999 ? 1 : rate + (1 - rate) * (1 - Math.exp(-dt / 0.2)); tau += dt * rate; u = idle(tau); v = rate / LAG; }
+    if (still.matches) a += ((mode === "cursor" ? 1 : 0) - a) * (1 - Math.exp(-dt / 0.12)); else a = 1;
+    hist.push([T, u, a]);
+    while (hist.length > 2 && hist[1][0] < T - 0.5) hist.shift();
+  };
+  const at = (t) => {
+    let i = hist.length - 1;
+    while (i > 0 && hist[i - 1][0] >= t) i--;
+    const B = hist[i], A = hist[i - 1] || B;
+    const f = B[0] === A[0] ? 1 : Math.max(0, Math.min(1, (t - A[0]) / (B[0] - A[0])));
+    return [A[1] + (B[1] - A[1]) * f, A[2] + (B[2] - A[2]) * f];
+  };
+  const paint = () => {
+    for (const r of rows) {
+      const [hu, ha] = at(T - r.k * KLAG);
+      r.u.forEach((e, j) => {
+        const d = Math.abs(hu - j), dip = d < HALF ? 0.5 * (1 + Math.cos(Math.PI * d / HALF)) : 0;
+        const g = (REST - (REST - DIP) * ha * dip).toFixed(1);
+        if (r.last[j] !== g) { r.last[j] = g; e.style.fontVariationSettings = `"wght" ${g}, "wdth" ${WDTH}`; }
+      });
+    }
+    tick.style.transform = `translateX(${xOf(u).toFixed(2)}px)`;
+    tick.style.opacity = still.matches ? Math.max(a, 0) : 1;
+  };
+  const advance = (to) => { while (T < to - 1e-9) step(Math.min(1 / 120, to - T)); };
+
+  const near = (e) => {
+    const r = w.getBoundingClientRect(), l = line.getBoundingClientRect();
+    return e.clientX > r.left - 70 && e.clientX < r.right + 70 && e.clientY > r.top - 50 && e.clientY < l.bottom + 30;
+  };
+  let pressed = false;
+  const point = (e) => { if (e.pointerType === "touch" && !pressed) return; if (near(e)) enter(e.clientX); else leave(); };
+  addEventListener("pointermove", point);
+  addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") { pressed = true; point(e); } });
+  for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => { if (e.pointerType === "touch") { pressed = false; leave(); } });
+  document.documentElement.addEventListener("pointerleave", leave);
+  addEventListener("resize", measure);
+  still.addEventListener("change", () => reset(T));
+
+  let manual = false, lastT = null, running = false, then = 0;
+  const frame = (now) => {
+    if (manual || !running) return;
+    advance(T + Math.min(0.1, (now - then) / 1000));
+    then = now; paint(); requestAnimationFrame(frame);
+  };
+  const run = (on) => { if (on === running || manual) return; running = on; if (on) { then = performance.now(); requestAnimationFrame(frame); } };
+  if (REC) {
+    window.__revLoop = 2 * CYCLE;
+    window.__rev = (t) => {
+      manual = true;
+      if (lastT === null || t < lastT) { measure(); reset(t); if (params.has("cursor")) { reset(0); enter(+params.get("cursor")); advance(t); } } else advance(t);
+      lastT = t; paint();
+    };
+    window.__revHead = () => ({ u, x: xOf(u) + line.getBoundingClientRect().left, mode, weights: rows[rows.length - 2].last.map(Number) });
+  }
+  const start = () => {
+    w.classList.add("live"); line.classList.add("live"); measure();
+    if (REC && params.has("t")) return window.__rev(+params.get("t"));
+    reset(performance.now() / 1000);
+    if (REC && params.has("cursor")) enter(+params.get("cursor"));
+    paint();
+    // Run only while the word is on screen and the tab is visible.
+    let seen = true;
+    new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; run(seen && !document.hidden); }).observe(w);
+    document.addEventListener("visibilitychange", () => run(seen && !document.hidden));
+    run(true);
+  };
+  (document.fonts?.ready ?? Promise.resolve()).then(start);
+}
+
 // ---------------------------------------------------------------- /docs
 
 async function docs() {
@@ -189,7 +321,7 @@ const PLATFORMS = [
 function snippetFor(platform, product, key) {
   const swift = (extra) => ({
     label: "Package.swift, then the app's entry point",
-    note: `FeedbackKit is a Swift package in the relay's repo. ${extra} The key line is for version 2 of the kit, which is in development: today the kit sends without a key.`,
+    note: `FeedbackKit is a Swift package in the relay's repo. ${extra} The key line is for version 2 of the kit, which is not released. Today the kit sends without a key.`,
     code: `// Package.swift
 .package(url: "https://github.com/arfct/feedback", branch: "main"),
 // in the target:
@@ -214,7 +346,7 @@ Section { FeedbackButton() }`,
     case "macos": return swift("On macOS nothing opens the sheet by itself: call Feedback.present() from a menu item, or add the FeedbackButton row.");
     case "android": return {
       label: "app/build.gradle.kts, then the Application class",
-      note: "The library adds INTERNET and DETECT_SCREEN_CAPTURE, both granted at install. The key line is for version 2 of the kit, which is in development: today the kit sends without a key.",
+      note: "The library adds INTERNET and DETECT_SCREEN_CAPTURE, both granted at install. The key line is for version 2 of the kit, which is not released. Today the kit sends without a key.",
       code: `// app/build.gradle.kts
 dependencies {
     implementation("com.artifact.feedbackkit:feedbackkit")
@@ -231,7 +363,7 @@ FeedbackButton()`,
     };
     case "extension": return {
       label: "Steps",
-      note: "The extension is in development and has no build yet. It needs no snippet: it maps a tab to a product by the tab's origin.",
+      note: "The extension has no build yet. It needs no snippet: it maps a tab to a product by the tab's origin.",
       code: `1. Install the extension (no build yet, see /download).
 2. Open its options page and sign in with GitHub.
 3. Add the site's origin to "${product}" on the relay, under origins.
@@ -239,7 +371,7 @@ FeedbackButton()`,
     };
     case "macos-capture": return {
       label: "Steps",
-      note: "The macOS capture app is in development and has no build yet. It maps the front app to a product by bundle id.",
+      note: "The macOS capture app has no build yet. It maps the front app to a product by bundle id.",
       code: `1. Install the app (no build yet, see /download).
 2. Choose Sign in from its menu bar item.
 3. Add the app's bundle id to "${product}" on the relay, under surfaces.bundleIds.
@@ -247,15 +379,15 @@ FeedbackButton()`,
     };
     case "android-capture": return {
       label: "Steps",
-      note: "The Android capture app is in development and has no build yet.",
+      note: "The Android capture app has no build yet.",
       code: `1. Install the app (no build yet, see /download).
 2. Open it and sign in with GitHub.
-3. Take a screenshot, tap Share and choose Feedback.
+3. Take a screenshot, tap Share and choose the capture app.
 4. Pick "${product}", pin a comment and send.`,
     };
     default: return {
       label: "curl",
-      note: "POST /v2/reports is in development. The id is a UUID you generate: sending it again with the same content returns the first receipt.",
+      note: "POST /v2/reports is not deployed. The id is a UUID you generate. Sending it again with the same content returns the first receipt.",
       code: `curl ${RELAY}/v2/reports \\
   -H "X-Feedback-Key: ${key}" \\
   -H "Content-Type: application/json" \\
@@ -265,7 +397,7 @@ FeedbackButton()`,
     "product": "${product}",
     "createdAt": "'$(date -u +%Y-%m-%dT%H:%M:%SZ)'",
     "client": { "name": "curl", "version": "1", "kind": "api" },
-    "message": "A report with only a message."
+    "message": "A revision with only a message."
   }'`,
     };
   }
@@ -455,7 +587,7 @@ function setup() {
       }
       await sleep(MOCK ? 400 : POLL_MS);
     }
-    if (run === state.run) $("wait-text").textContent = "No report arrived in 10 minutes. Reload the page to wait again.";
+    if (run === state.run) $("wait-text").textContent = "No revision arrived in 10 minutes. Reload the page to wait again.";
   }
 
   $("send-test").addEventListener("click", async () => {
@@ -494,16 +626,16 @@ function setup() {
 
 // ---------------------------------------------------------------- /r/<id>
 
-const TRACK = [["new", "Received"], ["triaged", "Accepted"], ["claimed", "In progress"], ["fix_proposed", "Fix proposed"], ["fixed", "Fixed"], ["verified", "Verified"]];
+const TRACK = [["new", "Received"], ["triaged", "Accepted"], ["claimed", "In progress"], ["fix_proposed", "Change proposed"], ["fixed", "In a draft"], ["verified", "Kept"]];
 const EXPLAIN = {
-  new: "The report is stored. Nobody has looked at it yet.",
-  triaged: "The team accepted the report as work to do.",
+  new: "Your revision is stored. Nobody has looked at it yet.",
+  triaged: "The team accepted it as work to do.",
   claimed: "Someone is working on it.",
-  fix_proposed: "A fix is linked. It is not in a build yet.",
-  fixed: "A build contains the fix. Check it and answer below.",
-  verified: "You confirmed the fix works.",
+  fix_proposed: "A change is linked. It is not in a draft yet.",
+  fixed: "A draft contains the change. Open it and answer below.",
+  verified: "You kept the change.",
   declined: "The team decided not to do this.",
-  duplicate: "The same thing was already reported. It is tracked there.",
+  duplicate: "Someone already made this revision. It is tracked there.",
 };
 
 async function status() {
@@ -515,22 +647,22 @@ async function status() {
     $("status-error-text").textContent = text;
     show($("status-error"));
   };
-  if (!id) return fail("This link does not open a report", "The address has no report id. Open the whole link you were given.");
-  if (!token && !MOCK) return fail("This link is missing its key", "The part after # is the key to this report. Open the whole link you were given, including that part.");
+  if (!id) return fail("This link does not open a revision", "The address has no id. Open the whole link you were given.");
+  if (!token && !MOCK) return fail("This link is missing its key", "The part after # is the key to this revision. Open the whole link you were given, including that part.");
   const headers = { "X-Feedback-Status-Tokens": token };
   let report;
   try {
     report = await api("GET", `/v2/reports/${id}`, { headers });
   } catch (e) {
-    return fail("This report could not be loaded", e.status === 401 || e.status === 403 ? "The key in this link is not the key for this report." : e.message);
+    return fail("This revision could not be loaded", e.status === 401 || e.status === 403 ? "The key in this link is not the key for this revision." : e.message);
   }
   render(report);
 
   function render(r) {
     const envelope = r.envelope ?? {};
-    document.title = `#${r.number} ${r.status}: Feedback`;
+    document.title = `#${r.number} ${(TRACK.find(([s]) => s === r.status)?.[1] ?? r.status).toLowerCase()}: Revision`;
     $("s-product").textContent = `${r.product} #${r.number}`;
-    $("s-title").textContent = r.title ?? envelope.message ?? "Report";
+    $("s-title").textContent = r.title ?? envelope.message ?? "Revision";
     $("s-meta").textContent = "Sent " + new Date(r.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
     $("s-status").textContent = (TRACK.find(([s]) => s === r.status)?.[1] ?? r.status).toLowerCase();
     const at = TRACK.findIndex(([s]) => s === r.status);
@@ -540,8 +672,8 @@ async function status() {
     const fixed = r.status === "fixed" || r.status === "verified";
     show($("s-fixed"), fixed && !!r.fixedIn);
     if (fixed && r.fixedIn) {
-      $("s-fixed-h").textContent = "Fixed in " + r.fixedIn;
-      $("s-fixed-text").textContent = r.status === "verified" ? "You answered: works now." : "Does it work for you now?";
+      $("s-fixed-h").textContent = r.status === "verified" ? `Changed in draft ${r.fixedIn}` : `Draft ${r.fixedIn} is ready. Keep or revise again?`;
+      $("s-fixed-text").textContent = r.status === "verified" ? "You answered: keep." : "It contains a change for your revision. Open it, then answer.";
       const preview = r.previewUrl ?? (r.thread ?? []).findLast?.((e) => e.type === "link" && e.body?.kind === "preview")?.body?.url;
       if (preview && /^https?:\/\//.test(preview)) { $("s-preview").href = preview; show($("s-preview")); }
       show($("works"), r.status === "fixed");
@@ -559,7 +691,7 @@ async function status() {
     let text;
     if (e.type === "reply") text = b.text ?? "";
     else if (e.type === "link") text = /^https?:\/\//.test(b.url ?? "") ? h("a", { href: b.url, target: "_blank", rel: "noopener" }, `${String(b.kind ?? "link").replace("_", " ")}: ${b.url}`) : "";
-    else if (e.type === "verdict") text = b.verdict === "works" ? "Works now." : "Still broken. " + (b.note ?? "");
+    else if (e.type === "verdict") text = b.verdict === "works" ? "Keep." : "Revise again. " + (b.note ?? "");
     else text = `Status: ${(TRACK.find(([s]) => s === b.status)?.[1] ?? b.status ?? "").toLowerCase()}${b.fixedIn ? " in " + b.fixedIn : ""}`;
     return h("li", {}, h("span", { class: "who" }, who), text);
   }
@@ -583,6 +715,7 @@ async function status() {
   $("broken-send").addEventListener("click", () => verdict("broken", $("s-note-text").value.trim()));
 }
 
+if (page === "home") hero();
 if (page === "docs") docs();
 if (page === "setup") setup();
 if (page === "status") status();

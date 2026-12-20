@@ -3,122 +3,107 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Feedback: point at what is wrong, get an issue with the full context</title>
-<meta name="description" content="A feedback sheet for web, iOS, macOS and Android apps and a relay that files each report as a GitHub issue with the screenshot, pinned comments, route, build and device.">
-<meta name="color-scheme" content="light dark">
+<title>Revision: design is never done</title>
+<meta name="description" content="Revision lets anyone mark what should change on a running build of a web, iOS, macOS or Android app. Each revision is filed as a GitHub issue with its screenshot, route, build and device.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#0B0D12">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/quantum.css">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preload" href="/fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
 <script type="module" src="/site.js"></script>
 </head>
-<body>
+<body data-page="home">
 <a class="skip" href="#main">Skip to content</a>
 <header class="bar"><div class="wrap">
-<a class="mark" href="/"><svg viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="var(--primary-fill)"/><circle cx="14" cy="14" r="7" fill="none" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="2.5" fill="#fff"/></svg><span>Feedback</span></a>
+<a class="mark tol" href="/" aria-label="Revision"><span aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span></a>
 <nav aria-label="Site"><a href="/setup">Setup</a><a href="/docs">Docs</a><a href="/agents">Agents</a><a href="/download">Download</a></nav>
 </div></header>
 <main id="main">
-<section class="hero"><div class="wrap">
-<span class="overline">Feedback by Artifact</span>
-<h1 class="h3">Point at what is wrong. An issue with the full context arrives.</h1>
-<p class="sub">Feedback is a sheet for web, iOS, macOS and Android apps and a relay on Cloudflare Workers. A person takes a screenshot, pins numbered comments to it and sends. The relay files a GitHub issue with the picture, the comments, the route, the build and the device.</p>
-<div class="actions"><a class="btn btn--accent btn--large" href="/setup">Set up a product</a><a class="btn btn--outlined btn--large" href="/docs">Read the docs</a></div>
-<figure class="hero-shot"><img src="/img/sheet-desktop.png" width="2560" height="1600" alt="The feedback sheet open over a sample projects page. Two numbered pins sit on the screenshot: one on the New project button, one on a Blocked label. The comments are listed on the right above a Save review button."></figure>
+<div class="wrap"><section class="hero" aria-labelledby="word">
+<p class="label"><span>By Artifact</span></p>
+<h1 class="extrude" id="word"><span class="vh">Revision</span><span class="w tol" aria-hidden="true">
+<!-- hero:start -->
+<span class="ly g" style="--k:14"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="ly" style="--k:13"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="ly g" style="--k:12"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="ly" style="--k:11"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="ly g" style="--k:10"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="ly" style="--k:9"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="ly g" style="--k:8"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="ly" style="--k:7"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="ly g" style="--k:6"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="ly" style="--k:5"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="ly g" style="--k:4"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="ly" style="--k:3"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="ly g" style="--k:2"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="ly" style="--k:1"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="face"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<span class="top"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span>
+<b class="noz"></b>
+<!-- hero:end -->
+</span></h1>
+<div class="path" aria-hidden="true"><i class="tick"></i></div>
+<p class="tagline">Design is never done.</p>
+<p class="pos">Mark up draft 15. Get draft 16.</p>
+<p class="what">Mark what should change on a running build of your app. Today each revision is filed as a GitHub issue with its screenshot, route, build and device. The iterator, a coding agent that ships the next draft, is in development.</p>
+<div class="actions"><a class="btn btn--contained btn--large" href="/setup">Set up a product</a><a class="btn btn--outlined btn--large" href="/docs">Read the docs</a></div>
+<div class="strata" aria-hidden="true"><div style="height:29px">01</div><div style="height:36px">02</div><div style="height:43px">03</div><div style="height:50px">04</div><div style="height:57px">05</div><div style="height:64px">06</div><div style="height:71px">07</div><div style="height:78px">08</div><div style="height:85px">09</div><div style="height:92px">10</div><div style="height:99px">11</div><div style="height:106px">12</div><div style="height:113px">13</div><div style="height:120px">14</div><div style="height:127px" class="cur">15</div><div style="height:134px" class="nxt">16</div></div>
+</section></div>
+
+<section class="section" id="loop"><div class="wrap">
+<h2 class="label">The loop</h2>
+<figure>
+<div class="stage" role="img" aria-label="A drawing of an invented app at draft 15 with three revisions marked on it: 15.1 on a table cell that reads 1/30, with the comment: The sign is wrong. B7 should be minus 1/30. Beside it, a prompt: Draft 16 is ready. Keep or revise again? The cell now reads minus 1/30. Two buttons: Keep, and Revise again.">
+<div class="surface" aria-hidden="true">
+<div class="chrome"><i></i><i></i><i></i><span>engine.example/notes/g</span></div>
+<div class="app">
+<h4><span class="tgt">Note G · Numbers of Bernoulli<i class="ring"></i><b class="tag" style="left:auto; right:-10px"><i>R</i> 15.3</b></span></h4>
+<div class="who">Analytical Engine · draft 15</div>
+<table>
+<tr><th>Index</th><th class="x">Operation cards</th><th class="r">Result</th><th class="x">Status</th></tr>
+<tr><td>B1</td><td class="x">3</td><td class="r">1/6</td><td class="x">Printed</td></tr>
+<tr><td>B3</td><td class="x">9</td><td class="r">−1/30</td><td class="x">Printed</td></tr>
+<tr><td>B5</td><td class="x">17</td><td class="r">1/42</td><td class="x">Printed</td></tr>
+<tr><td>B7</td><td class="x">25</td><td class="r"><span class="tgt">1/30<i class="ring"></i><b class="tag" style="left:calc(100% + 18px); top:3px"><i>R</i> 15.1</b><span class="bub"><small>15.1 · A. Lovelace · td.result</small>The sign is wrong. B7 should be −1/30.</span></span></td><td class="x">Printed</td></tr>
+</table>
+<span class="run tgt">Run the cards<i class="ring"></i><b class="tag"><i>R</i> 15.2</b></span>
+</div>
+<div class="ov"></div>
+<div class="tools"><span class="on">Mark</span><span class="send">Send 3 revisions</span></div>
+</div>
+<div class="panel prompt" aria-hidden="true">
+<header>D16 · ready</header>
+<div class="in">
+<h3>Draft 16 is ready. Keep or revise again?</h3>
+<p>You made revision 15.1 on draft 15: "The sign is wrong. B7 should be −1/30."</p>
+<div class="ba"><div><small>DRAFT 15</small>1/30</div><div class="to"><small>DRAFT 16</small>−1/30</div></div>
+<div class="acts"><span class="btn btn--contained">Keep</span><span class="btn btn--again">Revise again</span></div>
+</div>
+</div>
+</div>
+<figcaption class="body2 fig-note">A drawing, on an invented app. Ada Lovelace makes three revisions on draft 15. The iterator changes the sign of B7, and draft 16 asks her whether to keep it. Marking and sending work today. The iterator and the prompt are in development.</figcaption>
+</figure>
 </div></section>
 
-<section class="section after-hero"><div class="wrap">
-<p class="caption">The web sheet from <code>npm run demo</code>, over the repo's sample app.</p>
-<div class="grid grid--3" style="margin-top: var(--space-32)">
-<article class="card"><div class="top"><span class="step-n">1</span><span class="chip chip--live">Available</span></div><h3>Point</h3><p>The sheet captures the screen the person is on. They tap a spot or drag across an area and type a comment. Up to 5 screenshots and 20 comments go in one report. Pen, box and redaction are drawn into the picture before it leaves the device.</p></article>
-<article class="card"><div class="top"><span class="step-n">2</span><span class="chip chip--live">Available</span></div><h3>An issue arrives</h3><p>The relay files a GitHub issue in the product's repo: the message, each screenshot, the numbered comments with their positions, and a details table with version, build, platform, device, locale and route. A signed-in sender files it under their own name.</p></article>
-<article class="card"><div class="top"><span class="step-n">3</span><span class="chip chip--dev">In development</span></div><h3>An agent picks it up</h3><p>Version 2 stores every report and serves it as Markdown and over MCP. A coding agent lists new reports, claims one, reads the selector under each pin and any console errors, replies in the thread and links its pull request.</p></article>
+<section class="section" id="today"><div class="wrap">
+<h2 class="label">What works today</h2>
+<div class="today">
+<div class="panel"><span class="chip chip--live">Available</span>
+<ul>
+<li><b>Web widget.</b> One script tag and one element. The sheet captures the page, and the author pins numbered comments to the picture. <a href="/setup#step=3&platform=web">Set up</a></li>
+<li><b>iOS and macOS kit.</b> FeedbackKit, a Swift package. On iOS the sheet opens after a screenshot. It needs no permissions. <a href="/setup#step=3&platform=ios">Set up</a></li>
+<li><b>Android kit.</b> A Kotlin library with a Compose sheet. It copies the app's own window. <a href="/setup#step=3&platform=android">Set up</a></li>
+<li><b>Relay.</b> One Cloudflare Worker. It files each revision as an issue in the product's GitHub repo, under the author's name when they are signed in. <a href="https://github.com/arfct/feedback/blob/main/deploy/README.md">Host your own</a></li>
+</ul></div>
+<div class="panel"><span class="chip chip--dev">In development</span>
+<ul>
+<li><b>Iterator.</b> The relay stores every revision and serves it to a coding agent over MCP and as Markdown, with the selector under each pin. <a href="/agents">Agents</a></li>
+<li><b>Keep or revise again.</b> When a draft contains a change, the author of the revision gets a link to that draft and the two answers. Revise again sends it back with their note.</li>
+<li><b>Capture clients.</b> A Chrome extension, a macOS menu bar app and an Android app mark surfaces that no kit is built into. <a href="/download">What each asks for</a></li>
+</ul></div>
 </div>
-</div></section>
-
-<section class="section" id="example"><div class="wrap">
-<span class="overline">One report, two readers</span>
-<h2 class="h4">The person sees a picture. The agent reads a file.</h2>
-<p class="sub lede">The report below is the one in the screenshot above. The right column is the same report in the Markdown format of <code>GET /v2/reports/&lt;id&gt;.md</code>: front matter, then annotations, errors, environment, attachments and thread, in that order. Sections with no data are left out: the sample page logged no errors, so this one has no Errors section. The values were written by hand from the screenshot. No relay served them.</p>
-<div class="pair">
-<figure><img class="shot" src="/img/sheet-desktop.png" width="2560" height="1600" loading="lazy" alt="The same feedback sheet: a screenshot of the Projects page with pin 1 on the New project button and pin 2 on the Blocked label."><figcaption class="caption">As the person sees it: two pins on a screenshot, two comments.</figcaption></figure>
-<figure><div class="code"><div class="label"><span>report.md <span class="chip chip--dev">In development</span></span><button class="btn" type="button" data-copy>Copy</button></div><pre><code><span class="tok-dim">---</span>
-<span class="tok-key">id</span>: 6f1c2a9e-3b7d-4c55-9a10-2e8f4d1b7c03
-<span class="tok-key">product</span>: orbit
-<span class="tok-key">number</span>: 143
-<span class="tok-key">status</span>: new
-<span class="tok-key">kind</span>: bug
-<span class="tok-key">repo</span>: example/orbit
-<span class="tok-key">sha</span>: "5264906"
-<span class="tok-key">iteration</span>: 2026-12-19.2
-<span class="tok-key">route</span>: /
-<span class="tok-key">url</span>: https://orbit.example/
-<span class="tok-key">reporter</span>: ada-lovelace
-<span class="tok-key">created</span>: 2026-12-19T17:04:11Z
-<span class="tok-dim">---</span>
-<span class="tok-head"># Nothing happens when I click this.</span>
-
-<span class="tok-head">## Annotations</span>
-1. On shot-1 at (0.8420, 0.2220): "Nothing happens when I click this."
-   - selector: `main &gt; div.row &gt; button.cta`
-   - role: button, name: "New project"
-2. On shot-1 at (0.6720, 0.4000): "Blocked since when? Show the date."
-   - selector: `main section.card:nth-of-type(3) &gt; span.tag`
-   - text: "Blocked"
-
-<span class="tok-head">## Environment</span>
-web, Chrome 143 on macOS, 1280x800 @2x, en-US, light
-
-<span class="tok-head">## Attachments</span>
-- shot-1 (screenshot, image/png, 2560x1600): /v2/reports/6f1c2a9e-3b7d-4c55-9a10-2e8f4d1b7c03/attachments/shot-1
-
-<span class="tok-head">## Thread</span>
-(empty)
-</code></pre></div><figcaption class="caption">As the agent reads it. Each pin carries what it points at: a selector, a role, a name. The version 2 envelope and this format are specified. The endpoint is in development.</figcaption></figure>
-</div>
-</div></section>
-
-<section class="section" id="clients"><div class="wrap">
-<span class="overline">Clients</span>
-<h2 class="h4">In the app, or over any app.</h2>
-<p class="sub lede">Three kits are built into the product they report on. Three capture clients, in development, report on whatever is on screen and require a signed-in GitHub login that can read the product's repo.</p>
-<div class="grid grid--3 grid--wide">
-<article class="card"><div class="top"><h3>Web widget</h3><span class="chip chip--live">Available</span></div><p>One script tag and one element. The relay serves the bundle at <code>/v1/feedback.js</code>. A persistent workspace element keeps comments on the Worker until a reviewer chooses which become issues.</p><div class="foot"><a href="/setup#step=3&platform=web">Set up</a><a href="https://github.com/arfct/feedback#readme">Readme</a></div></article>
-<article class="card"><div class="top"><h3>iOS and macOS kit</h3><span class="chip chip--live">Available</span></div><p>FeedbackKit, a Swift package. On iOS the sheet opens after a screenshot. On macOS it opens from a menu item or a settings row. It needs no permissions and no Info.plist keys.</p><div class="foot"><a href="/setup#step=3&platform=ios">Set up</a><a href="https://github.com/arfct/feedback/tree/main/apple">Readme</a></div></article>
-<article class="card"><div class="top"><h3>Android kit</h3><span class="chip chip--live">Available</span></div><p>A Kotlin library with a Compose sheet. It copies the app’s own window with PixelCopy and adds two install-time permissions: INTERNET and DETECT_SCREEN_CAPTURE.</p><div class="foot"><a href="/setup#step=3&platform=android">Set up</a><a href="https://github.com/arfct/feedback/tree/main/android">Readme</a></div></article>
-<article class="card"><div class="top"><h3>Browser extension</h3><span class="chip chip--dev">In development</span></div><p>Chrome, Manifest V3. Captures the visible tab, records the element under each pin, and records console errors only on sites where the reporter turns that on.</p><div class="foot"><a href="/download#extension">Permissions</a></div></article>
-<article class="card"><div class="top"><h3>macOS capture app</h3><span class="chip chip--dev">In development</span></div><p>A menu bar app. Captures a window, a region or a screen with ScreenCaptureKit and names the front app in the report. It asks for Screen Recording and nothing else.</p><div class="foot"><a href="/download#macos">Permissions</a></div></article>
-<article class="card"><div class="top"><h3>Android capture app</h3><span class="chip chip--dev">In development</span></div><p>A share target for the system screenshot, and a Quick Settings tile that takes one frame after the system consent dialog. No accessibility service.</p><div class="foot"><a href="/download#android">Permissions</a></div></article>
-</div>
-</div></section>
-
-<section class="section" id="agents"><div class="wrap">
-<span class="overline">Agents <span class="chip chip--dev">In development</span></span>
-<h2 class="h4">The store is the queue.</h2>
-<p class="sub lede">The relay answers MCP at <code>POST /mcp</code> with a GitHub token that has push access to the product's repo. A claim is a lease of 30 minutes by default, so a stopped agent does not hold a report.</p>
-<div class="grid grid--2">
-<div><div class="code"><div class="label"><span>An agent session</span><button class="btn" type="button" data-copy>Copy</button></div><pre><code>list_reports  { product: "orbit", status: "new" }
-claim_report  { id: "6f1c2a9e…" }
-get_report    { id: "6f1c2a9e…" }
-reply         { id: "6f1c2a9e…", text: "The button had no click handler. Added in the linked pull request." }
-link          { id: "6f1c2a9e…", kind: "pull_request", url: "https://github.com/example/orbit/pull/212" }
-set_status    { id: "6f1c2a9e…", status: "fix_proposed" }</code></pre></div></div>
-<div class="grid">
-<article class="card card--outlined"><h3>What an agent may do alone</h3><p>Triage, mark duplicates, claim, reply, link and set <code>fix_proposed</code>. A report becomes <code>fixed</code> when a person sets it or when a build registered by CI contains the fix. The reporter is told on <code>fixed</code>, so an agent alone cannot message a reporter.</p></article>
-<article class="card card--outlined"><h3>The loop back to the reporter</h3><p>A fixed report shows “Fixed in” with the build's name and preview link, and two buttons: Works now, and Still broken. The first moves the report to <code>verified</code>. The second sends it back to <code>triaged</code> with the reporter's note.</p><div class="foot"><a href="/agents">Connect an agent</a></div></article>
-</div>
-</div>
-</div></section>
-
-<section class="section" id="self-host"><div class="wrap">
-<span class="overline">Self-hosting <span class="chip chip--live">Available</span></span>
-<h2 class="h4">One Worker on your own domain.</h2>
-<p class="sub lede">The relay is one Cloudflare Worker with a D1 database and an R2 bucket. One relay serves several products. The full guide is <a href="https://github.com/arfct/feedback/blob/main/deploy/README.md">deploy/README.md</a>.</p>
-<div class="grid grid--3">
-<article class="card"><span class="step-n">1</span><h3>Create the credentials</h3><p>A Cloudflare API token for the account and zone, a GitHub OAuth App whose callback is <code>https://&lt;relay-host&gt;/auth/callback</code>, and a fine-grained GitHub token with Issues read and write on the product repos.</p></article>
-<article class="card"><span class="step-n">2</span><h3>Write the manifest</h3><p>A JSON file with the Worker name, the hostname and one entry per product: its GitHub repo and the origins allowed to send. <code>npm run config:generate</code> turns it into a Wrangler config.</p></article>
-<article class="card"><span class="step-n">3</span><h3>Deploy and check</h3><p>Apply the D1 migrations, deploy with Wrangler, set the two secrets and read <code>/v1/health</code>. Cloudflare creates the DNS record and the certificate when the custom domain attaches.</p></article>
-</div>
-<div class="actions" style="margin-top: var(--space-32)"><a class="btn btn--contained btn--large" href="/setup">Set up a product</a><a class="btn btn--outlined btn--large" href="https://github.com/arfct/feedback">Source on GitHub</a></div>
+<figure class="shot-fig"><img src="/img/sheet-desktop.png" width="2560" height="1600" loading="lazy" alt="The web sheet open over a sample projects page. Two numbered pins sit on the screenshot: one on the New project button, one on a Blocked label. The comments are listed on the right above a Save review button."><figcaption class="caption">The web sheet as it ships today, from <code>npm run demo</code> over the repo's sample app. It does not use the Revision look yet.</figcaption></figure>
 </div></section>
 </main>
 <footer class="footer"><div class="wrap">
@@ -126,7 +111,7 @@ set_status    { id: "6f1c2a9e…", status: "fix_proposed" }</code></pre></div></
 <a href="/support">Support</a>
 <a href="/llms.txt">llms.txt</a>
 <a href="https://github.com/arfct/feedback">GitHub</a>
-<span class="end">Feedback is made by Artifact.</span>
+<span class="end">Revision is made by Artifact. Design is never done.</span>
 </div></footer>
 </body>
 </html>
