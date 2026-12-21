@@ -111,7 +111,8 @@ function hero() {
   if (!w || !line) return;
   const tick = line.querySelector(".tick");
   const REC = params.has("rec");
-  const REST = 900, DIP = 600, WDTH = 122, CYCLE = 6, LAG = 0.25, KLAG = 0.02, HALF = 2, SPRING = 9;
+  let REST = 900, DIP = 600, WDTH = 122, PASS = true;
+  const CYCLE = 6, LAG = 0.25, KLAG = 0.02, HALF = 2, SPRING = 9;
   const rows = [...w.querySelectorAll(".ly, .face, .top")].map((r) => ({ k: +r.style.getPropertyValue("--k") || 0, u: [...r.querySelectorAll("u")], last: [] }));
   const boxes = [...w.querySelectorAll(".face i")], N = boxes.length, END = N - 1 + HALF;
   const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -174,8 +175,8 @@ function hero() {
       const [hu, ha] = at(T - r.k * KLAG);
       r.u.forEach((e, j) => {
         const d = Math.abs(hu - j), dip = d < HALF ? 0.5 * (1 + Math.cos(Math.PI * d / HALF)) : 0;
-        const g = (REST - (REST - DIP) * ha * dip).toFixed(1);
-        if (r.last[j] !== g) { r.last[j] = g; e.style.fontVariationSettings = `"wght" ${g}, "wdth" ${WDTH}`; }
+        const g = PASS ? (REST - (REST - DIP) * ha * dip).toFixed(1) : "";
+        if (r.last[j] !== g) { r.last[j] = g; e.style.fontVariationSettings = g ? `"wght" ${g}, "wdth" ${WDTH}` : ""; }
       });
     }
     tick.style.transform = `translateX(${xOf(u).toFixed(2)}px)`;
@@ -194,6 +195,13 @@ function hero() {
   for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => { if (e.pointerType === "touch") { pressed = false; leave(); } });
   document.documentElement.addEventListener("pointerleave", leave);
   addEventListener("resize", measure);
+  // An earlier draft sets its own wordmark: its weights, or no pass at all. See drafts().
+  addEventListener("revision:draft", (e) => {
+    ({ rest: REST, dip: DIP, wdth: WDTH, pass: PASS } = e.detail);
+    for (const r of rows) r.last = [];
+    measure();
+    if (hist.length) paint();
+  });
   still.addEventListener("change", () => reset(T));
 
   let manual = false, lastT = null, running = false, then = 0;
@@ -225,6 +233,72 @@ function hero() {
     run(true);
   };
   (document.fonts?.ready ?? Promise.resolve()).then(start);
+}
+
+// The home page keeps its 15 earlier drafts. Moving the pointer, or a pressed finger, along the
+// hero word picks one by position: the left end is draft 1 and the right end is draft 16, the
+// page as written. A draft is a data-draft attribute on <html> (styles: "Drafts" in site.css)
+// and the copy below. On leaving, the page steps forward to draft 16 again. ?draft=n holds one.
+function drafts() {
+  const root = document.documentElement, w = document.querySelector(".extrude .w"), line = document.querySelector(".path");
+  if (!w || !line) return;
+  const FINAL = 16, STEP = 80;
+  const q = (s) => document.querySelector(s);
+  const slot = { tagline: q(".hero .tagline"), pos: q(".hero .pos"), what: q(".hero .what"), first: q(".hero .actions a"), second: q(".hero .actions a + a"), by: q(".hero .label span"), n: q(".hero .label .n") };
+  const last = Object.fromEntries(Object.entries(slot).map(([k, e]) => [k, e.textContent]));
+  const letters = [...document.querySelectorAll(".tol i")], strata = [...document.querySelectorAll(".strata div")];
+  const filed = "Mark what should change on a running build of your app. Each revision is filed as a GitHub issue with its screenshot, route, build and device.";
+  const copy = (n) => ({
+    name: n < 4 ? "Feedback" : "Revision",
+    by: n < 3 ? "arfct/feedback" : last.by,
+    tagline: n === 1 ? "A feedback widget." : n < 4 ? "Feedback for every build." : n < 6 ? "Every build is a draft." : n < 9 ? "Software is always a draft." : last.tagline,
+    pos: n < 10 ? "" : n < 13 ? `Point at what should change on draft ${n - 1}. See it changed in draft ${n}.` : `Mark up draft ${n - 1}. Get draft ${n}.`,
+    what: n === 1 ? "Add one script tag. People send notes. Each note becomes a GitHub issue."
+      : n < 4 ? "A widget for web, iOS, macOS and Android apps. Each report is filed as a GitHub issue with its screenshot."
+      : n < 10 ? filed : n < 14 ? `${filed} A coding agent that ships the next draft is in development.` : last.what,
+    first: n === 1 ? "Setup" : n < 4 ? "Get started" : last.first,
+    second: n === 1 ? "Docs" : n < 14 ? "Documentation" : last.second,
+    n: `Draft ${n} of ${FINAL}`,
+  });
+  // The wordmark as each draft set it. Before draft 12 it has no pass.
+  const word = (n) => ({ pass: n >= 12, rest: n === 5 ? 700 : 900, dip: n === 5 ? 500 : 600, wdth: n === 5 ? 100 : 122 });
+  let cur = FINAL, timer = 0;
+  const apply = (n) => {
+    if (n === cur) return;
+    cur = n;
+    if (n === FINAL) delete root.dataset.draft; else root.dataset.draft = n;
+    const c = copy(n);
+    for (const k of Object.keys(slot)) slot[k].textContent = c[k];
+    slot.pos.hidden = !c.pos;
+    for (const i of letters) { const ch = c.name[+i.style.getPropertyValue("--j")]; for (const e of i.children) e.textContent = ch; }
+    strata.forEach((d, i) => { d.className = i + 1 > n ? "fut" : i + 1 === n ? "nxt" : i + 2 === n ? "cur" : ""; });
+    root.style.setProperty("--noz", `"DRAFT ${n} · 63% LAID"`);
+    dispatchEvent(new CustomEvent("revision:draft", { detail: word(n) }));
+  };
+  const hold = +params.get("draft");
+  if (hold >= 1 && hold <= FINAL) return apply(Math.floor(hold));
+
+  const pick = (x) => { const r = line.getBoundingClientRect(); return Math.max(1, Math.min(FINAL, 1 + Math.floor(((x - r.left) / r.width) * FINAL))); };
+  const near = (e) => {
+    const r = line.getBoundingClientRect(), top = w.getBoundingClientRect().top;
+    return e.clientX > r.left - 24 && e.clientX < r.right + 24 && e.clientY > top - 50 && e.clientY < r.bottom + 30;
+  };
+  const leave = () => {
+    if (cur === FINAL || timer) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return apply(FINAL);
+    timer = setInterval(() => { apply(cur + 1); if (cur === FINAL) { clearInterval(timer); timer = 0; } }, STEP);
+  };
+  let pressed = false;
+  const point = (e) => {
+    if (e.pointerType === "touch" && !pressed) return;
+    if (!near(e)) return leave();
+    clearInterval(timer); timer = 0;
+    apply(pick(e.clientX));
+  };
+  addEventListener("pointermove", point);
+  addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") { pressed = true; point(e); } });
+  for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => { if (e.pointerType === "touch") { pressed = false; leave(); } });
+  root.addEventListener("pointerleave", leave);
 }
 
 // ---------------------------------------------------------------- /docs
@@ -715,7 +789,7 @@ async function status() {
   $("broken-send").addEventListener("click", () => verdict("broken", $("s-note-text").value.trim()));
 }
 
-if (page === "home") hero();
+if (page === "home") { hero(); drafts(); }
 if (page === "docs") docs();
 if (page === "setup") setup();
 if (page === "status") status();

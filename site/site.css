@@ -57,15 +57,15 @@ strong { font-weight: 700; }
 /* Pass, the pulse in the wordmark: each letter dips from wght 900 to 600 and back, one letter after the next,
    each extrusion layer after the one above. A letter is a box the width of its 900 form (the hidden s) with the
    moving copy (u) centred in it, so no letter changes position. site.js takes over the hero word; the nav word stays CSS. */
-.tol { --j: 0; --k: 0; font-family: var(--sans); font-weight: 900; font-variation-settings: "wght" 900, "wdth" 122; }
+.tol { --j: 0; --k: 0; font-family: var(--sans); font-weight: 900; font-variation-settings: "wght" var(--wm, 900), "wdth" var(--wd, 122); }
 .tol i { font-style: normal; display: inline-block; position: relative; }
 .tol i s { visibility: hidden; text-decoration: none; }
 .tol i u { position: absolute; left: 50%; top: 0; transform: translateX(-50%); text-decoration: none;
   animation: pass 6s infinite; animation-delay: calc(var(--j) * 0.25s + var(--k) * 0.02s - 6s); }
 @keyframes pass {
-  0% { font-variation-settings: "wght" 900, "wdth" 122; animation-timing-function: cubic-bezier(.37,0,.63,1); }
-  8.333% { font-variation-settings: "wght" 600, "wdth" 122; animation-timing-function: cubic-bezier(.37,0,.63,1); }
-  16.667%, 100% { font-variation-settings: "wght" 900, "wdth" 122; } }
+  0% { font-variation-settings: "wght" var(--wm, 900), "wdth" var(--wd, 122); animation-timing-function: cubic-bezier(.37,0,.63,1); }
+  8.333% { font-variation-settings: "wght" var(--wdip, 600), "wdth" var(--wd, 122); animation-timing-function: cubic-bezier(.37,0,.63,1); }
+  16.667%, 100% { font-variation-settings: "wght" var(--wm, 900), "wdth" var(--wd, 122); } }
 .mark.tol i { margin-right: -.02em; }
 
 /* Hero. The word's size follows the viewport so it fits from 320 px up. Layer offsets and strokes are in em. */
@@ -82,7 +82,7 @@ strong { font-weight: 700; }
 .extrude .top { position: absolute; left: 0; top: 0; white-space: nowrap; color: var(--lime); clip-path: inset(-.06em 37% -.06em -.06em); }
 .extrude .noz { position: absolute; left: 63%; top: -.175em; bottom: .06em; width: max(1.5px, .0103em); background: var(--ink); }
 .extrude .noz::before { content: ""; position: absolute; left: 50%; top: 0; transform: translateX(-50%); border: max(5px, .05em) solid transparent; border-top: max(8px, .08em) solid var(--ink); border-bottom: 0; }
-.extrude .noz::after { content: "DRAFT 16 · 63% LAID"; position: absolute; left: 14px; top: -4px; font: 600 10.5px/1 var(--mono); font-stretch: 87.5%; letter-spacing: .08em; -webkit-text-stroke: 0; white-space: nowrap; background: var(--ink); color: var(--paper); padding: 5px 7px 4px; }
+.extrude .noz::after { content: var(--noz, "DRAFT 16 · 63% LAID"); position: absolute; left: 14px; top: -4px; font: 600 10.5px/1 var(--mono); font-stretch: 87.5%; letter-spacing: .08em; -webkit-text-stroke: 0; white-space: nowrap; background: var(--ink); color: var(--paper); padding: 5px 7px 4px; }
 @media (max-width: 719px) { .extrude { padding-top: 44px; } .extrude .noz { top: -30px; } .extrude .noz::after { left: auto; right: 10px; font-size: 9px; } }
 
 /* The line under the word: a rule with one tick, the head. site.js places the tick; without script it crosses on the same 6 s clock. */
@@ -339,3 +339,62 @@ strong { font-weight: 700; }
 .footer a { display: inline-flex; align-items: center; min-height: 32px; }
 .footer .end { margin-left: auto; color: var(--grey); }
 @media (max-width: 719px) { .footer .end { margin-left: 0; width: 100%; } }
+
+/* Drafts. The home page keeps its 15 earlier drafts, and site.js (drafts) shows one while the pointer is on the
+   hero word. Draft 16 is the page above with no data-draft attribute. The hero box, the word's size and the line
+   keep their geometry in every draft, so the pointer picks the same draft before and after a change.
+   1 Times. 2 Helvetica. 3 the blue look. 4 the name. 5 Archivo. 6 the wide 900 word. 7 the bed, square edges and
+   Martian Mono. 8 four layers, orange. 9 eight layers and the fill. 10 fourteen layers and the run of drafts.
+   11 lime, with no ink edge. 12 the lime rules, the line and the pass. 13 the nozzle label. 14 and 15 copy. */
+.label .hint { display: none; }
+@media (min-width: 720px) and (hover: hover) { .label .hint { display: inline; } }
+.strata .fut { visibility: hidden; }
+:root[data-draft="1"] { --sans: "Times New Roman", Times, serif; --mono: "Courier New", Courier, monospace; --ink: #000; --bed: #FFF; --rule: #999; --grey: #444; --text-2: #000; --lime: #FF0; --link: #00E; }
+:root:is([data-draft="2"],[data-draft="3"],[data-draft="4"]) { --sans: Helvetica, Arial, sans-serif; }
+:root:is([data-draft="2"],[data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"]) { --mono: Menlo, Consolas, monospace; }
+:root[data-draft="2"] { --ink: #222; --bed: #EEE; --rule: #BBB; --grey: #555; --text-2: #222; --lime: #FFEB3B; --link: #00E; }
+:root:is([data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"]) { --ink: #202124; --bed: #F8F9FA; --rule: #DADCE0; --grey: #5F6368; --text-2: #3C4043; --lime: #8AB4F8; --link: #1A73E8; --lift: 0 1px 2px rgba(60,64,67,.3), 0 1px 3px 1px rgba(60,64,67,.15); }
+:root[data-draft="5"] { --wm: 700; --wdip: 500; --wd: 100; }
+:root[data-draft="7"] { --lime: #8AB4F8; }
+:root:is([data-draft="8"],[data-draft="9"],[data-draft="10"]) { --lime: #FF5A1F; }
+
+:root:is([data-draft="1"],[data-draft="2"],[data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"]) body { background-image: none; }
+:root:is([data-draft="1"],[data-draft="2"],[data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"]) a { color: var(--link); }
+:root:is([data-draft="1"],[data-draft="2"]) .label { font-size: 13px; letter-spacing: 0; text-transform: none; }
+:root[data-draft="1"] body { font-size: 16px; }
+:root[data-draft="1"] :is(.bar, .hero) { background: none; }
+:root[data-draft="1"] .bar { border-bottom-color: var(--rule); }
+:root[data-draft="1"] .hero { border-color: transparent; }
+:root[data-draft="2"] :is(.hero, .panel, .surface) { border-color: var(--rule); }
+:root:is([data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"]) :is(.hero, .panel, .surface) { border-color: transparent; border-radius: 12px; box-shadow: var(--lift); }
+:root:is([data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"]) .bar { border-bottom-color: transparent; box-shadow: var(--lift); }
+:root:is([data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"]) .chip { border-radius: 4px; }
+
+/* The word. */
+:root:is([data-draft="1"],[data-draft="2"],[data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"]) .extrude .w { color: var(--ink); -webkit-text-stroke: 0; }
+:root:is([data-draft="1"],[data-draft="2"],[data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"],[data-draft="7"],[data-draft="8"]) .extrude :is(.top, .noz), :root:is([data-draft="1"],[data-draft="2"],[data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"],[data-draft="7"]) .extrude .ly, :root:is([data-draft="9"],[data-draft="10"],[data-draft="11"],[data-draft="12"]) .extrude .noz { display: none; }
+:root[data-draft="8"] .extrude .ly:nth-child(-n+10), :root[data-draft="9"] .extrude .ly:nth-child(-n+6) { display: none; }
+:root:is([data-draft="1"],[data-draft="2"],[data-draft="3"],[data-draft="4"]) :is(.tol, .tol i u) { font-variation-settings: normal; font-weight: 700; }
+:root[data-draft="3"] :is(.tol, .tol i u) { font-weight: 400; letter-spacing: -.03em; }
+:root:is([data-draft="3"],[data-draft="4"]) :is(.mark, .extrude .w) { color: var(--link); }
+:root:is([data-draft="1"],[data-draft="2"],[data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"],[data-draft="7"],[data-draft="8"],[data-draft="9"],[data-draft="10"],[data-draft="11"]) .tol i u { animation: none; }
+:root:is([data-draft="1"],[data-draft="2"],[data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"],[data-draft="7"],[data-draft="8"],[data-draft="9"],[data-draft="10"],[data-draft="11"]) .path { visibility: hidden; }
+
+/* Type and buttons. */
+:root:is([data-draft="1"],[data-draft="2"]) .hero .tagline { font-size: 32px; letter-spacing: 0; line-height: 1.2; }
+:root:is([data-draft="3"],[data-draft="4"]) .hero .tagline { font-size: clamp(28px, 4vw, 44px); font-weight: 400; letter-spacing: -.01em; line-height: 1.15; }
+:root:is([data-draft="5"],[data-draft="6"]) .hero .tagline { font-stretch: 100%; letter-spacing: -.02em; }
+:root:is([data-draft="7"],[data-draft="8"],[data-draft="9"],[data-draft="10"],[data-draft="11"],[data-draft="12"],[data-draft="13"],[data-draft="14"]) .hero .tagline { font-size: clamp(30px, 4vw, 48px); }
+:root[data-draft="1"] .btn { background: none; border: 0; min-height: 0; padding: 0 12px 0 0; font-size: 16px; font-weight: 400; color: var(--link); text-decoration: underline; box-shadow: none; }
+:root[data-draft="2"] .btn { background: #E0E0E0; border: 1px solid #999; border-radius: 3px; min-height: 32px; padding: 4px 12px; font-size: 14px; font-weight: 400; color: var(--ink); text-decoration: none; box-shadow: none; }
+:root:is([data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"]) .btn { border-radius: 4px; border-width: 1px; font-weight: 500; }
+:root:is([data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"]) .btn--contained { background: var(--link); border-color: var(--link); color: #FFF; }
+:root:is([data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"]) .btn--outlined { border-color: var(--rule); color: var(--link); }
+:root:is([data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"]) .btn:hover { box-shadow: var(--lift); }
+
+/* The run of drafts arrives in draft 10. Draft 11 is lime before its rules: no ink edge. */
+:root:is([data-draft="1"],[data-draft="2"],[data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"],[data-draft="7"],[data-draft="8"],[data-draft="9"]) .strata { display: none; }
+:root:is([data-draft="1"],[data-draft="2"],[data-draft="3"],[data-draft="4"],[data-draft="5"],[data-draft="6"],[data-draft="7"],[data-draft="8"],[data-draft="9"]) .hero { padding-bottom: var(--space-48); }
+:root[data-draft="11"] .strata .cur { box-shadow: none; }
+:root[data-draft="11"] .ring { border-color: var(--lime); box-shadow: 0 0 0 4px var(--lime); }
+:root[data-draft="11"] .btn--contained { background: var(--lime); border-color: var(--lime); color: var(--ink); }
