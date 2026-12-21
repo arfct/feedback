@@ -339,9 +339,10 @@ struct FeedbackEditView: View {
                 Button { collapse() } label: {
                     Image(systemName: "checkmark")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.feedbackNoteEdge)
                         .frame(width: 32, height: 32)
-                        .background(Circle().fill(Color.feedbackPin))
+                        .background(Circle().fill(Color.feedbackNote))
+                        .overlay(Circle().strokeBorder(Color.feedbackNoteEdge, lineWidth: 1.5))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Done")
@@ -349,7 +350,7 @@ struct FeedbackEditView: View {
         }
         .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 16).fill(Color.feedbackBackground))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.feedbackPin.opacity(0.5), lineWidth: 1))
+        .overlay(NoteOutline(cornerRadius: 16, weight: 2))
         .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
     }
 

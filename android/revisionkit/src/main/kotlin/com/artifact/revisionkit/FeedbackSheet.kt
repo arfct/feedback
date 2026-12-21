@@ -593,7 +593,7 @@ private fun ExpandedBubble(model: FeedbackSheetModel, index: Int, onDone: () -> 
             .fillMaxWidth()
             .shadow(12.dp, shape)
             .background(MaterialTheme.colorScheme.surface, shape)
-            .border(1.dp, FeedbackRed.copy(alpha = 0.5f), shape)
+            .noteOutline(16.dp)
             .padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -631,9 +631,9 @@ private fun ExpandedBubble(model: FeedbackSheetModel, index: Int, onDone: () -> 
                 }
             }
             Box(
-                Modifier.size(32.dp).background(FeedbackRed, CircleShape).clickable { onDone() }.semantics { contentDescription = "Done" },
+                Modifier.size(32.dp).background(FeedbackNote, CircleShape).border(1.5.dp, FeedbackNoteEdge, CircleShape).clickable { onDone() }.semantics { contentDescription = "Done" },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+            ) { Icon(Icons.Filled.Check, contentDescription = null, tint = FeedbackNoteEdge, modifier = Modifier.size(20.dp)) }
         }
     }
 }

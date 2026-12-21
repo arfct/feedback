@@ -13,9 +13,14 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
@@ -25,8 +30,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 
-/** The sheet's one colour: ink, pins, controls, the same red in light and dark mode. */
+/** The pen, the box and the controls, the same red in light and dark mode. */
 internal val FeedbackRed = Color(0xFFFF3B30)
+
+/**
+ * A comment's marker is Revision lime with an ink edge, as on the web sheet:
+ * lime alone has a contrast near 1.2 to 1 on white.
+ */
+internal val FeedbackNote = Color(0xFFC6FF00)
+internal val FeedbackNoteEdge = Color(0xFF0B0D12)
 
 internal object SheetColors {
     @Composable fun background() = if (isSystemInDarkTheme()) Color.Black else Color(0xFFF2F2F7)
@@ -48,6 +60,17 @@ internal fun FeedbackTheme(content: @Composable () -> Unit) {
         surface = if (dark) Color(0xFF1C1C1E) else Color.White,
     )
     MaterialTheme(colorScheme = scheme, content = content)
+}
+
+/** The open comment's outline: a lime line over a wider ink one, drawn over the content's edge. */
+internal fun Modifier.noteOutline(radius: Dp): Modifier = drawWithContent {
+    drawContent()
+    val inset = 2.dp.toPx()
+    val topLeft = Offset(inset, inset)
+    val inner = Size(size.width - inset * 2, size.height - inset * 2)
+    val corner = CornerRadius(radius.toPx() - inset)
+    drawRoundRect(FeedbackNoteEdge, topLeft, inner, corner, style = Stroke(4.dp.toPx()))
+    drawRoundRect(FeedbackNote, topLeft, inner, corner, style = Stroke(2.dp.toPx()))
 }
 
 /** A comment's number: a circle, or a pin with one square corner on its point. */
@@ -87,11 +110,11 @@ internal fun CommentBadge(
                 shadowElevation = 3.dp.toPx()
                 this.shape = shape
             }
-            .background(FeedbackRed, shape)
-            .border(max(1.5.dp, size / 12), Color.White, shape),
+            .background(FeedbackNote, shape)
+            .border(max(1.5.dp, size / 12), FeedbackNoteEdge, shape),
         contentAlignment = Alignment.Center,
     ) {
-        Text("$number", color = Color.White, fontSize = fontSize, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text("$number", color = FeedbackNoteEdge, fontSize = fontSize, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
