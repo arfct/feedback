@@ -339,9 +339,10 @@ struct FeedbackEditView: View {
                 Button { collapse() } label: {
                     Image(systemName: "checkmark")
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.feedbackOnAccent)
                         .frame(width: 32, height: 32)
-                        .background(Circle().fill(Color.feedbackPin))
+                        .background(Circle().fill(Color.feedbackAccent))
+                        .overlay(Circle().strokeBorder(Color.feedbackOnAccent, lineWidth: 1.5))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Done")
@@ -349,7 +350,7 @@ struct FeedbackEditView: View {
         }
         .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 16).fill(Color.feedbackBackground))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.feedbackPin.opacity(0.5), lineWidth: 1))
+        .overlay(NoteOutline(cornerRadius: 16, weight: 2))
         .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
     }
 
@@ -371,7 +372,8 @@ struct FeedbackEditView: View {
                 model.goToConfirm()
             }
             .buttonStyle(.glassProminent)
-            .tint(.feedbackPin)
+            .tint(.feedbackAccent)
+            .foregroundStyle(Color.feedbackOnAccent)
         }
         ToolbarItemGroup(placement: Self.toolsPlacement) {
             toolButton(.comment, symbol: "text.bubble", label: "Comment")
@@ -392,10 +394,19 @@ struct FeedbackEditView: View {
             model.draft.select(tool)
             editing = model.draft.focused != nil
         } label: {
-            Label(label, systemImage: symbol)
+            // A plain image, not a Label: the toolbar drops a Label's background, and the
+            // selected tool is the glyph on an accent disc.
+            Image(systemName: symbol)
+                .foregroundStyle(selected ? Color.feedbackOnAccent : Color.primary)
+                .frame(width: 36, height: 36)
+                .background {
+                    if selected {
+                        Circle().fill(Color.feedbackAccent)
+                            .overlay(Circle().strokeBorder(Color.feedbackOnAccent, lineWidth: 1.5))
+                    }
+                }
         }
-        .tint(selected ? Color.feedbackPin : nil)
-        .foregroundStyle(selected ? Color.feedbackPin : Color.primary)
+        .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -525,7 +536,8 @@ struct ScreenshotStrip: View {
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: 22, height: 22)
-                        .background(Circle().fill(Color.feedbackPin))
+                        // Removing is destructive: red, not the accent.
+                        .background(Circle().fill(Color.feedbackInk))
                         .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
                 }
                 .buttonStyle(.plain)

@@ -85,7 +85,7 @@ final class FloatingButtonController {
         let overlay = PassthroughWindow(windowScene: scene)
         overlay.controller = self
         overlay.windowLevel = .alert
-        overlay.tintColor = .feedbackRed
+        overlay.tintColor = .label
         overlay.rootViewController = host
         overlay.isHidden = Feedback.presenter.isPresenting
         window = overlay
@@ -221,7 +221,7 @@ struct FloatingFeedbackButton: View {
                 }
                 ZStack(alignment: alignment) {
                     RoundedRectangle(cornerRadius: open ? 20 : buttonSize / 2, style: .continuous)
-                        .fill(open ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(Color(uiColor: .feedbackRed)))
+                        .fill(open ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(Color.feedbackAccent))
                         .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
                     if open {
                         VStack(spacing: 0) {
@@ -248,8 +248,9 @@ struct FloatingFeedbackButton: View {
                     } else {
                         Image(systemName: "bubble.left.fill")
                             .font(.system(size: 24, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Color.feedbackOnAccent)
                             .frame(width: buttonSize, height: buttonSize)
+                            .overlay(Circle().strokeBorder(Color.feedbackOnAccent, lineWidth: 1.5))
                             .transition(.opacity)
                     }
                 }
@@ -267,10 +268,10 @@ struct FloatingFeedbackButton: View {
                     Text("\(count)")
                         .font(.caption.weight(.bold))
                         .monospacedDigit()
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color.feedbackOnAccent)
                         .frame(minWidth: 22, minHeight: 22)
-                        .background(Circle().fill(Color(uiColor: .feedbackRed)))
-                        .overlay(Circle().strokeBorder(.white, lineWidth: 1.5))
+                        .background(Circle().fill(Color.feedbackAccent))
+                        .overlay(Circle().strokeBorder(Color.feedbackOnAccent, lineWidth: 1.5))
                         .offset(x: left ? origin.x - 6 : origin.x + buttonSize - 16, y: origin.y - 6)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -400,7 +401,7 @@ private struct MenuLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 14) {
             configuration.icon
-                .foregroundStyle(Color(uiColor: .feedbackRed))
+                .foregroundStyle(.primary)
                 .frame(width: 24)
             configuration.title
         }

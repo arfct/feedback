@@ -184,9 +184,10 @@ struct FeedbackConfirmView: View {
                     if let url = URL(string: code.verificationURI) { openURL(url) }
                 } label: {
                     Label("Copy code and open GitHub", systemImage: "arrow.up.forward.app")
+                        .foregroundStyle(Color.feedbackOnAccent)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.feedbackPin)
+                .tint(.feedbackAccent)
                 Spacer()
                 Button("Cancel") { model.cancelSignIn() }
             }
@@ -205,16 +206,18 @@ struct FeedbackConfirmView: View {
             Task { await model.send() }
         } label: {
             HStack {
-                if model.sending { ProgressView().tint(.white) }
+                if model.sending { ProgressView().tint(.feedbackOnAccent) }
                 Text(model.sending ? "Sending…" : "Send")
                     .font(.body.weight(.semibold))
             }
+            .foregroundStyle(Color.feedbackOnAccent)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
         }
         .buttonStyle(.borderedProminent)
         .buttonBorderShape(.capsule)
-        .tint(.feedbackPin)
+        .tint(.feedbackAccent)
+        .overlay(Capsule().strokeBorder(Color.feedbackOnAccent.opacity(model.canSend ? 1 : 0.3), lineWidth: 1.5).allowsHitTesting(false))
         .disabled(!model.canSend)
         // A long press offers Send and assign to a sender who can push.
         .contextMenu {
@@ -255,9 +258,12 @@ struct FeedbackSentView: View {
     var body: some View {
         VStack(spacing: 16) {
             Spacer()
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 56))
-                .foregroundStyle(Color.feedbackPin)
+            Image(systemName: "checkmark")
+                .font(.system(size: 28, weight: .bold))
+                .foregroundStyle(Color.feedbackOnAccent)
+                .frame(width: 60, height: 60)
+                .background(Circle().fill(Color.feedbackAccent))
+                .overlay(Circle().strokeBorder(Color.feedbackOnAccent, lineWidth: 2))
             Text("Sent.")
                 .font(.title.weight(.semibold))
             if let assignee = receipt.assignee {
@@ -288,11 +294,12 @@ struct FeedbackSentView: View {
             Button {
                 model.close()
             } label: {
-                Text("Done").font(.body.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 6)
+                Text("Done").font(.body.weight(.semibold)).foregroundStyle(Color.feedbackOnAccent).frame(maxWidth: .infinity).padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.capsule)
-            .tint(.feedbackPin)
+            .tint(.feedbackAccent)
+            .overlay(Capsule().strokeBorder(Color.feedbackOnAccent, lineWidth: 1.5).allowsHitTesting(false))
             .padding(.horizontal, 24)
             .padding(.bottom, 12)
         }

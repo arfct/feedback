@@ -1,11 +1,27 @@
 #if os(iOS) || os(macOS)
 import SwiftUI
 
-/// The sheet's one colour: ink, pins, controls and the keyboard's return key,
-/// the same red in light and dark mode.
+/// The pen and the box, the same red in light and dark mode: they are saved into the filed
+/// screenshot. Markers and filled buttons take `Feedback.theme`.
 extension Color {
     static let feedbackInk = Color(.sRGB, red: 1, green: 0x3b / 255, blue: 0x30 / 255)
-    static let feedbackPin = feedbackInk
+}
+
+/// A comment's area: an accent line with an on-accent edge on both sides, so it reads on any screenshot.
+struct NoteOutline: View {
+    var cornerRadius: CGFloat = 4
+    var weight: CGFloat = 3
+    var dash: [CGFloat] = []
+    var fill: Double = 0
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius)
+        shape
+            .fill(Color.feedbackAccent.opacity(fill))
+            .strokeBorder(Color.feedbackOnAccent, lineWidth: weight + 3)
+            .overlay(shape.inset(by: 1.5).strokeBorder(Color.feedbackAccent, style: StrokeStyle(lineWidth: weight, dash: dash)))
+            .padding(-1.5)
+    }
 }
 
 /// The drawings, in normalized coordinates, over an image of `size`.
@@ -50,10 +66,10 @@ struct CommentBadge: View {
         Text("\(number)")
             .font(.system(size: size * 0.5, weight: .bold, design: .rounded))
             .monospacedDigit()
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.feedbackOnAccent)
             .frame(width: size, height: size)
-            .background(shape.fill(Color.feedbackPin))
-            .overlay(shape.strokeBorder(.white, lineWidth: max(1.5, size / 12)))
+            .background(shape.fill(Color.feedbackAccent))
+            .overlay(shape.strokeBorder(Color.feedbackOnAccent, lineWidth: max(1.5, size / 12)))
             .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
             .scaleEffect(focused ? 1.15 : 1, anchor: scaleAnchor)
     }
@@ -99,9 +115,7 @@ struct CommentMarkers: View {
                 ForEach(Array(comments.enumerated()), id: \.offset) { index, comment in
                     if let w = comment.w, let h = comment.h {
                         let rect = CGRect(x: comment.x * size.width, y: comment.y * size.height, width: w * size.width, height: h * size.height)
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(Color.feedbackPin.opacity(0.12))
-                            .strokeBorder(Color.feedbackPin, style: StrokeStyle(lineWidth: index == focused ? 3 : 2))
+                        NoteOutline(weight: index == focused ? 3 : 2, fill: 0.12)
                             .frame(width: rect.width, height: rect.height)
                             .offset(x: rect.minX, y: rect.minY)
                         if badges == .all || index == focused {
@@ -112,8 +126,7 @@ struct CommentMarkers: View {
                     }
                 }
                 if let live {
-                    RoundedRectangle(cornerRadius: 4)
-                        .strokeBorder(Color.feedbackPin, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                    NoteOutline(weight: 2, dash: [6, 4])
                         .frame(width: live.width * size.width, height: live.height * size.height)
                         .offset(x: live.minX * size.width, y: live.minY * size.height)
                 }
@@ -171,7 +184,8 @@ struct FeedbackSheetView: View {
                     .transition(.opacity)
             }
         }
-        .tint(.feedbackPin)
+        // Unfilled controls take the label colour: the accent is only ever a fill.
+        .tint(.primary)
         .opacity(appeared ? 1 : 0)
         .task {
             withAnimation(.easeOut(duration: 0.2)) { appeared = true }

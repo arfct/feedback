@@ -47,6 +47,10 @@ public enum Feedback {
     static let tray = FeedbackTray()
     static var observers: [NSObjectProtocol] = []
 
+    /// The accent the sheet's markers and filled buttons take, and the colour drawn on it.
+    /// Defaults to Revision lime and ink. Set it before the sheet or the button first shows.
+    public static var theme = FeedbackTheme()
+
     /// The ways in the app offers. Defaults to `[.screenshot, .shake]`; set `[]` to open the sheet
     /// only from your own UI. Testers can turn either off for themselves in Feedback settings
     /// (`activeTriggers`). On macOS no trigger fires: open it with `present()`.

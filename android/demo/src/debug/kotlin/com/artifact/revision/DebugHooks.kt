@@ -7,12 +7,14 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.compose.ui.graphics.Color
 import com.artifact.revisionkit.Feedback
 import com.artifact.revisionkit.FeedbackDebugApi
 import com.artifact.revisionkit.FeedbackDebugScript
 import com.artifact.revisionkit.FeedbackDraft
 import com.artifact.revisionkit.FeedbackMarkup
 import com.artifact.revisionkit.FeedbackReviewMode
+import com.artifact.revisionkit.FeedbackTheme
 import com.artifact.revisionkit.Point
 import kotlin.math.sin
 
@@ -30,6 +32,7 @@ import kotlin.math.sin
  *   stroke and a redaction), `all`, or `edges`.
  * - feedback_mode: pins or markup, overriding the relay's settings.
  * - feedback_step=confirm: opens on the confirmation step.
+ * - feedback_accent=<rrggbb>,<rrggbb>: the theme's accent and on-accent colours.
  * - feedback_message: the whole-screen message.
  * - feedback_sample_signin=1: the device-code sign-in state with a made-up code (no request).
  * - feedback_autosend=1: goes to the confirmation step and sends.
@@ -115,6 +118,9 @@ object DebugHooks {
                 main.postDelayed({ Feedback.addThisScreen { step(i + 1) } }, 900)
             }
             main.postDelayed({ Feedback.clearScreenshots(); step(0) }, 1200)
+        }
+        extra("feedback_accent")?.split(",")?.mapNotNull { it.toLongOrNull(16) }?.takeIf { it.size == 2 }?.let { (accent, onAccent) ->
+            Feedback.theme = FeedbackTheme(accent = Color(0xFF000000 or accent), onAccent = Color(0xFF000000 or onAccent))
         }
         val shake = flag("feedback_shake")
         val buttonMenu = extra("feedback_button") == "menu"

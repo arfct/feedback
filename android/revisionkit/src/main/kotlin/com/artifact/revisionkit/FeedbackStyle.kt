@@ -1,11 +1,15 @@
 package com.artifact.revisionkit
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -13,9 +17,14 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
@@ -25,8 +34,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 
-/** The sheet's one colour: ink, pins, controls, the same red in light and dark mode. */
+/** The pen, the box and the controls, the same red in light and dark mode. */
 internal val FeedbackRed = Color(0xFFFF3B30)
+
+/** [Feedback.theme]'s accent: the fill of markers and filled buttons. */
+internal val FeedbackAccent: Color get() = Feedback.theme.accent
+
+/** [Feedback.theme]'s on-accent colour: the text, glyph and edge on an accent fill. */
+internal val FeedbackOnAccent: Color get() = Feedback.theme.onAccent
 
 internal object SheetColors {
     @Composable fun background() = if (isSystemInDarkTheme()) Color.Black else Color(0xFFF2F2F7)
@@ -34,20 +49,50 @@ internal object SheetColors {
 }
 
 @Composable
-internal fun FeedbackTheme(content: @Composable () -> Unit) {
+internal fun FeedbackMaterialTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val base = if (dark) darkColorScheme() else lightColorScheme()
+    // Unfilled controls (text buttons, spinners, the cursor) take the label colour:
+    // the accent is only ever a fill, drawn by AccentButton and the markers.
+    val label = if (dark) Color.White else Color.Black
     val scheme = base.copy(
-        primary = FeedbackRed,
-        onPrimary = Color.White,
-        secondary = FeedbackRed,
-        tertiary = FeedbackRed,
+        primary = label,
+        onPrimary = if (dark) Color.Black else Color.White,
+        secondary = label,
+        tertiary = label,
         error = FeedbackRed,
-        primaryContainer = FeedbackRed.copy(alpha = 0.15f),
-        onPrimaryContainer = FeedbackRed,
+        primaryContainer = FeedbackAccent,
+        onPrimaryContainer = FeedbackOnAccent,
         surface = if (dark) Color(0xFF1C1C1E) else Color.White,
     )
     MaterialTheme(colorScheme = scheme, content = content)
+}
+
+/** A filled button in the theme's accent, with its on-accent text and edge. */
+@Composable
+internal fun AccentButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) = Button(
+    onClick = onClick,
+    modifier = modifier,
+    enabled = enabled,
+    colors = ButtonDefaults.buttonColors(containerColor = FeedbackAccent, contentColor = FeedbackOnAccent),
+    border = if (enabled) BorderStroke(1.5.dp, FeedbackOnAccent) else null,
+    content = content,
+)
+
+/** The open comment's outline: an accent line over a wider on-accent one, drawn over the content's edge. */
+internal fun Modifier.noteOutline(radius: Dp): Modifier = drawWithContent {
+    drawContent()
+    val inset = 2.dp.toPx()
+    val topLeft = Offset(inset, inset)
+    val inner = Size(size.width - inset * 2, size.height - inset * 2)
+    val corner = CornerRadius(radius.toPx() - inset)
+    drawRoundRect(FeedbackOnAccent, topLeft, inner, corner, style = Stroke(4.dp.toPx()))
+    drawRoundRect(FeedbackAccent, topLeft, inner, corner, style = Stroke(2.dp.toPx()))
 }
 
 /** A comment's number: a circle, or a pin with one square corner on its point. */
@@ -87,11 +132,11 @@ internal fun CommentBadge(
                 shadowElevation = 3.dp.toPx()
                 this.shape = shape
             }
-            .background(FeedbackRed, shape)
-            .border(max(1.5.dp, size / 12), Color.White, shape),
+            .background(FeedbackAccent, shape)
+            .border(max(1.5.dp, size / 12), FeedbackOnAccent, shape),
         contentAlignment = Alignment.Center,
     ) {
-        Text("$number", color = Color.White, fontSize = fontSize, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text("$number", color = FeedbackOnAccent, fontSize = fontSize, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 

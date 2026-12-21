@@ -111,7 +111,7 @@ final class FeedbackPresenter {
         let overlay = UIWindow(windowScene: scene)
         overlay.windowLevel = .alert + 1
         // UIKit's tint reaches what SwiftUI's doesn't: the keyboard's return key, menus, alerts.
-        overlay.tintColor = .feedbackRed
+        overlay.tintColor = .label
         overlay.rootViewController = host
         overlay.overrideUserInterfaceStyle = key.overrideUserInterfaceStyle
         previousKey = key

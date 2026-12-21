@@ -87,19 +87,21 @@ internal fun AnnotatedScreenshot(
                 val ch = c.h ?: return@forEachIndexed
                 val topLeft = Offset((c.x * size.width).toFloat(), (c.y * size.height).toFloat())
                 val s = GSize((cw * size.width).toFloat(), (ch * size.height).toFloat())
-                drawRoundRect(FeedbackRed.copy(alpha = 0.12f), topLeft, s, corner)
+                drawRoundRect(FeedbackAccent.copy(alpha = 0.12f), topLeft, s, corner)
+                // A lime line with an ink edge on both sides, so it reads on any screenshot.
                 val line = (if (i == focused) 3.dp else 2.dp).toPx()
-                drawRoundRect(FeedbackRed, topLeft + Offset(line / 2, line / 2), GSize(s.width - line, s.height - line), corner, style = Stroke(line))
+                val inset = Offset(line / 2, line / 2)
+                val inner = GSize(s.width - line, s.height - line)
+                drawRoundRect(FeedbackOnAccent, topLeft + inset, inner, corner, style = Stroke(line + 3.dp.toPx()))
+                drawRoundRect(FeedbackAccent, topLeft + inset, inner, corner, style = Stroke(line))
             }
             liveRegion?.let { r ->
                 val line = 2.dp.toPx()
-                drawRoundRect(
-                    FeedbackRed,
-                    Offset((r.minX * size.width).toFloat(), (r.minY * size.height).toFloat()),
-                    GSize((r.width * size.width).toFloat(), (r.height * size.height).toFloat()),
-                    corner,
-                    style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
-                )
+                val topLeft = Offset((r.minX * size.width).toFloat(), (r.minY * size.height).toFloat())
+                val s = GSize((r.width * size.width).toFloat(), (r.height * size.height).toFloat())
+                // Solid ink under the dashed lime line.
+                drawRoundRect(FeedbackOnAccent, topLeft, s, corner, style = Stroke(line + 3.dp.toPx()))
+                drawRoundRect(FeedbackAccent, topLeft, s, corner, style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
             }
         }
         val px = with(density) { badge.toPx().toDouble() }

@@ -1,20 +1,22 @@
 package com.artifact.revisionkit
 
 import android.app.Activity
-import android.graphics.Bitmap
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Log
 import android.view.Choreographer
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -46,10 +48,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,9 +83,8 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import android.provider.Settings
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * The floating feedback button: a round red button a shake puts over the app.
@@ -300,7 +301,7 @@ internal fun FloatingFeedbackButton(controller: FloatingButtonController) {
         animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
         label = "menu",
     )
-    FeedbackTheme {
+    FeedbackMaterialTheme {
         Box(Modifier.fillMaxSize()) {
             if (progress > 0.001f) {
                 // Outside the menu: a light scrim that closes it.
@@ -443,7 +444,8 @@ private fun ButtonAndMenu(controller: FloatingButtonController, items: List<Menu
                     this.shape = shape
                     clip = true
                 }
-                .background(lerp(FeedbackRed, SheetColors.card(), (progress * 1.6f).coerceAtMost(1f)))
+                .background(lerp(FeedbackAccent, SheetColors.card(), (progress * 1.6f).coerceAtMost(1f)))
+                .border(1.5.dp, FeedbackOnAccent.copy(alpha = (1f - progress * 2f).coerceIn(0f, 1f)), shape)
                 .then(
                     if (controller.menuOpen || flinging) Modifier
                     else Modifier
@@ -488,7 +490,7 @@ private fun ButtonAndMenu(controller: FloatingButtonController, items: List<Menu
                 Icon(
                     FeedbackIcons.ChatBubble,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = FeedbackOnAccent,
                     modifier = Modifier.align(anchor).size(ButtonSize).wrapContentSize().size(26.dp).graphicsLayer { alpha = 1f - progress * 2f },
                 )
             } else {
@@ -514,11 +516,11 @@ private fun ButtonAndMenu(controller: FloatingButtonController, items: List<Menu
                     .offset { IntOffset(bx.roundToInt(), by.roundToInt()) }
                     .size(22.dp)
                     .graphicsLayer { alpha = 1f - progress * 2f }
-                    .background(Color.White, androidx.compose.foundation.shape.CircleShape)
+                    .background(FeedbackOnAccent, androidx.compose.foundation.shape.CircleShape)
                     .padding(1.5.dp)
-                    .background(FeedbackRed, androidx.compose.foundation.shape.CircleShape),
+                    .background(FeedbackAccent, androidx.compose.foundation.shape.CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { Text("$count", color = Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+            ) { Text("$count", color = FeedbackOnAccent, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
         }
     }
 }
@@ -535,7 +537,7 @@ private fun MenuRow(item: MenuItem) {
             .graphicsLayer { alpha = if (item.enabled) 1f else 0.45f },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(item.icon, contentDescription = null, tint = FeedbackRed, modifier = Modifier.size(22.dp))
+        Icon(item.icon, contentDescription = null, tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(14.dp))
         Text(item.label, fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
     }

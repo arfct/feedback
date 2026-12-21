@@ -53,7 +53,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
-import androidx.compose.material3.Button
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -133,7 +132,7 @@ internal fun FeedbackSheet(model: FeedbackSheetModel) {
             }
         }
     }
-    FeedbackTheme {
+    FeedbackMaterialTheme {
         AnimatedContent(
             targetState = model.step,
             contentKey = { it::class },
@@ -363,7 +362,7 @@ internal fun FeedbackEditScreen(model: FeedbackSheetModel) {
                             ) { Icon(Icons.Filled.Close, contentDescription = "Close") }
                         },
                         actions = {
-                            Button(
+                            AccentButton(
                                 onClick = {
                                     collapseBubble()
                                     model.goToConfirm()
@@ -573,10 +572,10 @@ private fun ToolButton(model: FeedbackSheetModel, tool: FeedbackDraft.Tool, icon
             if (model.draft.focused == null) onSelect()
         },
         colors = IconButtonDefaults.iconButtonColors(
-            containerColor = if (selected) Color.White else Color.Transparent,
-            contentColor = if (selected) FeedbackRed else Color.White,
+            containerColor = if (selected) FeedbackAccent else Color.Transparent,
+            contentColor = if (selected) FeedbackOnAccent else Color.White,
         ),
-        modifier = Modifier.semantics { contentDescription = label + if (selected) ", selected" else "" },
+        modifier = Modifier.then(if (selected) Modifier.border(1.5.dp, FeedbackOnAccent, CircleShape) else Modifier).semantics { contentDescription = label + if (selected) ", selected" else "" },
     ) { Icon(icon, contentDescription = null) }
 }
 
@@ -593,7 +592,7 @@ private fun ExpandedBubble(model: FeedbackSheetModel, index: Int, onDone: () -> 
             .fillMaxWidth()
             .shadow(12.dp, shape)
             .background(MaterialTheme.colorScheme.surface, shape)
-            .border(1.dp, FeedbackRed.copy(alpha = 0.5f), shape)
+            .noteOutline(16.dp)
             .padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -611,7 +610,7 @@ private fun ExpandedBubble(model: FeedbackSheetModel, index: Int, onDone: () -> 
                     unfocusedContainerColor = Color.Transparent,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
-                    cursorColor = FeedbackRed,
+                    cursorColor = MaterialTheme.colorScheme.primary,
                 ),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
@@ -631,9 +630,9 @@ private fun ExpandedBubble(model: FeedbackSheetModel, index: Int, onDone: () -> 
                 }
             }
             Box(
-                Modifier.size(32.dp).background(FeedbackRed, CircleShape).clickable { onDone() }.semantics { contentDescription = "Done" },
+                Modifier.size(32.dp).background(FeedbackAccent, CircleShape).border(1.5.dp, FeedbackOnAccent, CircleShape).clickable { onDone() }.semantics { contentDescription = "Done" },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+            ) { Icon(Icons.Filled.Check, contentDescription = null, tint = FeedbackOnAccent, modifier = Modifier.size(20.dp)) }
         }
     }
 }
@@ -648,6 +647,8 @@ internal fun FeedbackConfirmScreen(model: FeedbackSheetModel) {
     val sent = draft.pagesToSend(model.maxScreenshots).filter { it in model.shots.indices }
     Scaffold(
         containerColor = SheetColors.background(),
+        // The container isn't a scheme colour, so Material can't pick the content colour for it.
+        contentColor = MaterialTheme.colorScheme.onSurface,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             CenterAlignedTopAppBar(
@@ -672,13 +673,13 @@ internal fun FeedbackConfirmScreen(model: FeedbackSheetModel) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 model.error?.let { Text(it, color = FeedbackRed, fontSize = 15.sp) }
-                Button(
+                AccentButton(
                     onClick = { keyboard?.hide(); model.send() },
                     enabled = model.canSend,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                 ) {
                     if (model.sending) {
-                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                        CircularProgressIndicator(color = FeedbackOnAccent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
                     }
                     Text(if (model.sending) "Sending…" else "Send", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
@@ -772,7 +773,7 @@ private fun Sender(model: FeedbackSheetModel) {
                     Text("Enter this code on GitHub to sign in:", fontSize = 15.sp)
                     Text(code.userCode, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold, fontSize = 28.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = {
+                        AccentButton(onClick = {
                             clipboard.setText(AnnotatedString(code.userCode))
                             model.openUrl(code.verificationUri)
                         }) {
@@ -833,7 +834,10 @@ internal fun FeedbackSentScreen(model: FeedbackSheetModel, receipt: FeedbackRece
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Spacer(Modifier.weight(1f))
-        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = FeedbackRed, modifier = Modifier.size(64.dp))
+        Box(
+            Modifier.size(64.dp).background(FeedbackAccent, CircleShape).border(2.dp, FeedbackOnAccent, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.Check, contentDescription = null, tint = FeedbackOnAccent, modifier = Modifier.size(32.dp)) }
         Text("Sent.", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         val issue = receipt.issue
         if (receipt.isInbox || issue == null) {
@@ -850,7 +854,7 @@ internal fun FeedbackSentScreen(model: FeedbackSheetModel, receipt: FeedbackRece
             Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
         }
         Spacer(Modifier.weight(1f))
-        Button(
+        AccentButton(
             onClick = { model.close() },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 12.dp).height(50.dp),
         ) { Text("Done", fontWeight = FontWeight.SemiBold, fontSize = 17.sp) }

@@ -77,6 +77,7 @@ Known limits: `cacheDisplay(in:to:)` doesn't draw Liquid Glass or other vibrancy
 | | |
 |---|---|
 | `Feedback.configure(product:relay:tokenStore:)` | Call once at launch. `relay` defaults to `FeedbackRelay.defaultURL` (https://feedback.artifact.com). The GitHub token goes in the Keychain, one per relay host. |
+| `Feedback.theme` | The accent that fills comment markers, the Send and Done buttons, the selected tool and the floating button, and the colour of the text and edge on it. Revision lime `#c6ff00` and ink `#0b0d12` by default. `Feedback.theme = FeedbackTheme(accent: .indigo, onAccent: .white)` changes both; set it before the sheet first shows. The pen and the box stay red. |
 | `Feedback.triggers` | What opens the sheet by itself. `[.screenshot]` by default: taking a screenshot in the app opens it (iOS only). Set `[]` to open it only from your own UI. |
 | `Feedback.present()` / `dismiss()` / `isPresented` | Open the sheet from your own button or gesture. |
 | `Feedback.present(capturing:)` / `Feedback.windowIdentifier` | macOS only: capture a given window; the sheet window's identifier. |
@@ -174,6 +175,7 @@ xcrun simctl spawn $SIM log show --last 1m --info --predicate 'subsystem == "com
 | `FEEDBACK_AUTOSEND=1` | Goes to the confirmation step and sends. |
 | `FEEDBACK_SCREENS=today,trips,settings` | Shows each tab in turn and adds it to `Feedback.screenshots`, as a shake does. |
 | `FEEDBACK_AFTER=menu` or `sheet` | After `FEEDBACK_SCREENS`: opens the button's menu, or the sheet on the screenshots (with `FEEDBACK_SAMPLE`, `FEEDBACK_STEP`, `FEEDBACK_AUTOSEND`). Without it the button shows with its count, menu closed. |
+| `FEEDBACK_ACCENT=4f46e5,ffffff` | Sets `Feedback.theme`: the accent, then the on-accent colour, as hex. |
 | `FEEDBACK_DARK=1` | Dark mode. `xcrun simctl ui $SIM appearance dark` does the same for the whole simulator. |
 
 ## Minimal demo
