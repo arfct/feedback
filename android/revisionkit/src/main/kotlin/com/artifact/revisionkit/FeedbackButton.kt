@@ -16,15 +16,15 @@ import androidx.compose.ui.unit.dp
 
 /**
  * A row that opens the sheet, for a Settings or Help screen: "Send Feedback"
- * in the sheet's red. Pass your own [content] to change the label.
+ * in the app's own content colour. Pass your own [content] to change the label.
  */
 @Composable
 fun FeedbackButton(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit = {
-        Icon(FeedbackIcons.Feedback, contentDescription = null, tint = FeedbackRed)
+        Icon(FeedbackIcons.Feedback, contentDescription = null)
         Spacer(Modifier.width(16.dp))
-        Text("Send Feedback", color = FeedbackRed)
+        Text("Send Feedback")
     },
 ) {
     Row(

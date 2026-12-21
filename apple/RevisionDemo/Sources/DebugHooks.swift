@@ -20,6 +20,7 @@ import SwiftUI
 /// - FEEDBACK_SAMPLE_SIGNIN=1: the device-code sign-in state with a made-up code (no request).
 /// - FEEDBACK_AUTOSEND=1: goes to the confirmation step and sends.
 /// - FEEDBACK_DARK=1: dark mode.
+/// - FEEDBACK_ACCENT=<rrggbb>,<rrggbb>: the theme's accent and on-accent colours.
 /// - FEEDBACK_SHAKE=1: runs the shake trigger, which shows the floating button.
 /// - FEEDBACK_BUTTON=menu: shows the floating button with its menu open.
 /// - FEEDBACK_SETTINGS=1: opens Feedback settings.
@@ -54,6 +55,12 @@ enum DebugHooks {
     static func run(tab: Binding<DemoTab>) {
         if let name = env["FEEDBACK_TAB"], let value = DemoTab(rawValue: name) {
             tab.wrappedValue = value
+        }
+        if let pair = env["FEEDBACK_ACCENT"]?.split(separator: ",").compactMap({ UInt32($0, radix: 16) }), pair.count == 2 {
+            func colour(_ hex: UInt32) -> Color {
+                Color(.sRGB, red: Double(hex >> 16 & 0xff) / 255, green: Double(hex >> 8 & 0xff) / 255, blue: Double(hex & 0xff) / 255)
+            }
+            Feedback.theme = FeedbackTheme(accent: colour(pair[0]), onAccent: colour(pair[1]))
         }
         if flag("FEEDBACK_DARK") {
             for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {

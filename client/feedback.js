@@ -59,7 +59,10 @@ function scoped(key, origin) {
 }
 const MAX_IMAGE_BYTES = 9.5 * 1024 * 1024;
 const INK = "#ff3b30";
-// A comment's marker is Revision lime with an ink edge: lime alone has a contrast near 1.2 to 1 on white.
+// The theme: the accent fills comment markers and the sheet's filled buttons, and the on-accent colour is
+// their text and edge. A page sets --revision-accent and --revision-on-accent on the widget or any ancestor.
+// The defaults are Revision lime and ink. Lime alone has a contrast near 1.2 to 1 on white, so every accent
+// fill keeps an on-accent edge.
 const NOTE = "#c6ff00";
 const NOTE_EDGE = "#0b0d12";
 // A press that moves less than this many CSS pixels is a tap, not a drag.
@@ -107,8 +110,8 @@ function absorbSignIn() {
 }
 
 const STYLE = `
-:host { --fb-bg: #fff; --fb-fg: #1d1d1f; --fb-muted: #6e6e73; --fb-line: #d2d2d7; --fb-accent: #1d1d1f; --fb-accent-fg: #fff; --fb-radius: 14px; --fb-note: ${NOTE}; --fb-note-edge: ${NOTE_EDGE}; }
-:host([data-feedback-page-theme="light"]) { --fb-bg: #1c1c1e; --fb-fg: #f5f5f7; --fb-muted: #ababaf; --fb-line: #48484b; --fb-accent: #f5f5f7; --fb-accent-fg: #1c1c1e; --fb-stage: #27282b; color-scheme: dark; }
+:host { --fb-bg: #fff; --fb-fg: #1d1d1f; --fb-muted: #6e6e73; --fb-line: #d2d2d7; --fb-radius: 14px; --fb-note: var(--revision-accent, ${NOTE}); --fb-note-edge: var(--revision-on-accent, ${NOTE_EDGE}); }
+:host([data-feedback-page-theme="light"]) { --fb-bg: #1c1c1e; --fb-fg: #f5f5f7; --fb-muted: #ababaf; --fb-line: #48484b; --fb-stage: #27282b; color-scheme: dark; }
 :host([data-feedback-page-theme="dark"]) { --fb-stage: #e9e9ed; color-scheme: light; }
 dialog { box-sizing: border-box; width: min(560px, 100vw - 32px); max-height: calc(100svh - 32px); padding: 0; border: none; border-radius: var(--fb-radius);
   background: var(--fb-bg); color: var(--fb-fg); font: 15px/1.4 system-ui, -apple-system, sans-serif; overflow: hidden; }
@@ -126,7 +129,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 h2 { margin: 0; font-size: 17px; font-weight: 600; }
 button { box-sizing: border-box; min-height: 44px; font: inherit; color: inherit; background: none; border: 1px solid var(--fb-line); border-radius: 8px; padding: 6px 12px; cursor: pointer; touch-action: manipulation; }
 button:focus-visible, textarea:focus-visible, canvas:focus-visible { outline: 2px solid var(--fb-fg); outline-offset: 2px; }
-button[aria-pressed="true"], button[aria-expanded="true"] { background: var(--fb-fg); color: var(--fb-bg); border-color: var(--fb-fg); }
+button[aria-pressed="true"], button[aria-expanded="true"] { background: var(--fb-note); color: var(--fb-note-edge); border-color: var(--fb-note-edge); }
 button:disabled { opacity: 0.4; cursor: default; }
 .close { min-width: 44px; padding: 0; border: none; font-size: 22px; line-height: 1; }
 .stage { position: relative; border: 1px solid var(--fb-line); border-radius: 8px; overflow: hidden; background: var(--fb-line); }
@@ -152,8 +155,8 @@ textarea { box-sizing: border-box; width: 100%; height: 88px; resize: none; font
 .note-list button { font-size: 13px; }
 .marks { position: absolute; inset: 0; pointer-events: none; }
 /* Ink, lime, ink: the lime line keeps an ink edge on both sides, so it reads on any screenshot. */
-.region { position: absolute; box-sizing: border-box; border: 3px solid var(--fb-note); background: rgb(198 255 0 / 0.1); box-shadow: 0 0 0 1.5px var(--fb-note-edge), inset 0 0 0 1.5px var(--fb-note-edge); }
-.region.active { background: rgb(198 255 0 / 0.22); }
+.region { position: absolute; box-sizing: border-box; border: 3px solid var(--fb-note); background: color-mix(in srgb, var(--fb-note) 10%, transparent); box-shadow: 0 0 0 1.5px var(--fb-note-edge), inset 0 0 0 1.5px var(--fb-note-edge); }
+.region.active { background: color-mix(in srgb, var(--fb-note) 22%, transparent); }
 /* A 44px target around a 28px dot; a region's badge sits on its top-left corner. */
 .mark { position: absolute; width: 44px; min-height: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; background: none; }
 .mark span { box-sizing: border-box; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--fb-note-edge); border-radius: 50%; background: var(--fb-note); color: var(--fb-note-edge); font: 700 14px/1 system-ui, sans-serif; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7), 0 1px 4px rgb(0 0 0 / 0.4); }
@@ -162,7 +165,7 @@ textarea { box-sizing: border-box; width: 100%; height: 88px; resize: none; font
 .mark.active span { box-shadow: 0 0 0 3px var(--fb-note), 0 0 0 5px var(--fb-note-edge), 0 1px 4px 5px rgb(0 0 0 / 0.4); }
 .sender { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--fb-muted); font-size: 13px; }
 .sender button { font-size: 13px; }
-.primary { background: var(--fb-accent); color: var(--fb-accent-fg); border-color: var(--fb-accent); padding: 10px; font-weight: 600; }
+.primary { background: var(--fb-note); color: var(--fb-note-edge); border-color: var(--fb-note-edge); padding: 10px; font-weight: 600; }
 /* Long-pressing Send opens its menu above the button. */
 .send { position: relative; display: grid; }
 .send .primary { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
@@ -935,22 +938,28 @@ class FeedbackWidget extends HTMLElement {
     // Comments are review data, drawn over the canvas as elements. Only drawings and redactions belong in the saved pixels.
     if (ctx.canvas !== this.#$("canvas")) return;
     const scale = this.#scale();
+    // The canvas can't read a custom property, so the theme's two colours are resolved from the host.
+    const theme = getComputedStyle(this);
+    const accent = theme.getPropertyValue("--fb-note").trim() || NOTE;
+    const onAccent = theme.getPropertyValue("--fb-note-edge").trim() || NOTE_EDGE;
     const region = this.#press?.region;
     if (region) {
       ctx.save();
       ctx.setLineDash([6 * scale, 4 * scale]);
-      ctx.fillStyle = "rgb(198 255 0 / 0.15)";
+      ctx.fillStyle = accent;
       const rect = /** @type {const} */ ([region.x * image.width, region.y * image.height, (region.w ?? 0) * image.width, (region.h ?? 0) * image.height]);
+      ctx.globalAlpha = 0.15;
       ctx.fillRect(...rect);
-      // A solid ink line with the dashed lime line on top.
+      ctx.globalAlpha = 1;
+      // A solid on-accent line with the dashed accent line on top.
       ctx.lineWidth = 4 * scale;
-      ctx.strokeStyle = NOTE_EDGE;
+      ctx.strokeStyle = onAccent;
       ctx.save();
       ctx.setLineDash([]);
       ctx.strokeRect(...rect);
       ctx.restore();
       ctx.lineWidth = 2 * scale;
-      ctx.strokeStyle = NOTE;
+      ctx.strokeStyle = accent;
       ctx.strokeRect(...rect);
       ctx.restore();
     }
@@ -959,14 +968,16 @@ class FeedbackWidget extends HTMLElement {
       const y = this.#cursor.y * image.height;
       ctx.save();
       ctx.lineWidth = 2 * scale;
-      ctx.strokeStyle = NOTE_EDGE;
-      ctx.fillStyle = "rgb(198 255 0 / 0.45)";
+      ctx.strokeStyle = onAccent;
+      ctx.fillStyle = accent;
       ctx.beginPath();
       ctx.arc(x, y, 14 * scale, 0, 2 * Math.PI);
+      ctx.globalAlpha = 0.45;
       ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.stroke();
-      // The crosshair: ink under lime.
-      for (const [width, colour] of /** @type {const} */ ([[4, NOTE_EDGE], [2, NOTE]])) {
+      // The crosshair: on-accent under accent.
+      for (const [width, colour] of /** @type {const} */ ([[4, onAccent], [2, accent]])) {
         ctx.lineWidth = width * scale;
         ctx.strokeStyle = colour;
         ctx.beginPath();

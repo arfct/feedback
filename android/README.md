@@ -54,6 +54,7 @@ The library's manifest adds `INTERNET` and `DETECT_SCREEN_CAPTURE`. Both are nor
 | | |
 |---|---|
 | `Feedback.configure(context, product, relay, tokenStore)` | Call once, from `Application.onCreate`. `relay` defaults to `FeedbackRelay.DEFAULT_URL` (https://feedback.artifact.com). It registers activity lifecycle callbacks to follow the resumed activity. The GitHub token is kept encrypted with an Android Keystore key, one per relay host, unless you pass your own `FeedbackTokenStore`. |
+| `Feedback.theme` | The accent that fills comment markers, the Send and Done buttons, the selected tool and the floating button, and the colour of the text and edge on it. Revision lime `#c6ff00` and ink `#0b0d12` by default. `Feedback.theme = FeedbackTheme(accent = Color(0xFF4F46E5), onAccent = Color.White)` changes both. The pen and the box stay red. |
 | `Feedback.triggers` | The ways in the app offers. `setOf(FeedbackTrigger.Screenshot, FeedbackTrigger.Shake)` by default: a screenshot in the app opens the sheet (Android 14, API 34, and up), and a shake puts the floating feedback button over the app. Set `emptySet()` to open the sheet only from your own UI. Testers can turn either off for themselves in Feedback settings; `Feedback.activeTriggers` is what's left. |
 | `Feedback.showButton()`, `hideButton()`, `isButtonShown` | The floating feedback button, as a shake shows it. |
 | `Feedback.presentSettings()` | Opens Feedback settings: the tester's ways in, the floating button, the GitHub sign-in, and the product and relay. |
@@ -140,6 +141,7 @@ adb logcat -s RevisionKit RevisionDemo
 | `feedback_message` | The whole-screen message. Quote the whole `am start` command so spaces survive `adb shell`. |
 | `feedback_sample_signin=1` | Shows the device-code sign-in state with a made-up code. No request is made. |
 | `feedback_autosend=1` | Goes to the confirmation step and sends. |
+| `feedback_accent=4f46e5,ffffff` | Sets `Feedback.theme`: the accent, then the on-accent colour, as hex. |
 | `feedback_corner` | The screen's corner radius in dp, overriding the display's. |
 
 `adb shell cmd uimode night yes` shows the sheet in dark mode.

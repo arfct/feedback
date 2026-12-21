@@ -1,19 +1,13 @@
 #if os(iOS) || os(macOS)
 import SwiftUI
 
-/// The sheet's colours, the same in light and dark mode. Red is the pen, the box, the
-/// controls and the keyboard's return key. A comment's marker is Revision lime with an
-/// ink edge, as on the web sheet: lime alone has a contrast near 1.2 to 1 on white.
+/// The pen and the box, the same red in light and dark mode: they are saved into the filed
+/// screenshot. Markers and filled buttons take `Feedback.theme`.
 extension Color {
     static let feedbackInk = Color(.sRGB, red: 1, green: 0x3b / 255, blue: 0x30 / 255)
-    static let feedbackPin = feedbackInk
-    /// #c6ff00
-    static let feedbackNote = Color(.sRGB, red: 0xc6 / 255, green: 1, blue: 0)
-    /// #0b0d12
-    static let feedbackNoteEdge = Color(.sRGB, red: 0x0b / 255, green: 0x0d / 255, blue: 0x12 / 255)
 }
 
-/// A comment's area: a lime line with an ink edge on both sides, so it reads on any screenshot.
+/// A comment's area: an accent line with an on-accent edge on both sides, so it reads on any screenshot.
 struct NoteOutline: View {
     var cornerRadius: CGFloat = 4
     var weight: CGFloat = 3
@@ -23,9 +17,9 @@ struct NoteOutline: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius)
         shape
-            .fill(Color.feedbackNote.opacity(fill))
-            .strokeBorder(Color.feedbackNoteEdge, lineWidth: weight + 3)
-            .overlay(shape.inset(by: 1.5).strokeBorder(Color.feedbackNote, style: StrokeStyle(lineWidth: weight, dash: dash)))
+            .fill(Color.feedbackAccent.opacity(fill))
+            .strokeBorder(Color.feedbackOnAccent, lineWidth: weight + 3)
+            .overlay(shape.inset(by: 1.5).strokeBorder(Color.feedbackAccent, style: StrokeStyle(lineWidth: weight, dash: dash)))
             .padding(-1.5)
     }
 }
@@ -72,10 +66,10 @@ struct CommentBadge: View {
         Text("\(number)")
             .font(.system(size: size * 0.5, weight: .bold, design: .rounded))
             .monospacedDigit()
-            .foregroundStyle(Color.feedbackNoteEdge)
+            .foregroundStyle(Color.feedbackOnAccent)
             .frame(width: size, height: size)
-            .background(shape.fill(Color.feedbackNote))
-            .overlay(shape.strokeBorder(Color.feedbackNoteEdge, lineWidth: max(1.5, size / 12)))
+            .background(shape.fill(Color.feedbackAccent))
+            .overlay(shape.strokeBorder(Color.feedbackOnAccent, lineWidth: max(1.5, size / 12)))
             .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
             .scaleEffect(focused ? 1.15 : 1, anchor: scaleAnchor)
     }
@@ -190,7 +184,8 @@ struct FeedbackSheetView: View {
                     .transition(.opacity)
             }
         }
-        .tint(.feedbackPin)
+        // Unfilled controls take the label colour: the accent is only ever a fill.
+        .tint(.primary)
         .opacity(appeared ? 1 : 0)
         .task {
             withAnimation(.easeOut(duration: 0.2)) { appeared = true }

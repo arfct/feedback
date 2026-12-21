@@ -232,6 +232,16 @@ The web sheet's source is `client/feedback.js`, with types in `client/feedback.d
 
 `<artifact-feedback>` remains a compatibility alias for `<feedback-widget>`. A copied and bundled widget must set `relay` explicitly. Signed-in browser keys are scoped per relay, so existing users sign in again after upgrading. The older `review` attribute requests pins when `mode` is absent. For the disk server, use `<feedback-widget local relay="http://127.0.0.1:5184">` and start the server with `--origin` for the embedding app.
 
+### Theme
+
+Comment markers, the selected tool and the sheet's main button take one accent, with a second colour for the text and edge on it. The defaults are Revision lime `#c6ff00` and ink `#0b0d12`. Set two custom properties on the widget or any ancestor to change them:
+
+```css
+feedback-widget { --revision-accent: #4f46e5; --revision-on-accent: #fff; }
+```
+
+The accent is only ever a fill with an on-accent edge, so a light accent still reads on a white page. Pick an on-accent colour with a contrast of at least 4.5 to 1 against the accent. The pen and the box stay red: they are saved into the filed screenshot. The Apple and Android kits have the same pair as `Feedback.theme`.
+
 The site's origin and repo have to be in the relay's `PRODUCTS` first. An app with a bundler can copy `client/feedback.js`, `client/page-theme.js`, and `client/feedback.d.ts` together and install `modern-screenshot`.
 
 ## Adding a product

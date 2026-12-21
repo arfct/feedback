@@ -6,6 +6,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /** What opens the sheet besides the app's own [Feedback.present] calls. */
 enum class FeedbackTrigger {
@@ -58,6 +61,12 @@ object Feedback {
     internal val tracker = ActivityTracker()
     internal val button = FloatingButtonController()
     internal val tray = FeedbackTray()
+
+    /**
+     * The accent the sheet's markers and filled buttons take, and the colour drawn on it.
+     * Defaults to Revision lime and ink. A change redraws anything on screen.
+     */
+    var theme: FeedbackTheme by mutableStateOf(FeedbackTheme())
 
     /**
      * The ways in the app offers. Defaults to `Screenshot` and `Shake`; set it

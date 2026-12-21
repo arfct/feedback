@@ -25,10 +25,6 @@ extension Color {
     static let feedbackCellBackground = Color(uiColor: .secondarySystemGroupedBackground)
 }
 
-extension UIColor {
-    static let feedbackRed = UIColor(red: 1, green: 0x3b / 255, blue: 0x30 / 255, alpha: 1)
-}
-
 enum FeedbackPasteboard {
     @MainActor static func copy(_ string: String) { UIPasteboard.general.string = string }
 }
@@ -57,10 +53,6 @@ extension Color {
     static let feedbackBackground = Color(nsColor: .textBackgroundColor)
     static let feedbackGroupedBackground = Color(nsColor: .windowBackgroundColor)
     static let feedbackCellBackground = Color(nsColor: .controlBackgroundColor)
-}
-
-extension NSColor {
-    static let feedbackRed = NSColor(srgbRed: 1, green: 0x3b / 255, blue: 0x30 / 255, alpha: 1)
 }
 
 enum FeedbackPasteboard {

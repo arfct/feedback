@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -147,7 +148,7 @@ internal object FeedbackSettingsPresenter {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FeedbackSettingsScreen(model: FeedbackSettingsModel) {
-    FeedbackTheme {
+    FeedbackMaterialTheme {
         Column(Modifier.fillMaxSize().background(SheetColors.background())) {
             CenterAlignedTopAppBar(
                 windowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
@@ -236,7 +237,12 @@ private fun SwitchRow(label: String, detail: String? = null, checked: Boolean, e
             if (detail != null) Text(detail, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.padding(start = 12.dp))
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            enabled = enabled,
+            colors = SwitchDefaults.colors(checkedTrackColor = FeedbackAccent, checkedThumbColor = FeedbackOnAccent, checkedBorderColor = FeedbackOnAccent),
+        )
     }
 }
 

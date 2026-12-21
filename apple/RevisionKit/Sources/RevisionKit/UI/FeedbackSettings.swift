@@ -72,7 +72,7 @@ final class FeedbackSettingsPresenter: NSObject, UIAdaptivePresentationControlle
         model.onClose = { [weak self] in self?.dismiss() }
         let overlay = UIWindow(windowScene: scene)
         overlay.windowLevel = .alert + 1
-        overlay.tintColor = .feedbackRed
+        overlay.tintColor = .label
         let root = UIViewController()
         root.view.backgroundColor = .clear
         overlay.rootViewController = root
@@ -119,9 +119,11 @@ struct FeedbackSettingsView: View {
                     Section {
                         if model.offered.contains(.shake) {
                             Toggle("Shake for the feedback button", isOn: binding(.shake))
+                            .tint(.feedbackAccent)
                         }
                         if model.offered.contains(.screenshot) {
                             Toggle("Screenshots open feedback", isOn: binding(.screenshot))
+                            .tint(.feedbackAccent)
                         }
                     } header: {
                         Text("Ways in")
@@ -131,6 +133,7 @@ struct FeedbackSettingsView: View {
                 }
                 Section {
                     Toggle("Show the feedback button", isOn: $model.buttonShown)
+                            .tint(.feedbackAccent)
                 } footer: {
                     if model.offered.contains(.shake) { Text("Shake the phone to bring it back.") }
                 }
@@ -160,7 +163,7 @@ struct FeedbackSettingsView: View {
                 }
             }
         }
-        .tint(Color(uiColor: .feedbackRed))
+        .tint(.primary)
     }
 
     private func binding(_ trigger: FeedbackTriggers) -> Binding<Bool> {
