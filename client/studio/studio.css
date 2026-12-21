@@ -187,8 +187,10 @@ footer {
 }
 .pin,
 .number {
-  background: #263eb5;
-  color: #fff;
+  box-sizing: border-box;
+  border: 1.5px solid #0b0d12;
+  background: #c6ff00;
+  color: #0b0d12;
   border-radius: 99px;
   min-width: 23px;
   height: 23px;
@@ -203,18 +205,18 @@ footer {
   pointer-events: auto;
   min-height: 23px;
   padding: 1px 4px;
-  border: 2px solid #fff;
-  box-shadow: 0 1px 4px #0007;
+  border: 2px solid #0b0d12;
+  box-shadow: 0 0 0 1px #fffb, 0 1px 4px #0007;
 }
 .pin[aria-pressed="true"] {
-  background: #263eb5;
-  color: #fff;
-  outline: 2px solid #182b95;
+  box-shadow: 0 0 0 3px #c6ff00, 0 0 0 5px #0b0d12, 0 1px 4px 5px #0007;
 }
 .region {
   position: absolute;
-  border: 2px solid #263eb5;
-  background: #263eb526;
+  box-sizing: border-box;
+  border: 3px solid #c6ff00;
+  background: #c6ff001a;
+  box-shadow: 0 0 0 1.5px #0b0d12, inset 0 0 0 1.5px #0b0d12;
   pointer-events: none;
 }
 #editor {

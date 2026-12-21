@@ -59,7 +59,9 @@ function scoped(key, origin) {
 }
 const MAX_IMAGE_BYTES = 9.5 * 1024 * 1024;
 const INK = "#ff3b30";
-const NOTE_INK = "#263eb5";
+// A comment's marker is Revision lime with an ink edge: lime alone has a contrast near 1.2 to 1 on white.
+const NOTE = "#c6ff00";
+const NOTE_EDGE = "#0b0d12";
 // A press that moves less than this many CSS pixels is a tap, not a drag.
 const TAP_SLOP = 8;
 // Holding Send this long opens its menu instead of sending.
@@ -105,7 +107,7 @@ function absorbSignIn() {
 }
 
 const STYLE = `
-:host { --fb-bg: #fff; --fb-fg: #1d1d1f; --fb-muted: #6e6e73; --fb-line: #d2d2d7; --fb-accent: #1d1d1f; --fb-accent-fg: #fff; --fb-radius: 14px; --fb-note: ${NOTE_INK}; }
+:host { --fb-bg: #fff; --fb-fg: #1d1d1f; --fb-muted: #6e6e73; --fb-line: #d2d2d7; --fb-accent: #1d1d1f; --fb-accent-fg: #fff; --fb-radius: 14px; --fb-note: ${NOTE}; --fb-note-edge: ${NOTE_EDGE}; }
 :host([data-feedback-page-theme="light"]) { --fb-bg: #1c1c1e; --fb-fg: #f5f5f7; --fb-muted: #ababaf; --fb-line: #48484b; --fb-accent: #f5f5f7; --fb-accent-fg: #1c1c1e; --fb-stage: #27282b; color-scheme: dark; }
 :host([data-feedback-page-theme="dark"]) { --fb-stage: #e9e9ed; color-scheme: light; }
 dialog { box-sizing: border-box; width: min(560px, 100vw - 32px); max-height: calc(100svh - 32px); padding: 0; border: none; border-radius: var(--fb-radius);
@@ -137,25 +139,27 @@ button:disabled { opacity: 0.4; cursor: default; }
 textarea { box-sizing: border-box; width: 100%; height: 88px; resize: none; font: inherit; color: inherit; background: transparent;
   border: 1px solid var(--fb-line); border-radius: 8px; padding: 8px 10px; }
 .composer { display: grid; gap: 8px; }
-.note-editor { display: grid; gap: 8px; padding: 10px; border: 2px solid var(--fb-note); border-radius: 10px; }
+.note-editor { display: grid; gap: 8px; padding: 10px; margin: 5px; border: 1.5px solid var(--fb-note-edge); border-radius: 6px; box-shadow: 0 0 0 3px var(--fb-note), 0 0 0 4.5px var(--fb-note-edge); }
 .note-editor label { font-weight: 600; }
 .note-editor textarea { height: 72px; }
 .editor-actions { display: flex; gap: 8px; }
 .note-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .note-list li { display: flex; align-items: center; gap: 8px; }
 .note-list li.active { font-weight: 600; }
-.num { flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 12px; background: var(--fb-note); color: #fff; font-weight: 700; font-size: 13px; }
-.num.area { border-radius: 6px; }
+.num { flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 12px; box-sizing: border-box; border: 1.5px solid var(--fb-note-edge); background: var(--fb-note); color: var(--fb-note-edge); font-weight: 700; font-size: 13px; }
+.num.area { border-radius: 3px; }
 .note-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note-list button { font-size: 13px; }
 .marks { position: absolute; inset: 0; pointer-events: none; }
-.region { position: absolute; box-sizing: border-box; border: 2px solid var(--fb-note); border-radius: 4px; background: rgb(38 62 181 / 0.12); box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff; }
-.region.active { background: rgb(38 62 181 / 0.22); }
+/* Ink, lime, ink: the lime line keeps an ink edge on both sides, so it reads on any screenshot. */
+.region { position: absolute; box-sizing: border-box; border: 3px solid var(--fb-note); background: rgb(198 255 0 / 0.1); box-shadow: 0 0 0 1.5px var(--fb-note-edge), inset 0 0 0 1.5px var(--fb-note-edge); }
+.region.active { background: rgb(198 255 0 / 0.22); }
 /* A 44px target around a 28px dot; a region's badge sits on its top-left corner. */
 .mark { position: absolute; width: 44px; min-height: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; background: none; }
-.mark span { box-sizing: border-box; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid #fff; border-radius: 50%; background: var(--fb-note); color: #fff; font: 700 14px/1 system-ui, sans-serif; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
-.mark.area span { border-radius: 7px; }
-.mark.active span { box-shadow: 0 0 0 3px #ffd60a, 0 1px 4px rgb(0 0 0 / 0.4); }
+.mark span { box-sizing: border-box; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--fb-note-edge); border-radius: 50%; background: var(--fb-note); color: var(--fb-note-edge); font: 700 14px/1 system-ui, sans-serif; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.7), 0 1px 4px rgb(0 0 0 / 0.4); }
+.mark.area span { border-radius: 3px; }
+/* The comment being edited: a second lime band and ink edge round the marker. */
+.mark.active span { box-shadow: 0 0 0 3px var(--fb-note), 0 0 0 5px var(--fb-note-edge), 0 1px 4px 5px rgb(0 0 0 / 0.4); }
 .sender { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--fb-muted); font-size: 13px; }
 .sender button { font-size: 13px; }
 .primary { background: var(--fb-accent); color: var(--fb-accent-fg); border-color: var(--fb-accent); padding: 10px; font-weight: 600; }
@@ -935,11 +939,18 @@ class FeedbackWidget extends HTMLElement {
     if (region) {
       ctx.save();
       ctx.setLineDash([6 * scale, 4 * scale]);
-      ctx.lineWidth = 2 * scale;
-      ctx.strokeStyle = NOTE_INK;
-      ctx.fillStyle = "rgb(38 62 181 / 0.15)";
+      ctx.fillStyle = "rgb(198 255 0 / 0.15)";
       const rect = /** @type {const} */ ([region.x * image.width, region.y * image.height, (region.w ?? 0) * image.width, (region.h ?? 0) * image.height]);
       ctx.fillRect(...rect);
+      // A solid ink line with the dashed lime line on top.
+      ctx.lineWidth = 4 * scale;
+      ctx.strokeStyle = NOTE_EDGE;
+      ctx.save();
+      ctx.setLineDash([]);
+      ctx.strokeRect(...rect);
+      ctx.restore();
+      ctx.lineWidth = 2 * scale;
+      ctx.strokeStyle = NOTE;
       ctx.strokeRect(...rect);
       ctx.restore();
     }
@@ -948,19 +959,23 @@ class FeedbackWidget extends HTMLElement {
       const y = this.#cursor.y * image.height;
       ctx.save();
       ctx.lineWidth = 2 * scale;
-      ctx.strokeStyle = "#fff";
-      ctx.fillStyle = "rgb(38 62 181 / 0.35)";
+      ctx.strokeStyle = NOTE_EDGE;
+      ctx.fillStyle = "rgb(198 255 0 / 0.45)";
       ctx.beginPath();
       ctx.arc(x, y, 14 * scale, 0, 2 * Math.PI);
       ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle = NOTE_INK;
-      ctx.beginPath();
-      ctx.moveTo(x - 20 * scale, y);
-      ctx.lineTo(x + 20 * scale, y);
-      ctx.moveTo(x, y - 20 * scale);
-      ctx.lineTo(x, y + 20 * scale);
-      ctx.stroke();
+      // The crosshair: ink under lime.
+      for (const [width, colour] of /** @type {const} */ ([[4, NOTE_EDGE], [2, NOTE]])) {
+        ctx.lineWidth = width * scale;
+        ctx.strokeStyle = colour;
+        ctx.beginPath();
+        ctx.moveTo(x - 20 * scale, y);
+        ctx.lineTo(x + 20 * scale, y);
+        ctx.moveTo(x, y - 20 * scale);
+        ctx.lineTo(x, y + 20 * scale);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
