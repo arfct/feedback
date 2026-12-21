@@ -7,7 +7,7 @@
 //   npm run demo:inbox -- --seed    also files fixtures/report-multi.json (three screenshots)
 //
 // It writes a dev Wrangler config under .wrangler/demo-inbox/ (gitignored) that adds
-// product `demo` (repo arfct/feedback, destination inbox) to the checked-in PRODUCTS
+// product `demo` (repo arfct/revision, destination inbox) to the checked-in PRODUCTS
 // and sets DEV_GITHUB_STUB. The production wrangler.jsonc is not changed. Because the
 // config lives in its own directory, Wrangler reads no .dev.vars and no real secrets.
 import { spawn, spawnSync } from "node:child_process";
@@ -23,7 +23,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const RELAY_PORT = 8787;
 const STUB_PORT = 8786;
 const WEB_PORT = 5173;
-const REPO = "arfct/feedback";
+const REPO = "arfct/revision";
 /** The one token the GitHub stand-in accepts: a maintainer with push access. */
 const MAINTAINER = "demo-maintainer";
 

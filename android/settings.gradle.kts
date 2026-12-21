@@ -13,9 +13,9 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "feedback-android"
+rootProject.name = "revision-android"
 
 include(":core")
-include(":feedbackkit")
+include(":revisionkit")
 include(":demo")
 include(":minimal-demo")

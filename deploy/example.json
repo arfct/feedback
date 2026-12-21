@@ -1,5 +1,5 @@
 {
-  "worker": "feedback-review",
+  "worker": "revision-review",
   "hostname": "review.example.com",
   "vars": {
     "GITHUB_OAUTH_CLIENT_ID": "REPLACE_WITH_DEPLOYMENT_OAUTH_CLIENT_ID",

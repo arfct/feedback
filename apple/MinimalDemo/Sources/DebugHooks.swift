@@ -1,5 +1,5 @@
 #if DEBUG
-@_spi(Debug) import FeedbackKit
+@_spi(Debug) import RevisionKit
 import Foundation
 
 /// FEEDBACK_DEMO_STATE=sent-inbox opens the sheet on its sent step with the

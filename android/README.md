@@ -3,13 +3,13 @@
 The native Android version of the feedback sheet. It talks to the same relay as the web widget and the iOS sheet (`POST /v1/reports`), so a report from an Android phone becomes the same GitHub issue.
 
 - `core/`: pure Kotlin/JVM. Multipart encoding, the draft rules, bubble and pin placement, the edit layout, meta and titles, image encoding, the relay client and the device-flow polling. No Android dependencies, so its tests run on the JVM.
-- `feedbackkit/`: the Android library (namespace `com.artifact.feedbackkit`). The screenshot trigger, the window capture, the Compose sheet and the token store. minSdk 26, compileSdk and targetSdk 36.
-- `demo/`: a small sample app that uses FeedbackKit, like `apple/FeedbackDemo`.
+- `revisionkit/`: the Android library (namespace `com.artifact.revisionkit`). The screenshot trigger, the window capture, the Compose sheet and the token store. minSdk 26, compileSdk and targetSdk 36.
+- `demo/`: a small sample app that uses RevisionKit, like `apple/RevisionDemo`.
 - `minimal-demo/`: one screen with a Send feedback button, for the inbox (see [Run the minimal demo](#run-the-minimal-demo)).
 
 It's one Gradle build (AGP 9 with its built-in Kotlin) with a wrapper; it needs JDK 21 and the Android SDK.
 
-## Add FeedbackKit to an app
+## Add RevisionKit to an app
 
 1. Include the library. Until it's published, use this repo's Gradle build from a checkout, as a composite build:
 
@@ -21,19 +21,19 @@ It's one Gradle build (AGP 9 with its built-in Kotlin) with a wrapper; it needs 
    ```kotlin
    // app/build.gradle.kts
    dependencies {
-       implementation("com.artifact.feedbackkit:feedbackkit")
+       implementation("com.artifact.revisionkit:revisionkit")
    }
    ```
 
-   Or copy `core/` and `feedbackkit/` into the app's build as modules and depend on `project(":feedbackkit")`. FeedbackKit uses Compose and Material 3; the app doesn't have to.
+   Or copy `core/` and `revisionkit/` into the app's build as modules and depend on `project(":revisionkit")`. RevisionKit uses Compose and Material 3; the app doesn't have to.
 
 2. Register the app's product in the relay's `vars.PRODUCTS`, the same as for a website (see the root README). A native app sends no `Origin` header, and the relay accepts that.
 
 3. Configure it at launch, and add a way in:
 
    ```kotlin
-   import com.artifact.feedbackkit.Feedback
-   import com.artifact.feedbackkit.FeedbackButton
+   import com.artifact.revisionkit.Feedback
+   import com.artifact.revisionkit.FeedbackButton
 
    class MyApp : Application() {
        override fun onCreate() {
@@ -99,7 +99,7 @@ cd android
 $ANDROID_HOME/emulator/emulator -avd <avd> -no-window -no-audio -no-boot-anim -no-snapshot-save &
 adb wait-for-device
 adb install -r demo/build/outputs/apk/debug/demo-debug.apk
-adb shell am start -n com.artifact.feedback/.MainActivity
+adb shell am start -n com.artifact.revision/.MainActivity
 ```
 
 The demo files under the product `feedback`. On an emulator, `adb shell input keyevent KEYCODE_SYSRQ` (or `adb shell input keycombination KEYCODE_POWER KEYCODE_VOLUME_DOWN`) takes a real screenshot and opens the sheet. `adb exec-out screencap` doesn't: it isn't a screenshot the system reports to apps.
@@ -109,7 +109,7 @@ To try it without GitHub, point it at the local review server, which stores repo
 ```bash
 npm run review:local &                 # from the repo root; port 5184, reports in .feedback/reviews
 adb reverse tcp:5184 tcp:5184          # the server only answers to a loopback Host
-adb shell am start -S -n com.artifact.feedback/.MainActivity \
+adb shell am start -S -n com.artifact.revision/.MainActivity \
   --es feedback_relay http://127.0.0.1:5184 \
   --es feedback_open 1 --es feedback_sample all --es feedback_autosend 1
 ls .feedback/reviews/1                 # review.json and image
@@ -117,10 +117,10 @@ ls .feedback/reviews/1                 # review.json and image
 
 ### Debug launch hooks
 
-Debug builds read these intent extras at launch (`--es <name> <value>`), the same names as the iOS demo's environment variables. Debug builds allow plain http to the loopback and the emulator's host (`10.0.2.2`). Outcomes are logged under the tags `FeedbackKit` and `FeedbackDemo`:
+Debug builds read these intent extras at launch (`--es <name> <value>`), the same names as the iOS demo's environment variables. Debug builds allow plain http to the loopback and the emulator's host (`10.0.2.2`). Outcomes are logged under the tags `RevisionKit` and `RevisionDemo`:
 
 ```bash
-adb logcat -s FeedbackKit FeedbackDemo
+adb logcat -s RevisionKit RevisionDemo
 ```
 
 | Name | Effect |
@@ -146,7 +146,7 @@ adb logcat -s FeedbackKit FeedbackDemo
 
 ## Run the minimal demo
 
-`minimal-demo/` (application id `com.artifact.feedback.minimal`) is one Activity with a title and a Send feedback button that calls `Feedback.present()`. It files under the product `demo` to `http://127.0.0.1:8787`, the port of a local `wrangler dev` of the relay, where `demo` has `destination: "inbox"`. Debug builds allow plain http to `127.0.0.1` and `localhost` only.
+`minimal-demo/` (application id `com.artifact.revision.minimal`) is one Activity with a title and a Send feedback button that calls `Feedback.present()`. It files under the product `demo` to `http://127.0.0.1:8787`, the port of a local `wrangler dev` of the relay, where `demo` has `destination: "inbox"`. Debug builds allow plain http to `127.0.0.1` and `localhost` only.
 
 ```bash
 npm run dev &                          # from the repo root: wrangler dev on port 8787
@@ -154,10 +154,10 @@ cd android
 ./gradlew :minimal-demo:assembleDebug
 adb install -r minimal-demo/build/outputs/apk/debug/minimal-demo-debug.apk
 adb reverse tcp:8787 tcp:8787          # the emulator's 127.0.0.1:8787 is the Mac's
-adb shell am start -n com.artifact.feedback.minimal/.MainActivity
+adb shell am start -n com.artifact.revision.minimal/.MainActivity
 ```
 
-Debug builds read these intent extras at launch (`--es <name> <value>`); outcomes are logged under `FeedbackMinimal` and `FeedbackKit`:
+Debug builds read these intent extras at launch (`--es <name> <value>`); outcomes are logged under `FeedbackMinimal` and `RevisionKit`:
 
 | Name | Effect |
 |---|---|
@@ -168,6 +168,6 @@ Debug builds read these intent extras at launch (`--es <name> <value>`); outcome
 The debug build packages the repo's `fixtures/` as assets, so the hook reads the same receipt as the core tests. For a screenshot of the inbox sent state:
 
 ```bash
-adb shell am start -S -n com.artifact.feedback.minimal/.MainActivity --es feedback_sent inbox
+adb shell am start -S -n com.artifact.revision.minimal/.MainActivity --es feedback_sent inbox
 sleep 5; adb exec-out screencap -p > inbox-sent.png
 ```

@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose) apply false
 }
 
-// The coordinates an app's composite build substitutes: com.artifact.feedbackkit:feedbackkit.
+// The coordinates an app's composite build substitutes: com.artifact.revisionkit:revisionkit.
 subprojects {
-    group = "com.artifact.feedbackkit"
+    group = "com.artifact.revisionkit"
 }

@@ -1,5 +1,5 @@
 {
-  "description": "A native report as FeedbackKit sends it: no Origin header, a screenshot, review=1 with pins, and meta. The Worker's tests file it and check the issue; FeedbackKit's tests encode it and check the form fields.",
+  "description": "A native report as RevisionKit sends it: no Origin header, a screenshot, review=1 with pins, and meta. The Worker's tests file it and check the issue; RevisionKit's tests encode it and check the form fields.",
   "product": "menagerie",
   "message": "The sort menu doesn't open",
   "review": true,

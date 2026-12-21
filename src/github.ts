@@ -1,4 +1,4 @@
-export const GITHUB_USER_AGENT = "feedback-relay";
+export const GITHUB_USER_AGENT = "revision-relay";
 
 let API = "https://api.github.com";
 let UPLOADS = "https://uploads.github.com";

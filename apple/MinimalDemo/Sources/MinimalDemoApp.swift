@@ -1,4 +1,4 @@
-import FeedbackKit
+import RevisionKit
 import SwiftUI
 
 @main

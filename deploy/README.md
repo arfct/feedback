@@ -1,4 +1,4 @@
-# Deploy a feedback relay on your own domain
+# Deploy a Revision relay on your own domain
 
 Two setups are common:
 
@@ -7,7 +7,7 @@ Two setups are common:
 
 This guide deploys the hosted relay. Its standard capture sheet files reports directly to GitHub. To retain comments and screenshots on the Worker before filing, enable the optional persistent workspace for the product and load the workspace element in the app. [Workspace setup and privacy](../README.md#host-a-workspace-on-cloudflare)
 
-Run these Bash commands from a checkout of the feedback release or PR commit you intend to deploy. An application repository can keep its own deployment manifest and invoke these commands in a second checkout pinned to that commit. One relay can serve several registered repositories.
+Run these Bash commands from a checkout of the revision release or PR commit you intend to deploy. An application repository can keep its own deployment manifest and invoke these commands in a second checkout pinned to that commit. One relay can serve several registered repositories.
 
 ## Cloudflare setup in three steps
 
@@ -27,11 +27,11 @@ Copy the example manifest to your deployment repository. Set a unique Worker nam
 
 ### Inbox storage
 
-The relay binds a D1 database `DB` (`feedback`) and an R2 bucket `CAPTURES` (`feedback-captures`) and runs a daily Cron Trigger for the [inbox](../README.md#inbox). They hold data only for products whose `destination` is `"inbox"`, but the bindings are part of every deployment. Give the deploy token **D1 · Edit** and **Workers R2 Storage · Edit** on the account. Create both once, before the first deploy that includes them:
+The relay binds a D1 database `DB` (`revision`) and an R2 bucket `CAPTURES` (`revision-captures`) and runs a daily Cron Trigger for the [inbox](../README.md#inbox). They hold data only for products whose `destination` is `"inbox"`, but the bindings are part of every deployment. Give the deploy token **D1 · Edit** and **Workers R2 Storage · Edit** on the account. Create both once, before the first deploy that includes them:
 
 ```sh
-npx wrangler d1 create feedback
-npx wrangler r2 bucket create feedback-captures
+npx wrangler d1 create revision
+npx wrangler r2 bucket create revision-captures
 ```
 
 Put the database ID `wrangler d1 create` prints in the manifest as `d1DatabaseId`. Without it, Wrangler provisions the database or asks for one on deploy. Apply the schema before sending inbox traffic, and again whenever a release adds a file under `migrations/`:
