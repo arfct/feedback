@@ -1,0 +1,14 @@
+{
+  // The site in site/ alone, served for review at revision.fyi/beta. No relay:
+  // nothing under /v1, /v2 or /mcp answers here, so /beta/setup works only with ?mock=1.
+  // Built by scripts/build-beta.mjs, deployed with `npm run deploy:beta`.
+  "name": "revision-beta",
+  "main": "worker.js",
+  "compatibility_date": "2026-07-29",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "revision.fyi/beta", "zone_name": "revision.fyi" },
+    { "pattern": "revision.fyi/beta/*", "zone_name": "revision.fyi" }
+  ],
+  "assets": { "directory": "../.build/beta", "binding": "ASSETS", "run_worker_first": true, "html_handling": "auto-trailing-slash", "not_found_handling": "none" }
+}
