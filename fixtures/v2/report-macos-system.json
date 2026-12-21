@@ -1,0 +1,64 @@
+{
+  "schema": "feedback.report/2",
+  "id": "0b9d4c1e-72aa-4f0e-8d3b-5a6c7e8f9012",
+  "product": "demo",
+  "createdAt": "2026-12-19T18:20:05Z",
+  "kind": "bug",
+  "message": "The sidebar selection is unreadable in dark mode.",
+  "client": {
+    "name": "feedback-capture-macos",
+    "version": "0.1.0",
+    "kind": "system"
+  },
+  "attachments": [
+    {
+      "id": "shot-1",
+      "type": "screenshot",
+      "mediaType": "image/png",
+      "bytes": 913220,
+      "size": {
+        "width": 2400,
+        "height": 1600,
+        "scale": 2
+      },
+      "capturedAt": "2026-12-19T18:19:48Z",
+      "markup": "burned"
+    }
+  ],
+  "annotations": [
+    {
+      "attachment": "shot-1",
+      "x": 0.12,
+      "y": 0.31,
+      "w": 0.2,
+      "h": 0.05,
+      "text": "White text on light blue."
+    }
+  ],
+  "context": {
+    "surface": {
+      "kind": "app",
+      "bundleId": "com.example.notes",
+      "appName": "Notes Example",
+      "windowTitle": "All notes"
+    },
+    "app": {
+      "id": "com.example.notes",
+      "version": "2.3.1",
+      "build": "418"
+    },
+    "device": {
+      "platform": "macos",
+      "osVersion": "26.2",
+      "model": "Mac16,1",
+      "locale": "en-US",
+      "timezone": "America/Los_Angeles",
+      "screen": {
+        "width": 1728,
+        "height": 1117,
+        "scale": 2
+      },
+      "appearance": "dark"
+    }
+  }
+}

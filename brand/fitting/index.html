@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fitting: brand direction for arfct/feedback</title>
+<style>
+@font-face { font-family: "Jost"; src: url(../fonts/jost.woff2) format("woff2"); font-weight: 100 900; font-style: normal; }
+@font-face { font-family: "Jost"; src: url(../fonts/jost-italic.woff2) format("woff2"); font-weight: 100 900; font-style: italic; }
+@font-face { font-family: "DM Mono"; src: url(../fonts/dm-mono-400.woff2) format("woff2"); font-weight: 400; }
+@font-face { font-family: "DM Mono"; src: url(../fonts/dm-mono-500.woff2) format("woff2"); font-weight: 500; }
+:root {
+  --navy: #1C2536; --navy-2: #2A3550; --muslin: #E9E1D0; --chalk: #FBF9F4; --tape: #F4C531; --pin: #E0452B; --thread: #6F7F9C; --ink: #1C2536;
+  --sans: "Jost", "Futura", "Century Gothic", sans-serif; --mono: "DM Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--muslin); }
+body { margin: 0; font-family: var(--sans); color: var(--ink); font-size: 18px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+  background:
+    repeating-linear-gradient(0deg, rgba(28,37,54,.035) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(28,37,54,.03) 0 1px, transparent 1px 3px),
+    var(--muslin); }
+h1, h2, h3, p, figure, dl, dd { margin: 0; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 48px; }
+.label { font-family: var(--mono); font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--thread); display: flex; gap: 14px; align-items: center; }
+.label b { font-weight: 500; color: var(--ink); }
+.label::after { content: ""; flex: 1; border-top: 1.5px dashed rgba(28,37,54,.35); }
+
+/* wordmark: the two dots of the i are pin heads */
+.wm { font-weight: 500; letter-spacing: -.01em; display: inline-flex; line-height: 1; }
+.wm i { font-style: normal; position: relative; }
+.wm i::before { content: ""; position: absolute; left: 50%; top: -.02em; width: .2em; height: .2em; margin-left: -.1em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8d76 0 18%, var(--pin) 45%); box-shadow: .03em .05em 0 rgba(0,0,0,.18); }
+
+.bar { display: flex; align-items: center; justify-content: space-between; padding: 28px 0; }
+.bar .wm { font-size: 34px; }
+.bar nav { display: flex; gap: 32px; font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+.bar nav span:last-child { background: var(--navy); color: var(--chalk); padding: 10px 16px; border-radius: 999px; margin-top: -10px; }
+
+.hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; padding: 40px 0 72px; }
+.hero h1 { font-weight: 300; font-size: 132px; line-height: .92; letter-spacing: -.035em; }
+.hero h1 em { font-style: italic; font-weight: 400; }
+.hero .sub { font-size: 24px; line-height: 1.4; max-width: 30em; margin-top: 32px; font-weight: 400; }
+.hero .cta { display: flex; gap: 14px; margin-top: 36px; align-items: center; }
+.btn { font-family: var(--sans); font-size: 17px; font-weight: 500; padding: 14px 24px; border-radius: 999px; border: 1.5px solid var(--navy); background: transparent; color: var(--navy); display: inline-flex; gap: 10px; align-items: center; }
+.btn.primary { background: var(--navy); color: var(--chalk); }
+.btn .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--pin); }
+.pattern { width: 100%; height: auto; display: block; }
+
+/* tape measure: the iteration timeline */
+.tape { background: var(--tape); border-top: 2px solid var(--navy); border-bottom: 2px solid var(--navy); height: 76px; position: relative; overflow: hidden;
+  background-image: repeating-linear-gradient(90deg, var(--navy) 0 2px, transparent 2px 96px), repeating-linear-gradient(90deg, rgba(28,37,54,.75) 0 1px, transparent 1px 12px);
+  background-size: 96px 30px, 12px 14px; background-repeat: repeat-x; background-position: 24px 0, 24px 0; }
+.tape ol { list-style: none; margin: 0; padding: 0 0 0 24px; display: flex; position: absolute; bottom: 6px; left: 0; font-family: var(--mono); font-weight: 500; font-size: 22px; }
+.tape li { width: 96px; padding-left: 8px; }
+.tape li.now { color: var(--pin); }
+.tape li.now::after { content: " fits"; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+.tape li.next { opacity: .45; }
+
+section { padding: 88px 0 0; }
+.cols { display: grid; gap: 28px; margin-top: 36px; }
+h2 { font-weight: 300; font-size: 56px; line-height: 1; letter-spacing: -.02em; margin-top: 28px; max-width: 16em; }
+h2 em { font-weight: 400; }
+.note { font-size: 18px; max-width: 38em; margin-top: 16px; color: #3a4560; }
+
+.marks { grid-template-columns: 1fr 1.5fr 1fr; }
+.tile { border-radius: 6px; min-height: 300px; display: grid; place-items: center; position: relative; }
+.tile small { position: absolute; left: 18px; bottom: 14px; font-family: var(--mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
+.tile.a { background: var(--navy); color: var(--chalk); }
+.tile.b { background: var(--chalk); border: 1.5px solid var(--navy); }
+.tile.b .wm { font-size: 124px; }
+.tile.c { background: var(--tape); }
+.icon { width: 168px; height: 168px; border-radius: 38px; background: var(--muslin); display: grid; place-items: center; box-shadow: 0 14px 30px rgba(0,0,0,.3); }
+
+/* fabric swatches with a pinked edge */
+.swatches { grid-template-columns: repeat(6, 1fr); gap: 18px; }
+.sw { height: 230px; padding: 18px 16px 30px; display: flex; flex-direction: column; justify-content: flex-end; font-family: var(--mono); font-size: 12px; letter-spacing: .06em; position: relative;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; }
+.sw b { font-family: var(--sans); font-size: 20px; font-weight: 500; letter-spacing: 0; display: block; }
+.sw::before { content: ""; position: absolute; left: 12px; right: 12px; top: 12px; border-top: 1.5px dashed currentColor; opacity: .5; }
+
+.type { grid-template-columns: 1.3fr 1fr; }
+.spec { background: var(--chalk); border: 1.5px solid var(--navy); border-radius: 6px; padding: 36px 40px; }
+.spec .big { font-size: 150px; white-space: nowrap; font-weight: 300; line-height: .9; letter-spacing: -.04em; }
+.spec .row { display: flex; gap: 28px; font-size: 30px; margin-top: 18px; align-items: baseline; flex-wrap: wrap; }
+.spec p.body { font-size: 19px; margin-top: 22px; max-width: 30em; }
+.spec .meta { font-family: var(--mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--thread); margin-top: 26px; }
+.spec.mono { background: var(--navy); color: var(--chalk); border-color: var(--navy); font-family: var(--mono); }
+.spec.mono .big { font-family: var(--mono); font-size: 96px; letter-spacing: -.04em; font-weight: 400; }
+.spec.mono pre { font-family: var(--mono); font-size: 15px; line-height: 1.7; margin: 26px 0 0; color: #c9d2e6; }
+.spec.mono pre b { color: var(--tape); font-weight: 500; }
+
+/* overlay mock */
+.stage { grid-template-columns: 1.65fr 1fr; align-items: start; }
+.surface { position: relative; border-radius: 10px; overflow: hidden; border: 1.5px solid var(--navy); background: #fff; font-family: -apple-system, system-ui, sans-serif; font-size: 14px; color: #222; box-shadow: 0 30px 60px -30px rgba(28,37,54,.55); }
+.chrome { height: 38px; background: #ebe9e4; display: flex; align-items: center; gap: 7px; padding: 0 14px; border-bottom: 1px solid #d5d2ca; }
+.chrome i { width: 11px; height: 11px; border-radius: 50%; background: #c9c5ba; }
+.chrome span { margin-left: 16px; background: #fff; border-radius: 6px; padding: 4px 14px; font-size: 12px; color: #666; flex: 1; max-width: 420px; }
+.app { padding: 28px 36px 170px; position: relative; }
+.app h4 { font: 600 22px/1.2 -apple-system, system-ui, sans-serif; margin: 0 0 4px; }
+.app .who { color: #777; font-size: 13px; }
+.app table { width: 100%; border-collapse: collapse; margin-top: 20px; font-variant-numeric: tabular-nums; }
+.app th, .app td { text-align: left; padding: 11px 12px; border-bottom: 1px solid #eee; }
+.app th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #888; }
+.app .run { margin-top: 22px; display: inline-block; padding: 10px 18px; border-radius: 8px; background: #d9d9d9; color: #888; font-weight: 600; }
+.veil { position: absolute; inset: 38px 0 0; background: rgba(28,37,54,.16); }
+.outline { position: absolute; border: 1.5px dashed var(--pin); border-radius: 5px; }
+.pinhead { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9a85 0 14%, var(--pin) 42%); color: #fff; font: 500 15px/34px var(--mono); text-align: center; box-shadow: 3px 5px 0 rgba(28,37,54,.25); }
+.pinhead::after { content: ""; position: absolute; left: 26px; top: 28px; width: 34px; height: 2px; background: linear-gradient(90deg, #8d97ad, #dfe4ee); transform: rotate(42deg); transform-origin: 0 0; border-radius: 2px; }
+.pnote { position: absolute; background: var(--chalk); border: 1.5px solid var(--navy); border-radius: 12px; padding: 12px 14px; width: 270px; font-family: var(--sans); font-size: 15px; line-height: 1.35; color: var(--ink); box-shadow: 4px 6px 0 rgba(28,37,54,.18); }
+.pnote small { display: block; font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--thread); margin-bottom: 4px; }
+.pnote code { font-family: var(--mono); font-size: 11.5px; color: var(--thread); display: block; margin-top: 6px; }
+.tools { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--navy); color: var(--chalk); border-radius: 999px; padding: 7px; display: flex; gap: 4px; font-family: var(--sans); font-size: 14px; font-weight: 500; white-space: nowrap; box-shadow: 0 12px 24px rgba(28,37,54,.4); }
+.tools span { padding: 8px 15px; border-radius: 999px; }
+.tools .on { background: var(--chalk); color: var(--navy); }
+.tools .send { background: var(--tape); color: var(--navy); }
+
+.ticket { background: var(--chalk); border: 1.5px solid var(--navy); border-radius: 14px; overflow: hidden; box-shadow: 6px 8px 0 rgba(28,37,54,.16); }
+.ticket header { background: var(--tape); padding: 12px 22px; font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; display: flex; justify-content: space-between; border-bottom: 1.5px solid var(--navy); }
+.ticket .in { padding: 24px 22px 22px; }
+.ticket h3 { font-size: 34px; font-weight: 400; line-height: 1.05; letter-spacing: -.015em; }
+.ticket p { margin-top: 12px; font-size: 16.5px; }
+.ticket .alt { margin-top: 16px; padding: 12px 14px; border: 1.5px dashed rgba(28,37,54,.45); border-radius: 8px; font-size: 15px; }
+.ticket .alt small { font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--thread); display: block; margin-bottom: 3px; }
+.ticket .acts { display: flex; gap: 10px; margin-top: 20px; }
+.ticket .btn { flex: 1; justify-content: center; font-size: 16px; padding: 13px 10px; }
+.thread { margin-top: 22px; font-size: 15px; display: grid; gap: 10px; }
+.thread div { display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding-top: 10px; border-top: 1.5px dashed rgba(28,37,54,.3); }
+.thread b { font-family: var(--mono); font-weight: 500; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--thread); padding-top: 3px; }
+
+.vocab { margin-top: 36px; border: 1.5px solid var(--navy); border-radius: 6px; background: var(--chalk); display: grid; grid-template-columns: repeat(4, 1fr); }
+.vocab div { padding: 22px 24px 24px; border-right: 1.5px dashed rgba(28,37,54,.35); border-bottom: 1.5px dashed rgba(28,37,54,.35); }
+.vocab div:nth-child(4n) { border-right: 0; }
+.vocab div:nth-last-child(-n+4) { border-bottom: 0; }
+.vocab s { font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--thread); text-decoration-color: var(--pin); text-decoration-thickness: 1.5px; }
+.vocab b { display: block; font-size: 32px; font-weight: 400; letter-spacing: -.01em; line-height: 1.1; margin-top: 6px; }
+.vocab span { display: block; font-size: 14.5px; color: #3a4560; margin-top: 6px; line-height: 1.35; }
+
+.motion { grid-template-columns: repeat(4, 1fr); }
+.mo { background: var(--navy); color: var(--chalk); border-radius: 6px; padding: 22px; min-height: 210px; display: flex; flex-direction: column; justify-content: space-between; }
+.mo svg { width: 100%; height: 90px; }
+.mo b { font-weight: 500; font-size: 19px; display: block; }
+.mo span { font-size: 14.5px; color: #b9c2d8; line-height: 1.35; display: block; margin-top: 4px; }
+footer { margin-top: 96px; padding: 28px 0 40px; border-top: 1.5px dashed rgba(28,37,54,.4); font-family: var(--mono); font-size: 12px; letter-spacing: .08em; color: var(--thread); display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <span class="wm">f<i>ı</i>tt<i>ı</i>ng</span>
+    <nav><span>How a fitting goes</span><span>For tailors (agents)</span><span>Docs</span><span>Book a fitting</span></nav>
+  </div>
+  <div class="hero">
+    <div>
+      <p class="label"><b>Direction 2</b> Fitting, by Artifact</p>
+      <h1 style="margin-top:28px">Software, <em>fitted.</em></h1>
+      <p class="sub">Try the build on. Pin it where it is off. A coding agent makes the alteration, and you try on the next one until it fits.</p>
+      <div class="cta"><span class="btn primary"><span class="dot"></span>Book a fitting</span><span class="btn">For tailors: connect an agent</span></div>
+    </div>
+    <svg class="pattern" viewBox="0 0 520 520" role="img" aria-label="A sewing pattern piece labelled Fitting 12 with three pins in it">
+      <path d="M92 60 C180 30 300 30 400 70 L470 250 C440 330 440 400 462 470 L70 470 C96 380 90 300 52 232 Z" fill="#FBF9F4" stroke="#1C2536" stroke-width="2.5"/>
+      <path d="M106 80 C186 54 296 54 386 88 L446 250 C420 330 420 392 436 448 L98 448 C118 372 112 300 78 234 Z" fill="none" stroke="#1C2536" stroke-width="1.5" stroke-dasharray="7 6"/>
+      <path d="M256 120 L256 400 M246 134 L256 120 L266 134 M246 386 L256 400 L266 386" fill="none" stroke="#1C2536" stroke-width="1.5"/>
+      <path d="M52 232 l-14 6 M470 250 l14 -4 M250 470 v14 M270 470 v14" stroke="#1C2536" stroke-width="2.5"/>
+      <text x="278" y="196" font-family="DM Mono, monospace" font-size="13" letter-spacing="2" fill="#1C2536">FITTING 12</text>
+      <text x="278" y="218" font-family="DM Mono, monospace" font-size="11" letter-spacing="2" fill="#6F7F9C">ANALYTICAL ENGINE</text>
+      <text x="278" y="238" font-family="DM Mono, monospace" font-size="11" letter-spacing="2" fill="#6F7F9C">FOR A. LOVELACE</text>
+      <text x="278" y="258" font-family="DM Mono, monospace" font-size="11" letter-spacing="2" fill="#6F7F9C">SHA 5264906</text>
+      <path d="M150 300 C200 280 220 330 210 372" fill="none" stroke="#E0452B" stroke-width="2" stroke-dasharray="3 5"/>
+      <g stroke-linecap="round">
+        <line x1="150" y1="150" x2="206" y2="190" stroke="#8d97ad" stroke-width="2.5"/><circle cx="146" cy="147" r="13" fill="#E0452B"/><circle cx="142" cy="143" r="3.5" fill="#ff9a85"/>
+        <line x1="366" y1="336" x2="310" y2="372" stroke="#8d97ad" stroke-width="2.5"/><circle cx="370" cy="333" r="13" fill="#E0452B"/><circle cx="366" cy="329" r="3.5" fill="#ff9a85"/>
+        <line x1="150" y1="394" x2="204" y2="356" stroke="#8d97ad" stroke-width="2.5"/><circle cx="146" cy="397" r="13" fill="#F4C531" stroke="#1C2536" stroke-width="1.5"/>
+      </g>
+    </svg>
+  </div>
+</div>
+<div class="tape" aria-label="Fittings 1 to 14 as a tape measure; fitting 12 fits">
+  <ol><li>1</li><li>2</li><li>3</li><li>4</li><li>5</li><li>6</li><li>7</li><li>8</li><li>9</li><li>10</li><li>11</li><li class="now">12</li><li class="next">13</li><li class="next">14</li><li class="next">15</li></ol>
+</div>
+
+<div class="wrap">
+<section>
+  <p class="label"><b>A</b> The mark</p>
+  <h2>The two dots of the <em>i</em> are pin heads.</h2>
+  <p class="note">The icon is one pin through a basted seam. The pin is the product's whole input: a person puts one in where the build is off.</p>
+  <div class="cols marks">
+    <div class="tile a"><div class="icon"><svg width="120" height="120" viewBox="0 0 120 120"><path d="M14 78 C44 58 76 98 108 70" fill="none" stroke="#1C2536" stroke-width="4" stroke-dasharray="9 8" stroke-linecap="round"/><line x1="40" y1="34" x2="62" y2="66" stroke="#1C2536" stroke-width="4" stroke-linecap="round"/><line x1="70" y1="78" x2="88" y2="104" stroke="#1C2536" stroke-width="4" stroke-linecap="round"/><circle cx="36" cy="28" r="15" fill="#E0452B"/><circle cx="31" cy="23" r="4" fill="#ff9a85"/></svg></div><small>App icon</small></div>
+    <div class="tile b"><span class="wm">f<i>ı</i>tt<i>ı</i>ng</span><small style="color:#6F7F9C">Wordmark, Jost Medium</small></div>
+    <div class="tile c"><svg width="150" height="150" viewBox="0 0 120 120"><path d="M14 78 C44 58 76 98 108 70" fill="none" stroke="#1C2536" stroke-width="4" stroke-dasharray="9 8" stroke-linecap="round"/><line x1="40" y1="34" x2="62" y2="66" stroke="#1C2536" stroke-width="4" stroke-linecap="round"/><line x1="70" y1="78" x2="88" y2="104" stroke="#1C2536" stroke-width="4" stroke-linecap="round"/><circle cx="36" cy="28" r="15" fill="#1C2536"/></svg><small>One colour, on tape yellow</small></div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>B</b> Palette</p>
+  <h2>Cloth, chalk, tape and one red pin.</h2>
+  <div class="cols swatches">
+    <div class="sw" style="background:#1C2536;color:#FBF9F4"><b>Worsted navy</b>#1C2536<br>ink, primary fill</div>
+    <div class="sw" style="background:#2A3550;color:#FBF9F4"><b>Lining</b>#2A3550<br>raised dark surface</div>
+    <div class="sw" style="background:#FBF9F4;border:1.5px solid #1C2536"><b>Chalk</b>#FBF9F4<br>cards, notes</div>
+    <div class="sw" style="background:#d9cfb9"><b>Muslin</b>#E9E1D0<br>page ground</div>
+    <div class="sw" style="background:#F4C531"><b>Tape</b>#F4C531<br>iterations, "it fits"</div>
+    <div class="sw" style="background:#E0452B;color:#fff"><b>Pin</b>#E0452B<br>pins only</div>
+  </div>
+  <p class="note">Basting thread #6F7F9C is the sixth colour, for dashed rules and secondary text. Pin red is never used for errors or buttons.</p>
+</section>
+
+<section>
+  <p class="label"><b>C</b> Type</p>
+  <h2>Pattern-envelope geometry and a ruler's numerals.</h2>
+  <div class="cols type">
+    <div class="spec">
+      <div class="big">Fitting 12</div>
+      <div class="row"><span style="font-weight:300">Light</span><span>Regular</span><span style="font-weight:500">Medium</span><span style="font-weight:600">Semibold</span><span style="font-style:italic">Italic</span></div>
+      <p class="body">Ada Lovelace pinned the seventh row of the table. The tailor took in the sign handling, and fitting 13 was ready eleven minutes later.</p>
+      <p class="meta">Jost · Owen Earnest · SIL Open Font License 1.1 · display and text</p>
+    </div>
+    <div class="spec mono">
+      <div class="big">12 → 13</div>
+<pre>fitting    <b>12</b> → 13
+pin 1      0.8124, 0.6031
+target     td.result:nth-child(4)
+altered    src/bernoulli.ts:42
+verdict    <b>it fits</b></pre>
+      <p class="meta" style="color:#9aa6c2">DM Mono · Colophon Foundry · SIL Open Font License 1.1 · measurements, labels, code</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>D</b> In the capture overlay</p>
+  <h2>A pin goes in. A fitting comes back.</h2>
+  <div class="cols stage">
+    <div class="surface">
+      <div class="chrome"><i></i><i></i><i></i><span>engine.example/notes/g</span></div>
+      <div class="app">
+        <h4>Note G · Numbers of Bernoulli</h4>
+        <div class="who">Analytical Engine · operation cards loaded · fitting 12</div>
+        <table>
+          <tr><th>Index</th><th>Operation cards</th><th>Result</th><th>Status</th></tr>
+          <tr><td>B1</td><td>3</td><td>1/6</td><td>Printed</td></tr>
+          <tr><td>B3</td><td>9</td><td>−1/30</td><td>Printed</td></tr>
+          <tr><td>B5</td><td>17</td><td>1/42</td><td>Printed</td></tr>
+          <tr><td>B7</td><td>25</td><td>1/30</td><td>Printed</td></tr>
+        </table>
+        <span class="run">Run the cards</span>
+      </div>
+      <div class="veil"></div>
+      <div class="outline" style="left:398px;top:312px;width:82px;height:34px"></div>
+      <div class="pinhead" style="left:466px;top:286px">1</div>
+      <div class="pnote" style="left:400px;top:374px"><small>Pin 1 · Ada Lovelace</small>The sign is wrong here. B7 should be −1/30.<code>td.result · row "B7"</code></div>
+      <div class="outline" style="left:30px;top:376px;width:142px;height:42px"></div>
+      <div class="pinhead" style="left:156px;top:350px">2</div>
+      <div class="tools"><span class="on">Pin</span><span>Chalk</span><span>Cover</span><span>Add a look</span><span class="send">Send to the tailor</span></div>
+    </div>
+    <div>
+      <div class="ticket">
+        <header><span>Fitting 13 is ready</span><span>11 min</span></header>
+        <div class="in">
+          <h3>Try it on. Does it fit?</h3>
+          <p>Your pin on the B7 row was altered in fitting 13.</p>
+          <div class="alt"><small>Alteration · the tailor</small>B7 now prints −1/30. The sign was dropped for every fourth index.</div>
+          <div class="acts"><span class="btn primary">It fits</span><span class="btn">Still off</span></div>
+        </div>
+      </div>
+      <div class="thread">
+        <div><b>Client</b><span>Ada Lovelace put in 2 pins on fitting 12.</span></div>
+        <div><b>Tailor</b><span>An agent took pin 1 and opened an alteration in <span style="font-family:var(--mono);font-size:13px">bernoulli.ts</span>.</span></div>
+        <div><b>Cutter</b><span>Charles Babbage approved the alteration. Fitting 13 was cut.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>E</b> Vocabulary</p>
+  <h2>No tickets. Pins, alterations and fittings.</h2>
+  <div class="vocab">
+    <div><s>Report</s><b>Note</b><span>One visit's pins and what the client said.</span></div>
+    <div><s>Annotation</s><b>Pin</b><span>Kept. The word is already the tailor's.</span></div>
+    <div><s>Iteration, build</s><b>Fitting</b><span>Numbered. "Fitting 12" is a build you can try on.</span></div>
+    <div><s>Fix</s><b>Alteration</b><span>A change made in answer to a pin.</span></div>
+    <div><s>Coding agent</s><b>Tailor</b><span>Takes a pin, makes the alteration, says what it did.</span></div>
+    <div><s>Reporter</s><b>Client</b><span>The person the software is being made for.</span></div>
+    <div><s>Verified</s><b>It fits</b><span>The client's word. Nobody else can say it.</span></div>
+    <div><s>Reopened</s><b>Still off</b><span>The pin stays in for the next fitting.</span></div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>F</b> Motion</p>
+  <h2>Things are pinned, sewn and measured.</h2>
+  <div class="cols motion">
+    <div class="mo"><svg viewBox="0 0 200 90"><line x1="60" y1="20" x2="100" y2="62" stroke="#8d97ad" stroke-width="3" stroke-linecap="round"/><circle cx="56" cy="16" r="11" fill="#E0452B"/><ellipse cx="104" cy="68" rx="26" ry="5" fill="none" stroke="#FBF9F4" stroke-dasharray="3 4"/></svg><div><b>Push in</b><span>A pin drops 8 px and settles with one overshoot. The cloth dimples.</span></div></div>
+    <div class="mo"><svg viewBox="0 0 200 90"><path d="M10 60 C60 20 120 80 190 34" fill="none" stroke="#F4C531" stroke-width="3" stroke-dasharray="10 8" stroke-linecap="round"/><path d="M10 60 C60 20 120 80 190 34" fill="none" stroke="#FBF9F4" stroke-opacity=".25" stroke-width="1"/></svg><div><b>Sew</b><span>Progress is a dashed line that stitches along its path, one dash at a time.</span></div></div>
+    <div class="mo"><svg viewBox="0 0 200 90"><rect x="6" y="30" width="188" height="34" fill="#F4C531"/><g stroke="#1C2536" stroke-width="2"><path d="M20 30v16M50 30v10M80 30v16M110 30v10M140 30v16M170 30v10"/></g><path d="M110 22 l6 -10 h-12 z" fill="#E0452B"/></svg><div><b>Measure</b><span>The tape slides one unit left when a fitting is cut. The red marker stays put.</span></div></div>
+    <div class="mo"><svg viewBox="0 0 200 90"><path d="M30 14 C70 30 70 60 30 78" fill="none" stroke="#FBF9F4" stroke-opacity=".4" stroke-width="2" stroke-dasharray="4 5"/><path d="M60 14 C90 30 90 60 60 78" fill="none" stroke="#FBF9F4" stroke-width="2.5"/><path d="M110 46 h50 m-10 -8 l10 8 l-10 8" fill="none" stroke="#F4C531" stroke-width="2.5"/></svg><div><b>Take in</b><span>Before and after: the old seam stays as a dashed ghost while the new one moves.</span></div></div>
+  </div>
+</section>
+
+<footer><span>Fitting · brand exploration for arfct/feedback · 2026-12-19</span><span>Jost and DM Mono are vendored under the SIL Open Font License 1.1</span></footer>
+</div>
+</body>
+</html>

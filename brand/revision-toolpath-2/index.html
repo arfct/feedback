@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revision: Toolpath, in Tween's colours</title>
+<style>
+
+@font-face { font-family: "Roboto Flex"; src: url(../fonts/roboto-flex.woff2) format("woff2"); font-weight: 100 1000; font-stretch: 25% 151%; }
+@font-face { font-family: "Martian Mono"; src: url(../fonts/martian-mono.woff2) format("woff2"); font-weight: 100 800; font-stretch: 75% 112.5%; }
+:root { --ink: #0B0D12; --bed: #F3F5F9; --plate: #FFFFFF; --steel: #5B6474; --rule: #D5DAE3; --lime: #C6FF00; --blue: #155DFC;
+  --sans: "Roboto Flex", system-ui, sans-serif; --mono: "Martian Mono", ui-monospace, Menlo, monospace; }
+* { box-sizing: border-box; }
+html { background: var(--bed); }
+body { margin: 0; font-family: var(--sans); color: var(--ink); font-size: 18px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+  background-image: linear-gradient(rgba(213,218,227,.55) 1px, transparent 1px), linear-gradient(90deg, rgba(213,218,227,.55) 1px, transparent 1px); background-size: 24px 24px; background-position: -1px -1px; }
+h1, h2, h3, p { margin: 0; }
+.wrap { max-width: 1248px; margin: 0 auto; padding: 0 48px; }
+.mono, .label { font-family: var(--mono); font-stretch: 87.5%; }
+.label { font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--steel); display: flex; gap: 14px; align-items: center; height: 48px; }
+.label b { color: var(--ink); font-weight: 600; background: var(--lime); padding: 3px 7px 2px; box-shadow: 0 0 0 1px var(--ink); }
+.label::after { content: ""; flex: 1; border-top: 1px solid var(--ink); }
+.bar { display: flex; justify-content: space-between; align-items: center; height: 96px; }
+.shot-hero .bar { display: none; } .shot-hero .wrap { padding-top: 24px; }
+.bar nav { display: flex; gap: 30px; font-size: 15px; font-weight: 500; align-items: center; }
+.bar nav span:last-child { background: var(--ink); color: var(--plate); padding: 9px 16px; }
+
+/* The pile. Every layer is one draft's letters at that draft's weight and width. --dp is its depth: 0 is current, -1 is being laid. */
+.stk { position: relative; display: inline-block; isolation: isolate; --step: .046em; --ax: 0%; --ay: 0%; }
+.ly { position: absolute; left: 0; top: 0; white-space: nowrap; line-height: 1; --dp: 0; font-style: normal; font-weight: normal;
+  transform: translate(calc(var(--ax) - var(--dp) * var(--step)), calc(var(--ay) + var(--dp) * var(--step)));
+  -webkit-text-stroke: var(--sw, .024em) var(--ink); paint-order: stroke fill; }
+.stk.flow .ly.cur { position: relative; }
+.sz { z-index: 99; position: absolute; left: var(--step); top: calc(-1 * var(--step)); white-space: nowrap; line-height: 1; color: transparent; pointer-events: none; }
+.noz { position: absolute; top: -50px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink); }
+.noz::before { content: ""; position: absolute; left: -9px; top: 0; border: 10px solid transparent; border-top: 16px solid var(--ink); border-bottom: 0; }
+.noz::after { content: ""; position: absolute; left: -4px; bottom: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 2px var(--ink); }
+.noz b { position: absolute; left: 14px; top: -4px; font: 600 10.5px/1 var(--mono); font-stretch: 87.5%; letter-spacing: .08em; white-space: nowrap; background: var(--blue); color: #fff; padding: 5px 7px 4px; }
+
+.wm { display: inline-flex; align-items: center; gap: .3em; font-size: 30px; line-height: 1; }
+.wm .stk { --step: max(1.5px, .046em); --sw: max(1px, .03em); }
+.wm .rev, .ctr { font-family: var(--mono); font-stretch: 87.5%; font-weight: 600; font-size: .42em; letter-spacing: .04em; border: .12em solid currentColor; padding: .32em .5em .26em; background: var(--plate); }
+.bar .wm .stk { width: 138px; height: 1em; }
+
+.hero { background: var(--plate); border: 1px solid var(--ink); padding: 0 56px; position: relative; overflow: hidden; }
+.hero .label::after { display: none; }
+.zones { display: flex; margin: 0 -56px; border-bottom: 1px solid var(--ink); font: 500 10px/1 var(--mono); font-stretch: 87.5%; color: var(--steel); }
+.zones span { flex: 1; text-align: center; padding: 6px 0 5px; border-right: 1px solid var(--ink); } .zones span:last-child { border-right: 0; }
+.extrude { position: relative; padding: 62px 0 38px 34px; }
+.stk.big { display: block; height: 1em; font-size: 176px; letter-spacing: -.02em; --step: 9px; --sw: 4px; }
+.ctr { position: absolute; right: 0; bottom: 38px; font-size: 40px; display: flex; border-width: 4px; }
+.od { display: inline-block; height: 1em; line-height: 1; overflow: hidden; }
+.od > span { display: block; } .od i { display: block; font-style: normal; height: 1em; }
+.readout { font-family: var(--mono); font-stretch: 87.5%; font-size: 11.5px; line-height: 1.35; border: 1.5px solid var(--ink); display: grid; grid-template-columns: 1fr 1fr; background: var(--plate); }
+.readout div { padding: 6px 8px 6px; border-bottom: 1px solid var(--ink); font-weight: 600; white-space: nowrap; }
+.readout div.l { border-right: 1px solid var(--ink); } .readout .full { grid-column: 1 / 3; } .readout div:last-child { border-bottom: 0; }
+.readout div span { display: block; color: var(--steel); text-transform: uppercase; letter-spacing: .08em; font-size: 8.5px; font-weight: 500; margin-bottom: 2px; }
+.readout .now { background: var(--lime); } .readout .now span { color: var(--ink); }
+.readout .now.lay { background: var(--blue); color: #fff; } .readout .now.lay span { color: #fff; }
+.path { display: block; width: 100%; height: 22px; }
+.lower { display: grid; grid-template-columns: 1fr 300px; gap: 24px; align-items: end; }
+.hero h1 { font-size: 60px; font-weight: 800; font-stretch: 112%; letter-spacing: -.025em; line-height: 1; margin-top: 18px; }
+.hero .sub { font-size: 22px; line-height: 1.4; max-width: 30em; margin-top: 14px; font-weight: 500; }
+.hero .sub2 { font-size: 16px; max-width: 39em; margin-top: 6px; color: #2a2f3a; }
+.cta { display: flex; gap: 12px; margin-top: 20px; }
+.btn { font-size: 16px; font-weight: 700; padding: 12px 22px; border: 1.5px solid var(--ink); display: inline-flex; gap: 8px; align-items: center; background: var(--plate); }
+.btn.k { background: var(--ink); color: var(--plate); }
+.btn.l { background: var(--lime); }
+.btn.b { border-color: var(--blue); box-shadow: inset 0 0 0 1.5px var(--blue); }
+.strata { margin: 30px -56px 0; border-top: 1px solid var(--ink); display: grid; grid-template-columns: repeat(17, 1fr); align-items: end; height: 112px; font-family: var(--mono); font-stretch: 87.5%; font-size: 11px; }
+.strata div { border-right: 1px solid var(--plate); background: var(--ink); color: var(--plate); padding: 6px 0 7px 8px; display: flex; align-items: flex-end; font-weight: 600; }
+.strata .nxt { box-shadow: inset 0 0 0 1px var(--steel); }
+
+section { padding: 96px 0 0; }
+h2 { font-size: 54px; font-weight: 800; font-stretch: 106%; letter-spacing: -.025em; line-height: 1.04; margin-top: 22px; max-width: 18em; display: table; background: var(--bed); padding-right: 16px; }
+.note { font-size: 18px; max-width: 40em; margin-top: 14px; color: #2a2f3a; display: table; background: var(--bed); }
+.cols { display: grid; gap: 24px; margin-top: 34px; }
+.panel { background: var(--plate); border: 1px solid var(--ink); position: relative; }
+.cap { font-family: var(--mono); font-stretch: 87.5%; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--steel); }
+
+.rm { position: relative; display: inline-block; width: var(--s); height: var(--s); border-radius: 22%; background: var(--plate); border: max(1.5px, calc(var(--s) * .014)) solid var(--ink); overflow: hidden; flex: none; vertical-align: middle; }
+.rm.k { background: var(--ink); }
+.rm .stk { position: absolute; inset: 0; display: block; font-size: calc(var(--s) * .7); --step: max(1.5px, .07em); --sw: max(1px, .04em); --ax: -50%; --ay: -50%; --nx: calc(var(--step) * var(--k)); }
+.rm .ly { left: calc(50% + var(--nx)); top: calc(50% - var(--nx)); }
+.marks { grid-template-columns: 300px 1fr; }
+.tile { min-height: 300px; display: grid; place-items: center; }
+.tile .cap { position: absolute; left: 16px; right: 16px; bottom: 12px; }
+.tile .wm { font-size: 104px; margin: 0 0 20px 20px; gap: .5em; }  /* the older, wider drafts stick out to the right; the box clears them */
+.run6 { grid-template-columns: repeat(6, 1fr); margin-top: 24px; }
+.run6 .panel { padding: 22px 0 16px; text-align: center; }
+.run6 .rm { display: block; margin: 0 auto 14px; }
+.run6 b { font-family: var(--mono); font-stretch: 87.5%; font-size: 14px; font-weight: 600; display: block; }
+.run6 .nxt { border: 1.5px dashed var(--blue); background: none; }
+
+.swatches { grid-template-columns: 1.3fr 1fr 1fr 1fr 1fr 1.5fr 1.5fr; gap: 0; border: 1px solid var(--ink); }
+.sw { height: 230px; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end; font-family: var(--mono); font-stretch: 87.5%; font-size: 11.5px; line-height: 1.55; }
+.sw b { font-family: var(--sans); font-weight: 800; font-stretch: 106%; font-size: 19px; display: block; letter-spacing: -.01em; }
+
+.type { grid-template-columns: 1.35fr 1fr; align-items: start; }
+.spec { padding: 32px 36px 28px; min-width: 0; overflow: hidden; }
+.spec .rows div { font-size: 54px; line-height: 1.14; white-space: nowrap; letter-spacing: -.02em; display: flex; align-items: baseline; gap: 16px; }
+.spec .rows small { font: 600 10.5px/1 var(--mono); font-stretch: 87.5%; letter-spacing: .06em; color: var(--steel); width: 30px; flex: none; }
+.spec p.body { margin-top: 18px; max-width: 31em; font-size: 19px; }
+.spec .cap { margin-top: 20px; line-height: 1.6; }
+.spec pre { font-family: var(--mono); font-stretch: 87.5%; font-size: 14px; line-height: 1.8; margin: 0; }
+.spec pre b { background: var(--lime); font-weight: 600; padding: 1px 4px; }
+.spec .mbig { font-family: var(--mono); font-size: 62px; font-weight: 700; font-stretch: 75%; letter-spacing: -.02em; line-height: 1; margin-bottom: 18px; }
+
+.stage { grid-template-columns: 1.65fr 1fr; align-items: start; }
+.surface { border: 1px solid var(--ink); }
+
+.surface { position: relative; overflow: hidden; background: #fff; font-family: -apple-system, system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: #222; }
+.chrome { height: 38px; background: #ebe9e4; display: flex; align-items: center; gap: 7px; padding: 0 14px; border-bottom: 1px solid #d5d2ca; }
+.chrome i { width: 11px; height: 11px; border-radius: 50%; background: #c9c5ba; }
+.chrome span { margin-left: 16px; background: #fff; border-radius: 6px; padding: 4px 14px; font-size: 12px; color: #666; flex: 1; max-width: 420px; }
+.app { padding: 48px 36px 150px; }
+.app h4 { font: 600 22px/1.2 -apple-system, system-ui, sans-serif; margin: 0 0 14px; letter-spacing: 0; text-transform: none; }
+.app .who { color: #777; font-size: 13px; }
+.app table { width: 100%; border-collapse: collapse; margin-top: 20px; font-variant-numeric: tabular-nums; }
+.app th, .app td { text-align: left; padding: 11px 12px; border-bottom: 1px solid #eee; }
+.app th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #888; }
+.app .r { text-align: right; padding-right: 150px; }
+.app .run { margin-top: 24px; display: inline-block; padding: 10px 18px; border-radius: 8px; background: #d9d9d9; color: #888; font-weight: 600; }
+.tgt { position: relative; display: inline-block; }
+
+.ov { position: absolute; inset: 38px 0 0; background: rgba(21,93,252,.04); pointer-events: none; }
+.fid { position: absolute; width: 22px; height: 22px; border: 1.5px solid var(--blue); border-radius: 50%; }
+.fid::before, .fid::after { content: ""; position: absolute; background: var(--blue); }
+.fid::before { left: 50%; top: -7px; bottom: -7px; width: 1.5px; margin-left: -.75px; }
+.fid::after { top: 50%; left: -7px; right: -7px; height: 1.5px; margin-top: -.75px; }
+.ring { position: absolute; inset: -7px -10px; border: 2px solid var(--blue); box-shadow: 0 0 0 3px rgba(255,255,255,.9), 0 0 0 4.5px var(--blue), 0 0 0 7.5px rgba(255,255,255,.9), 0 0 0 8.5px rgba(21,93,252,.5); }
+.run .ring { inset: -5px; }
+.tag { position: absolute; left: -10px; top: -33px; font: 600 11px/1 var(--mono); font-stretch: 87.5%; background: var(--lime); color: var(--ink); border: 1.5px solid var(--ink); padding: 5px 6px 4px; letter-spacing: .02em; white-space: nowrap; }
+.bub { position: absolute; left: -12px; top: 42px; background: var(--ink); color: #fff; padding: 11px 14px 13px; width: 262px; font: 400 14.5px/1.35 var(--sans); text-align: left; z-index: 2; }
+.bub small { display: block; font: 500 10px/1.4 var(--mono); font-stretch: 87.5%; letter-spacing: .05em; color: var(--lime); margin-bottom: 4px; text-transform: uppercase; }
+.tools { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--plate); border: 1.5px solid var(--ink); padding: 4px; display: flex; gap: 2px; font: 700 14px/1.4 var(--sans); white-space: nowrap; box-shadow: 4px 4px 0 var(--ink); }
+.tools span { padding: 8px 13px; }
+.tools .on { background: var(--ink); color: #fff; }
+.tools .send { background: var(--lime); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+
+.card header { display: flex; justify-content: space-between; align-items: center; padding: 11px 18px 10px; border-bottom: 1px solid var(--ink); font-family: var(--mono); font-stretch: 87.5%; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; background: var(--lime); font-weight: 600; }
+.card header.lay { background: var(--blue); color: #fff; }
+.card .in { padding: 22px 20px 20px; }
+.card h3 { font-size: 36px; font-weight: 800; font-stretch: 100%; letter-spacing: -.025em; line-height: 1.04; min-height: 2.08em; }
+.card p { margin-top: 12px; font-size: 16px; color: #2a2f3a; }
+.ba { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; font-family: var(--mono); font-stretch: 87.5%; font-size: 15px; border: 1px solid var(--ink); }
+.ba div { padding: 9px 12px 10px; }
+.ba small { display: block; font-size: 10px; color: var(--steel); letter-spacing: .08em; margin-bottom: 2px; }
+.ba .to { border-left: 1px solid var(--ink); background: var(--lime); font-weight: 700; } .ba .to small { color: var(--ink); }
+.acts { display: flex; gap: 10px; margin-top: 18px; }
+.acts .btn { flex: 1; justify-content: center; }
+.log { margin-top: 18px; font-size: 15.5px; background: var(--bed); }
+.log div { display: grid; grid-template-columns: 62px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.log b { font-family: var(--mono); font-stretch: 87.5%; font-weight: 600; font-size: 11.5px; padding-top: 4px; }
+.slabs { display: block; height: 62px; margin: 30px 0 30px 12px; --step: 10px; font-family: var(--mono); font-stretch: 87.5%; font-size: 15px; font-weight: 700; }
+.slabs .ly { right: 0; height: 62px; padding: 9px 12px 0; border: 1.5px solid var(--ink); -webkit-text-stroke: 0; line-height: 1.5; font-variation-settings: normal; }
+.slabs small { display: block; font-size: 10px; font-weight: 500; letter-spacing: .08em; line-height: 1.3; margin-bottom: 1px; }
+
+.stamp { display: inline-block; font: 700 10.5px/1 var(--mono); font-stretch: 87.5%; letter-spacing: .1em; text-transform: uppercase; border: 2px solid currentColor; padding: 5px 7px 4px; transform: rotate(-4deg); }
+.dr { position: relative; border-right: 1px solid var(--ink); display: flex; flex-direction: column; }
+.dr .stamp { position: absolute; right: 12px; top: 70px; color: var(--ink); background: rgba(255,255,255,.92); }
+.dr.cur .stamp { background: var(--lime); border-color: var(--ink); transform: rotate(3deg); }
+.drafts { grid-template-columns: repeat(5, 1fr); gap: 0; border: 1px solid var(--ink); background: var(--plate); }
+.dr:last-child { border-right: 0; }
+.dr header { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--ink); }
+.dr header b { font-family: var(--mono); font-stretch: 87.5%; font-size: 15px; font-weight: 700; }
+.dr svg.th { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--ink); }
+.dr .in { padding: 14px 16px 16px; flex: 1; }
+.dr p { font-size: 17px; font-weight: 600; line-height: 1.3; min-height: 3.9em; }
+.dr .cap { display: flex; justify-content: space-between; border-top: 1px solid var(--rule); padding-top: 9px; margin-top: 10px; gap: 8px; }
+.dr.cur header { background: var(--lime); }
+.dr .cap b { color: var(--ink); font-weight: 600; }
+
+.vocab { margin-top: 34px; display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--ink); background: var(--plate); }
+.vocab div { padding: 20px 22px 22px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.vocab div:nth-child(4n) { border-right: 0; } .vocab div:nth-last-child(-n+4) { border-bottom: 0; }
+.vocab s { font-family: var(--mono); font-stretch: 87.5%; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--steel); }
+.vocab b { display: block; font-size: 33px; font-weight: 800; font-stretch: 106%; letter-spacing: -.025em; line-height: 1.1; margin-top: 6px; }
+.vocab span { display: block; font-size: 15px; line-height: 1.35; margin-top: 7px; color: #2a2f3a; }
+.vocab .hi { background: var(--lime); } .vocab .hi s, .vocab .hi span { color: var(--ink); }
+
+.sup { grid-template-columns: 1fr 420px; align-items: start; }
+.supspec { padding: 28px 32px 30px; }
+.supspec .name { font-size: 96px; font-weight: 900; font-stretch: 110%; letter-spacing: -.03em; line-height: 1; }
+.supspec dl { margin: 22px 0 0; display: grid; grid-template-columns: 110px 1fr; gap: 12px 16px; font-size: 16.5px; line-height: 1.42; }
+.supspec dt { font: 600 10.5px/1.9 var(--mono); font-stretch: 87.5%; letter-spacing: .08em; text-transform: uppercase; color: var(--steel); }
+.supspec dd { margin: 0; }
+.supspec svg { display: block; width: 100%; height: auto; margin-top: 26px; }
+#markdemo { display: flex; align-items: flex-end; gap: 40px; padding: 34px 40px 30px; }
+#markdemo figure { margin: 0; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+#markdemo figcaption { font-family: var(--mono); font-stretch: 87.5%; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--steel); white-space: nowrap; }
+.loader { display: flex; align-items: center; gap: 14px; border: 1.5px solid var(--ink); padding: 12px 18px 12px 12px; position: relative; min-width: 330px; background: var(--plate); }
+.loader span.t { font: 600 12px/1 var(--mono); font-stretch: 87.5%; letter-spacing: .06em; white-space: nowrap; }
+.loader .bar2 { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--blue); }
+.motion { grid-template-columns: repeat(3, 1fr); }
+.mo { padding: 18px 20px 22px; }
+.mo svg { width: 100%; height: 104px; display: block; margin-bottom: 10px; }
+.mo b { font-weight: 800; font-stretch: 106%; font-size: 20px; display: block; letter-spacing: -.02em; }
+.mo span { font-size: 15px; line-height: 1.38; color: #2a2f3a; display: block; margin-top: 4px; }
+footer { margin-top: 96px; padding: 0 0 40px; font-family: var(--mono); font-stretch: 87.5%; font-size: 11px; letter-spacing: .03em; color: var(--steel); display: flex; justify-content: space-between; gap: 24px; }
+footer span { background: var(--bed); }
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <span class="wm"><span class="stk " data-tl="hero" data-keep="2" data-pal="light" role="img" aria-label="Revision, draft 15"><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:3;color:rgb(213,218,227);opacity:0'>Revision</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:2;color:rgb(91,100,116);opacity:1'>Revision</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:1;color:rgb(11,13,18);opacity:1'>Revision</span><span class="ly" data-d="15" data-w="639" data-wd="104" style='font-variation-settings:"wght" 639, "wdth" 104;--dp:0;color:#C6FF00;opacity:1'>Revision</span><span class="ly" data-d="16" data-w="599" data-wd="101" style='font-variation-settings:"wght" 599, "wdth" 101;--dp:0;opacity:0'>Revision</span><span class="ly" data-d="17" data-w="561" data-wd="98" style='font-variation-settings:"wght" 561, "wdth" 98;--dp:0;opacity:0'>Revision</span></span><span class="rev" data-txt="nav">D15</span></span>
+    <nav><span>How a draft is made</span><span>For iterators</span><span>Docs</span><span>Mark a draft</span></nav>
+  </div>
+
+  <div class="hero">
+    <div class="zones"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
+    <p class="label"><b>Chosen</b> Revision · Toolpath, in Tween's colours · revision.fyi · do not scale from this drawing</p>
+    <div class="extrude">
+      <span class="stk big" data-tl="hero" data-keep="3" data-pal="light" role="img" aria-label="Revision, draft 15"><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:3;color:rgb(213,218,227);opacity:1'>Revision</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:2;color:rgb(91,100,116);opacity:1'>Revision</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:1;color:rgb(11,13,18);opacity:1'>Revision</span><span class="ly" data-d="15" data-w="639" data-wd="104" style='font-variation-settings:"wght" 639, "wdth" 104;--dp:0;color:#C6FF00;opacity:1'>Revision</span><span class="ly" data-d="16" data-w="599" data-wd="101" style='font-variation-settings:"wght" 599, "wdth" 101;--dp:0;opacity:0'>Revision</span><span class="ly" data-d="17" data-w="561" data-wd="98" style='font-variation-settings:"wght" 561, "wdth" 98;--dp:0;opacity:0'>Revision</span><span class="sz" aria-hidden="true" style='font-variation-settings:"wght" 599, "wdth" 101'>Revision<i class="noz" style="left:0%;opacity:0"><b>DRAFT 16 · 0% LAID</b></i></span></span>
+      <span class="ctr" aria-label="Draft 15">D<span class="od"><span><i>15</i><i>16</i></span></span></span>
+    </div>
+    <svg class="path" viewBox="0 0 1152 22" preserveAspectRatio="none"><path d="M0 11h1152" stroke="#D5DAE3" stroke-width="1.5"/><path class="go" d="M0 11h1152" stroke="#155DFC" stroke-width="5" stroke-dasharray="14 1138" stroke-dashoffset="-27" style="opacity:0"/></svg>
+    <div class="lower"><div>
+    <h1>Design is never done.</h1>
+    <p class="sub">Mark up draft 15. Get draft 16.</p>
+    <p class="sub2">Revision puts a marking tool on any live build: web, iOS, macOS or Android. A coding agent, the iterator, reads each revision over MCP and lays down the next draft. Whoever made the revision looks at it and says keep, or revise again.</p>
+    <div class="cta"><span class="btn k">Mark a draft</span><span class="btn">Connect an iterator</span></div>
+    </div>
+      <div class="readout">
+        <div class="full"><span>Title</span>REVISION</div>
+        <div class="l"><span>Dwg no.</span>revision.fyi</div>
+        <div><span>Sheet</span><b data-txt="sheet">15 OF ∞</b></div>
+        <div class="l"><span>Drawn</span>THE ITERATOR</div>
+        <div><span>Marked</span>A. LOVELACE</div>
+        <div class="l"><span>Approved</span>C. BABBAGE</div>
+        <div><span>Set in</span><b data-txt="axes">WGHT 639 · WDTH 104</b></div>
+        <div class="full"><span>Finish</span>NONE SPECIFIED. SEE NEXT DRAFT.</div>
+        <div class="full now"><span>Rev</span><b data-txt="rev" data-lay=".now">D15 · CURRENT DRAFT</b></div>
+      </div>
+    </div>
+    <div class="strata"><div data-d="1" style="height:21.5px">01</div><div data-d="2" style="height:27px">02</div><div data-d="3" style="height:32.5px">03</div><div data-d="4" style="height:38px">04</div><div data-d="5" style="height:43.5px">05</div><div data-d="6" style="height:49px">06</div><div data-d="7" style="height:54.5px">07</div><div data-d="8" style="height:60px">08</div><div data-d="9" style="height:65.5px">09</div><div data-d="10" style="height:71px">10</div><div data-d="11" style="height:76.5px">11</div><div data-d="12" style="height:82px">12</div><div data-d="13" style="height:87.5px">13</div><div data-d="14" style="height:93px">14</div><div data-d="15" style="height:98.5px;background:#C6FF00;color:#0B0D12">15</div><div class="nxt" data-d="16" style="height:104px;background:none;color:#5B6474">16</div><div class="nxt" data-d="17" style="height:109.5px;background:none;color:#5B6474">17</div></div>
+  </div>
+
+<section>
+  <p class="label"><b>01</b> The mark</p>
+  <h2>The logo sits on a pile of its own old drafts.</h2>
+  <p class="note">The wordmark is Roboto Flex, and its weight and width drift with the draft number: a little each draft, a long way over many. Draft 16 is a touch lighter and narrower than draft 15, and you would need both in front of you to tell. The drafts before it stay underneath as solid layers, each one step down and to the left, each still at the weight and width it had when it was current. Three earlier drafts show. The top layer is lime. Below it the layers cool: ink, grey, rule. The fifth is gone. The R mark is the same pile, one letter wide. The draft number sits beside the wordmark in a box, as a revision block sits on a circuit board.</p>
+  <div class="cols marks">
+    <div class="panel tile"><span class="rm" style="--s:196px;--k:1.5"><span class="stk c" role="img" aria-label="R, draft 15"><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:3;color:rgb(213,218,227);opacity:1'>R</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="15" data-w="639" data-wd="104" style='font-variation-settings:"wght" 639, "wdth" 104;--dp:0;color:#C6FF00;opacity:1'>R</span></span></span><span class="cap">App icon, draft 15</span></div>
+    <div class="panel tile"><span class="wm"><span class="stk  flow" role="img" aria-label="Revision, draft 15"><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:3;color:rgb(213,218,227);opacity:1'>Revision</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:2;color:rgb(91,100,116);opacity:1'>Revision</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:1;color:rgb(11,13,18);opacity:1'>Revision</span><span class="ly cur" data-d="15" data-w="639" data-wd="104" style='font-variation-settings:"wght" 639, "wdth" 104;--dp:0;color:#C6FF00;opacity:1'>Revision</span></span><span class="rev">D15</span></span><span class="cap">Wordmark at draft 15 · Roboto Flex, wght 639, wdth 104 · drafts 14, 13 and 12 beneath, at their own settings</span></div>
+  </div>
+  <div class="cols run6"><div class="panel"><span class="rm" style="--s:104px;--k:1.5"><span class="stk c" role="img" aria-label="R, draft 11"><span class="ly" data-d="8" data-w="873" data-wd="124" style='font-variation-settings:"wght" 873, "wdth" 124;--dp:3;color:rgb(213,218,227);opacity:1'>R</span><span class="ly" data-d="9" data-w="852" data-wd="121" style='font-variation-settings:"wght" 852, "wdth" 121;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="10" data-w="825" data-wd="119" style='font-variation-settings:"wght" 825, "wdth" 119;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="11" data-w="793" data-wd="116" style='font-variation-settings:"wght" 793, "wdth" 116;--dp:0;color:#C6FF00;opacity:1'>R</span></span></span><b>D11</b><span class="cap">wght 793 · wdth 116</span></div><div class="panel"><span class="rm" style="--s:104px;--k:1.5"><span class="stk c" role="img" aria-label="R, draft 12"><span class="ly" data-d="9" data-w="852" data-wd="121" style='font-variation-settings:"wght" 852, "wdth" 121;--dp:3;color:rgb(213,218,227);opacity:1'>R</span><span class="ly" data-d="10" data-w="825" data-wd="119" style='font-variation-settings:"wght" 825, "wdth" 119;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="11" data-w="793" data-wd="116" style='font-variation-settings:"wght" 793, "wdth" 116;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:0;color:#C6FF00;opacity:1'>R</span></span></span><b>D12</b><span class="cap">wght 758 · wdth 113</span></div><div class="panel"><span class="rm" style="--s:104px;--k:1.5"><span class="stk c" role="img" aria-label="R, draft 13"><span class="ly" data-d="10" data-w="825" data-wd="119" style='font-variation-settings:"wght" 825, "wdth" 119;--dp:3;color:rgb(213,218,227);opacity:1'>R</span><span class="ly" data-d="11" data-w="793" data-wd="116" style='font-variation-settings:"wght" 793, "wdth" 116;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:0;color:#C6FF00;opacity:1'>R</span></span></span><b>D13</b><span class="cap">wght 720 · wdth 110</span></div><div class="panel"><span class="rm" style="--s:104px;--k:1.5"><span class="stk c" role="img" aria-label="R, draft 14"><span class="ly" data-d="11" data-w="793" data-wd="116" style='font-variation-settings:"wght" 793, "wdth" 116;--dp:3;color:rgb(213,218,227);opacity:1'>R</span><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:0;color:#C6FF00;opacity:1'>R</span></span></span><b>D14</b><span class="cap">wght 680 · wdth 107</span></div><div class="panel"><span class="rm" style="--s:104px;--k:1.5"><span class="stk c" role="img" aria-label="R, draft 15"><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:3;color:rgb(213,218,227);opacity:1'>R</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="15" data-w="639" data-wd="104" style='font-variation-settings:"wght" 639, "wdth" 104;--dp:0;color:#C6FF00;opacity:1'>R</span></span></span><b>D15</b><span class="cap">wght 639 · wdth 104</span></div><div class="panel nxt"><span class="rm" style="--s:104px;--k:1.5"><span class="stk c" role="img" aria-label="R, draft 16"><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:3;color:rgb(213,218,227);opacity:1'>R</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="15" data-w="639" data-wd="104" style='font-variation-settings:"wght" 639, "wdth" 104;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="16" data-w="599" data-wd="101" style='font-variation-settings:"wght" 599, "wdth" 101;--dp:0;color:#C6FF00;opacity:1'>R</span></span></span><b>D16</b><span class="cap">wght 599 · wdth 101</span></div></div>
+</section>
+
+<section>
+  <p class="label"><b>02</b> Palette</p>
+  <h2>Blue is being laid. Lime has landed. Ink has cooled.</h2>
+  <div class="cols swatches">
+    <div class="sw" style="background:#0B0D12;color:#fff"><b>Ink</b>#0B0D12<br>text, outlines, the draft before</div>
+    <div class="sw" style="background:#FFFFFF"><b>Paper</b>#FFFFFF<br>sheets, panels</div>
+    <div class="sw" style="background:#F3F5F9"><b>Ground</b>#F3F5F9<br>the bed</div>
+    <div class="sw" style="background:#D5DAE3"><b>Rule</b>#D5DAE3<br>hairlines, the oldest layer</div>
+    <div class="sw" style="background:#5B6474;color:#fff"><b>Grey</b>#5B6474<br>captions, two drafts back</div>
+    <div class="sw" style="background:#155DFC;color:#fff"><b>Blue</b>#155DFC<br>the iterator at work: the layer being laid, traces, what a draft changed, Revise again</div>
+    <div class="sw" style="background:#C6FF00"><b>Lime</b>#C6FF00<br>the current draft, and the author's side: revision tags, Keep</div>
+  </div>
+  <p class="note">Toolpath had one orange doing two jobs. Here they are split. Blue is the iterator's: the nozzle's line, the part-laid layer, the traces round a marked element. Lime is the author's: the draft on top, the revision tags, Keep and Send. Lime is only ever a fill with ink on it or round it, because lime text on white paper cannot be read. There is no red, so nothing on the sheet reads as an error.</p>
+</section>
+
+<section>
+  <p class="label"><b>03</b> Type</p>
+  <h2>Roboto Flex, nudged on every draft. Martian Mono for the numbers.</h2>
+  <div class="cols type">
+    <div class="panel spec">
+      <div class="rows"><div><small>D12</small><span style='font-variation-settings:"wght" 758, "wdth" 113'>Keep or revise</span></div><div><small>D13</small><span style='font-variation-settings:"wght" 720, "wdth" 110'>Keep or revise</span></div><div><small>D14</small><span style='font-variation-settings:"wght" 680, "wdth" 107'>Keep or revise</span></div><div><small>D15</small><span style='font-variation-settings:"wght" 639, "wdth" 104'>Keep or revise</span></div></div>
+      <p class="body">Ada Lovelace made three revisions on draft 14. The iterator changed two of them, and draft 15 reached her eleven minutes later.</p>
+      <p class="cap">Roboto Flex · Font Bureau, for Google · SIL OFL 1.1 · variable weight 100 to 1000, width 25 to 151 · wordmark, headings, text</p>
+    </div>
+    <div class="panel spec">
+      <div class="mbig">D15 14.1</div>
+      <pre>draft      14 → <b>15</b>
+revision   14.1  td.result, row "B7"
+change     src/bernoulli.ts:42
+wght       680 → 639
+wdth       107 → 104
+answer     keep | revise again</pre>
+      <p class="cap">Martian Mono · Evil Martians · SIL OFL 1.1 · variable weight and width · draft blocks, addresses, code</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>04</b> The capture overlay</p>
+  <h2>Trace what you mean. It gets an address.</h2>
+  <p class="note">The overlay traces each element with blue perimeter lines, the way a toolpath outlines a part before filling it. Four registration marks pin the corners of the screen. Every revision gets a lime tag with its address: 14.1 is the first revision on draft 14.</p>
+  <div class="cols stage">
+    <div class="surface">
+      <div class="chrome"><i></i><i></i><i></i><span>engine.example/notes/g</span></div>
+<div class="app">
+  <h4><span class="tgt">Note G · Numbers of Bernoulli<i class="ring"></i><b class="tag" style="left:auto; right:-10px">14.3</b></span></h4>
+  <div class="who">Analytical Engine · operation cards loaded · draft 14</div>
+  <table>
+    <tr><th>Index</th><th>Operation cards</th><th class="r">Result</th><th>Status</th></tr>
+    <tr><td>B1</td><td>3</td><td class="r">1/6</td><td>Printed</td></tr>
+    <tr><td>B3</td><td>9</td><td class="r">−1/30</td><td>Printed</td></tr>
+    <tr><td>B5</td><td>17</td><td class="r">1/42</td><td>Printed</td></tr>
+    <tr><td>B7</td><td>25</td><td class="r"><span class="tgt">1/30<i class="ring"></i><b class="tag" style="left:calc(100% + 18px); top:1px">14.1</b><span class="bub"><small>14.1 · A. Lovelace · td.result</small>The sign is wrong. B7 should be −1/30.</span></span></td><td>Printed</td></tr>
+  </table>
+  <span class="run tgt">Run the cards<i class="ring"></i><b class="tag">14.2</b></span>
+</div>
+      <div class="ov"><i class="fid" style="left:14px; top:14px"></i><i class="fid" style="right:14px; top:14px"></i><i class="fid" style="left:14px; bottom:14px"></i><i class="fid" style="right:14px; bottom:14px"></i></div>
+      <div class="tools"><span class="on">Mark</span><span>Trace</span><span>Mask</span><span>Add a view</span><span class="send">Send 3 revisions</span></div>
+    </div>
+    <div>
+      <div class="panel card">
+        <header><span>D15 · ready</span><span>11 min after 14.1</span></header>
+        <div class="in">
+          <h3>Draft 15 is ready. Keep or revise again?</h3>
+          <p>You made revision 14.1 on draft 14: "The sign is wrong. B7 should be −1/30."</p>
+          <div class="ba"><div><small>DRAFT 14</small>1/30</div><div class="to"><small>DRAFT 15</small>−1/30</div></div>
+          <div class="acts"><span class="btn l">Keep</span><span class="btn b">Revise again</span></div>
+        </div>
+      </div>
+      <div class="log">
+        <div><b>D14</b><span>Ada Lovelace made 3 revisions.</span></div>
+        <div><b>14.1</b><span>The iterator proposed a change in <span class="mono" style="font-size:12.5px">bernoulli.ts</span>. Charles Babbage approved it.</span></div>
+        <div><b>D15</b><span>Draft 15 went live with 14.1 and 14.2. 14.3 carries to draft 16.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="label"><b>05</b> A run of drafts</p>
+  <h2>Five layers of one screen. Four are superseded.</h2>
+  <p class="note">Old drafts are kept, the way a drawing keeps its revision table. Each one shows what it changed in blue and carries its own mark. There is no FINAL stamp. Nobody ordered one.</p>
+  <div class="cols drafts"><div class="dr"><header><b>DRAFT 11</b><span class="rm" style="--s:40px;--k:1"><span class="stk c" role="img" aria-label="R, draft 11"><span class="ly" data-d="9" data-w="852" data-wd="121" style='font-variation-settings:"wght" 852, "wdth" 121;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="10" data-w="825" data-wd="119" style='font-variation-settings:"wght" 825, "wdth" 119;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="11" data-w="793" data-wd="116" style='font-variation-settings:"wght" 793, "wdth" 116;--dp:0;color:#C6FF00;opacity:1'>R</span></span></span></header>
+<svg class="th" viewBox="0 0 200 130"><svg viewBox="0 0 200 130" width="200" height="130" role="img" aria-label="Sample screen at draft 11"><rect width="200" height="130" fill="#FFFFFF"/><rect x="16" y="14" width="92" height="8" rx="1.5" fill="#0B0D12" /><rect x="16" y="27" width="60" height="4" rx="1.5" fill="#B4BCC9" /><rect x="16" y="41" width="18" height="4" rx="1.5" fill="#B4BCC9" /><rect x="56" y="41" width="16" height="4" rx="1.5" fill="#B4BCC9" /><rect x="118" y="41" width="22" height="4" rx="1.5" fill="#B4BCC9" /><rect x="162" y="41" width="20" height="4" rx="1.5" fill="#B4BCC9" /><path d="M16 49.5h168" stroke="#B4BCC9" stroke-width=".7"/><rect x="16" y="55" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="55" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="55" width="14" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="55" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="68" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="68" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="68" width="24" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="68" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="81" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="81" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="81" width="16" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="81" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="94" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="94" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="94" width="16" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="94" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="11" y="36" width="178" height="72" rx="3" fill="none" stroke="#155DFC" stroke-width="1.6" stroke-dasharray="4 3"/></svg></svg>
+<span class="stamp">Superseded by D12</span>
+<div class="in"><p>The Bernoulli table appears.</p><div class="cap"><b>2 revisions</b><span>Both kept</span></div></div></div><div class="dr"><header><b>DRAFT 12</b><span class="rm" style="--s:40px;--k:1"><span class="stk c" role="img" aria-label="R, draft 12"><span class="ly" data-d="10" data-w="825" data-wd="119" style='font-variation-settings:"wght" 825, "wdth" 119;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="11" data-w="793" data-wd="116" style='font-variation-settings:"wght" 793, "wdth" 116;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:0;color:#C6FF00;opacity:1'>R</span></span></span></header>
+<svg class="th" viewBox="0 0 200 130"><svg viewBox="0 0 200 130" width="200" height="130" role="img" aria-label="Sample screen at draft 12"><rect width="200" height="130" fill="#FFFFFF"/><rect x="16" y="14" width="92" height="8" rx="1.5" fill="#0B0D12" /><rect x="16" y="27" width="60" height="4" rx="1.5" fill="#B4BCC9" /><rect x="16" y="41" width="18" height="4" rx="1.5" fill="#B4BCC9" /><rect x="56" y="41" width="44" height="4" rx="1.5" fill="#155DFC" /><rect x="118" y="41" width="22" height="4" rx="1.5" fill="#B4BCC9" /><rect x="162" y="41" width="20" height="4" rx="1.5" fill="#B4BCC9" /><path d="M16 49.5h168" stroke="#B4BCC9" stroke-width=".7"/><rect x="16" y="55" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="55" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="55" width="14" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="55" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="68" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="68" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="68" width="24" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="68" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="81" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="81" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="81" width="16" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="81" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="94" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="94" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="118" y="94" width="16" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="94" width="22" height="5" rx="1.5" fill="#B4BCC9" /></svg></svg>
+<span class="stamp">Superseded by D13</span>
+<div class="in"><p>The column heading reads Operation cards.</p><div class="cap"><b>1 revision</b><span>Kept</span></div></div></div><div class="dr"><header><b>DRAFT 13</b><span class="rm" style="--s:40px;--k:1"><span class="stk c" role="img" aria-label="R, draft 13"><span class="ly" data-d="11" data-w="793" data-wd="116" style='font-variation-settings:"wght" 793, "wdth" 116;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:0;color:#C6FF00;opacity:1'>R</span></span></span></header>
+<svg class="th" viewBox="0 0 200 130"><svg viewBox="0 0 200 130" width="200" height="130" role="img" aria-label="Sample screen at draft 13"><rect width="200" height="130" fill="#FFFFFF"/><rect x="16" y="14" width="92" height="8" rx="1.5" fill="#0B0D12" /><rect x="16" y="27" width="60" height="4" rx="1.5" fill="#B4BCC9" /><rect x="16" y="41" width="18" height="4" rx="1.5" fill="#B4BCC9" /><rect x="56" y="41" width="44" height="4" rx="1.5" fill="#B4BCC9" /><rect x="128" y="41" width="22" height="4" rx="1.5" fill="#B4BCC9" /><rect x="162" y="41" width="20" height="4" rx="1.5" fill="#B4BCC9" /><path d="M16 49.5h168" stroke="#B4BCC9" stroke-width=".7"/><rect x="16" y="55" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="55" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="136" y="55" width="14" height="5" rx="1.5" fill="#155DFC" /><rect x="162" y="55" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="68" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="68" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="126" y="68" width="24" height="5" rx="1.5" fill="#155DFC" /><rect x="162" y="68" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="81" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="81" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="134" y="81" width="16" height="5" rx="1.5" fill="#155DFC" /><rect x="162" y="81" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="94" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="94" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="134" y="94" width="16" height="5" rx="1.5" fill="#155DFC" /><rect x="162" y="94" width="22" height="5" rx="1.5" fill="#B4BCC9" /></svg></svg>
+<span class="stamp">Superseded by D14</span>
+<div class="in"><p>Results align right, in tabular figures.</p><div class="cap"><b>1 revision</b><span>Kept</span></div></div></div><div class="dr"><header><b>DRAFT 14</b><span class="rm" style="--s:40px;--k:1"><span class="stk c" role="img" aria-label="R, draft 14"><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:0;color:#C6FF00;opacity:1'>R</span></span></span></header>
+<svg class="th" viewBox="0 0 200 130"><svg viewBox="0 0 200 130" width="200" height="130" role="img" aria-label="Sample screen at draft 14"><rect width="200" height="130" fill="#FFFFFF"/><rect x="16" y="14" width="92" height="8" rx="1.5" fill="#0B0D12" /><rect x="16" y="27" width="60" height="4" rx="1.5" fill="#B4BCC9" /><rect x="16" y="41" width="18" height="4" rx="1.5" fill="#B4BCC9" /><rect x="56" y="41" width="44" height="4" rx="1.5" fill="#B4BCC9" /><rect x="128" y="41" width="22" height="4" rx="1.5" fill="#B4BCC9" /><rect x="162" y="41" width="20" height="4" rx="1.5" fill="#B4BCC9" /><path d="M16 49.5h168" stroke="#B4BCC9" stroke-width=".7"/><rect x="16" y="55" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="55" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="136" y="55" width="14" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="55" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="68" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="68" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="126" y="68" width="24" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="68" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="81" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="81" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="134" y="81" width="16" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="81" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="94" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="94" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="134" y="94" width="16" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="94" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="111" width="52" height="12" rx="3" fill="none" stroke="#155DFC" stroke-width="1.6"/><rect x="26" y="115" width="32" height="4" rx="1.5" fill="#B4BCC9" /></svg></svg>
+<span class="stamp">Superseded by D15</span>
+<div class="in"><p>Run the cards moves under the table.</p><div class="cap"><b>3 revisions</b><span>2 changed, 1 carried</span></div></div></div><div class="dr cur"><header><b>DRAFT 15</b><span class="rm" style="--s:40px;--k:1"><span class="stk c" role="img" aria-label="R, draft 15"><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="15" data-w="639" data-wd="104" style='font-variation-settings:"wght" 639, "wdth" 104;--dp:0;color:#C6FF00;opacity:1'>R</span></span></span></header>
+<svg class="th" viewBox="0 0 200 130"><svg viewBox="0 0 200 130" width="200" height="130" role="img" aria-label="Sample screen at draft 15"><rect width="200" height="130" fill="#FFFFFF"/><rect x="16" y="14" width="92" height="8" rx="1.5" fill="#0B0D12" /><rect x="16" y="27" width="60" height="4" rx="1.5" fill="#B4BCC9" /><rect x="16" y="41" width="18" height="4" rx="1.5" fill="#B4BCC9" /><rect x="56" y="41" width="44" height="4" rx="1.5" fill="#B4BCC9" /><rect x="128" y="41" width="22" height="4" rx="1.5" fill="#B4BCC9" /><rect x="162" y="41" width="20" height="4" rx="1.5" fill="#B4BCC9" /><path d="M16 49.5h168" stroke="#B4BCC9" stroke-width=".7"/><rect x="16" y="55" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="55" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="136" y="55" width="14" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="55" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="68" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="68" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="126" y="68" width="24" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="68" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="81" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="81" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="134" y="81" width="16" height="5" rx="1.5" fill="#0B0D12" /><rect x="162" y="81" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="94" width="12" height="5" rx="1.5" fill="#0B0D12" /><rect x="56" y="94" width="10" height="5" rx="1.5" fill="#0B0D12" /><rect x="126" y="94" width="24" height="5" rx="1.5" fill="#155DFC" /><rect x="162" y="94" width="22" height="5" rx="1.5" fill="#B4BCC9" /><rect x="16" y="111" width="52" height="12" rx="3" fill="#155DFC" /><rect x="26" y="115" width="32" height="4" rx="1.5" fill="#FFFFFF" /></svg></svg>
+<span class="stamp">Current draft</span>
+<div class="in"><p>B7 reads −1/30. The button is filled.</p><div class="cap"><b>Current draft</b><span>Waiting for Ada</span></div></div></div></div>
+</section>
+
+<section>
+  <p class="label"><b>06</b> Vocabulary</p>
+  <h2>Eight words from the tracker, struck out and replaced.</h2>
+  <div class="vocab"><div><s>Report</s><b>Revision</b><span>A note on a draft. Numbered by draft: 14.1 is the first on draft 14.</span></div><div><s>Build</s><b>Draft</b><span>Every build, numbered from 1. There is no final one.</span></div><div><s>Fix</s><b>Change</b><span>What the iterator ships in answer to a revision.</span></div><div><s>Coding agent</s><b>Iterator</b><span>Reads revisions over MCP and makes the next draft.</span></div><div><s>Reporter</s><b>Author</b><span>The person who made the revision, and the only one who can answer it.</span></div><div class=hi><s>Verified</s><b>Keep</b><span>The author's yes. The change stays in every later draft.</span></div><div><s>Reopened</s><b>Revise again</b><span>The author's no. The revision carries to the next draft.</span></div><div><s>Closed, final</s><b>Current draft</b><span>The top status. The next draft replaces it.</span></div></div>
+</section>
+
+<section>
+  <p class="label"><b>07</b> Motion</p>
+  <h2>Draft 16 is laid on top. Draft 15 is superseded.</h2>
+  <p class="note">There is one animation, used in four places: the wordmark, the mark down to 16 pixels, the loading indicator, and the prompt that tells an author their draft is ready. With reduced motion on, it holds one frame: draft 16, part laid.</p>
+  <div class="cols sup">
+    <div class="panel supspec">
+      <div class="name">Supersede</div>
+      <dl>
+        <dt>Duration</dt><dd>3.0 s per draft: 1.5 s to lay, 0.45 s to drop, 0.9 s to settle, starting with the drop. The hero loop is two drafts and a 0.8 s return: 7.2 s.</dd>
+        <dt>Easing</dt><dd>The nozzle moves at one speed, as a print head does. The drop eases out, cubic. The settle eases in and out. The return plays the same frames backwards.</dd>
+        <dt>What moves</dt><dd>A nozzle crosses once, left to right, and lays a blue copy of the current draft one step above the pile. Then the pile drops one step and the new layer settles from the old weight and width to its own, so draft 15 is seen to become draft 16. It turns lime, each older layer takes the colour below it, the fourth fades, and the counter ticks.</dd>
+      </dl>
+      <svg viewBox="0 0 600 100" role="img" aria-label="Timing of one draft: lay from 0.2 to 1.7 seconds, drop from 1.75 to 2.2, settle from 1.75 to 2.65, hold to 3.0">
+        <path d="M0 78.5h600" stroke="#0B0D12"/><g font-family="Martian Mono" font-size="9" fill="#5B6474" letter-spacing=".06em"><text x="0" y="97">0 S</text><text x="196" y="97">1.0</text><text x="396" y="97">2.0</text><text x="578" y="97">3.0</text></g>
+        <g stroke="#0B0D12"><path d="M0.5 72v12M200 74v8M400 74v8M599.5 72v12"/></g>
+        <rect x="40" y="22" width="300" height="22" fill="#155DFC"/><rect x="350" y="22" width="90" height="22" fill="#C6FF00" stroke="#0B0D12"/><rect x="350" y="48" width="180" height="22" fill="#0B0D12"/><rect x="530.5" y="22.5" width="69" height="47" fill="none" stroke="#0B0D12" stroke-dasharray="3 3"/>
+        <g font-family="Martian Mono" font-size="9.5" font-weight="600" letter-spacing=".08em"><text x="48" y="37" fill="#fff">LAY</text><text x="358" y="37" fill="#0B0D12">DROP</text><text x="358" y="63" fill="#fff">SETTLE</text><text x="539" y="50" fill="#0B0D12">HOLD</text></g>
+        <text x="0" y="12" font-family="Martian Mono" font-size="9" fill="#5B6474" letter-spacing=".06em">ONE DRAFT</text>
+      </svg>
+    </div>
+    <div class="panel card">
+      <header><span data-txt="cardhead" data-tl="card" data-lay="header">D16 · ready</span><span>after 14.3</span></header>
+      <div class="in">
+        <h3 data-txt="cardh3" data-tl="card">Draft 16 is ready. Keep or revise again?</h3>
+        <p>You made revision 14.3 on draft 14: "Call them Bernoulli numbers."</p>
+        <span class="stk slabs" data-tl="card" data-keep="1" data-pal="slab"><span class="ly" data-d="15" style="--dp:1;background:#FFFFFF;color:#5B6474"><small>DRAFT 15</small>Numbers of Bernoulli</span><span class="ly" data-d="16" style="--dp:0;background:#C6FF00;color:#0B0D12"><small>DRAFT 16</small>Bernoulli numbers</span></span>
+        <div class="acts" data-on="card"><span class="btn l">Keep</span><span class="btn b">Revise again</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="cols" style="margin-top:24px">
+    <div class="panel" id="markdemo">
+      <figure><span class="rm" style="--s:168px;--k:1.5"><span class="stk c" data-tl="hero" data-keep="3" data-pal="light" role="img" aria-label="R, draft 15"><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:3;color:rgb(213,218,227);opacity:1'>R</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="15" data-w="639" data-wd="104" style='font-variation-settings:"wght" 639, "wdth" 104;--dp:0;color:#C6FF00;opacity:1'>R</span><span class="ly" data-d="16" data-w="599" data-wd="101" style='font-variation-settings:"wght" 599, "wdth" 101;--dp:0;opacity:0'>R</span><span class="ly" data-d="17" data-w="561" data-wd="98" style='font-variation-settings:"wght" 561, "wdth" 98;--dp:0;opacity:0'>R</span></span></span><figcaption>App icon · 3 earlier drafts</figcaption></figure>
+      <figure><span class="rm" style="--s:64px;--k:1"><span class="stk c" data-tl="hero" data-keep="2" data-pal="light" role="img" aria-label="R, draft 15"><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:3;color:rgb(213,218,227);opacity:0'>R</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="15" data-w="639" data-wd="104" style='font-variation-settings:"wght" 639, "wdth" 104;--dp:0;color:#C6FF00;opacity:1'>R</span><span class="ly" data-d="16" data-w="599" data-wd="101" style='font-variation-settings:"wght" 599, "wdth" 101;--dp:0;opacity:0'>R</span><span class="ly" data-d="17" data-w="561" data-wd="98" style='font-variation-settings:"wght" 561, "wdth" 98;--dp:0;opacity:0'>R</span></span></span><figcaption>64 px · 2</figcaption></figure>
+      <figure><span class="rm" style="--s:32px;--k:1"><span class="stk c" data-tl="hero" data-keep="2" data-pal="light" role="img" aria-label="R, draft 15"><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:3;color:rgb(213,218,227);opacity:0'>R</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="15" data-w="639" data-wd="104" style='font-variation-settings:"wght" 639, "wdth" 104;--dp:0;color:#C6FF00;opacity:1'>R</span><span class="ly" data-d="16" data-w="599" data-wd="101" style='font-variation-settings:"wght" 599, "wdth" 101;--dp:0;opacity:0'>R</span><span class="ly" data-d="17" data-w="561" data-wd="98" style='font-variation-settings:"wght" 561, "wdth" 98;--dp:0;opacity:0'>R</span></span></span><figcaption>32 px · 2</figcaption></figure>
+      <figure><span class="rm" style="--s:16px;--k:0.5"><span class="stk c" data-tl="hero" data-keep="1" data-pal="light" role="img" aria-label="R, draft 15"><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:3;color:rgb(213,218,227);opacity:0'>R</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:2;color:rgb(91,100,116);opacity:0'>R</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="15" data-w="639" data-wd="104" style='font-variation-settings:"wght" 639, "wdth" 104;--dp:0;color:#C6FF00;opacity:1'>R</span><span class="ly" data-d="16" data-w="599" data-wd="101" style='font-variation-settings:"wght" 599, "wdth" 101;--dp:0;opacity:0'>R</span><span class="ly" data-d="17" data-w="561" data-wd="98" style='font-variation-settings:"wght" 561, "wdth" 98;--dp:0;opacity:0'>R</span></span></span><figcaption>16 px · 1</figcaption></figure>
+      <figure><span class="rm k" style="--s:64px;--k:1"><span class="stk c" data-tl="hero" data-keep="2" data-pal="ink" role="img" aria-label="R, draft 15"><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:3;color:rgb(29,33,42);opacity:0'>R</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:2;color:rgb(52,58,70);opacity:1'>R</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:1;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="15" data-w="639" data-wd="104" style='font-variation-settings:"wght" 639, "wdth" 104;--dp:0;color:#C6FF00;opacity:1'>R</span><span class="ly" data-d="16" data-w="599" data-wd="101" style='font-variation-settings:"wght" 599, "wdth" 101;--dp:0;opacity:0'>R</span><span class="ly" data-d="17" data-w="561" data-wd="98" style='font-variation-settings:"wght" 561, "wdth" 98;--dp:0;opacity:0'>R</span></span></span><figcaption>On ink</figcaption></figure>
+      <figure><div class="loader"><span class="rm" style="--s:40px;--k:1"><span class="stk c" data-tl="fast" data-keep="2" data-pal="light" role="img" aria-label="R, draft 15"><span class="ly" data-d="12" data-w="758" data-wd="113" style='font-variation-settings:"wght" 758, "wdth" 113;--dp:3;color:rgb(213,218,227);opacity:0'>R</span><span class="ly" data-d="13" data-w="720" data-wd="110" style='font-variation-settings:"wght" 720, "wdth" 110;--dp:2;color:rgb(91,100,116);opacity:1'>R</span><span class="ly" data-d="14" data-w="680" data-wd="107" style='font-variation-settings:"wght" 680, "wdth" 107;--dp:1;color:rgb(11,13,18);opacity:1'>R</span><span class="ly" data-d="15" data-w="639" data-wd="104" style='font-variation-settings:"wght" 639, "wdth" 104;--dp:0;color:#C6FF00;opacity:1'>R</span><span class="ly" data-d="16" data-w="599" data-wd="101" style='font-variation-settings:"wght" 599, "wdth" 101;--dp:0;opacity:0'>R</span><span class="ly" data-d="17" data-w="561" data-wd="98" style='font-variation-settings:"wght" 561, "wdth" 98;--dp:0;opacity:0'>R</span></span></span><span class="t" data-txt="loader" data-tl="fast">DRAFT 15 IS CURRENT</span><i class="bar2" data-bar="fast" style="width:0"></i></div><figcaption>Loading indicator · 1.6 s per draft</figcaption></figure>
+    </div>
+  </div>
+  <div class="cols motion" style="margin-top:24px">
+    <div class="panel mo"><svg viewBox="0 0 200 104"><rect x="40" y="26" width="120" height="52" fill="none" stroke="#155DFC" stroke-width="2.5"/><rect x="47" y="33" width="106" height="38" fill="none" stroke="#155DFC" stroke-width="1.2"/><circle cx="160" cy="52" r="5" fill="#0B0D12"/></svg><b>Trace</b><span>Marking an element runs a blue line once around its edge, then a second line inside the first.</span></div>
+    <div class="panel mo"><svg viewBox="0 0 200 104"><rect x="20" y="36" width="46" height="32" fill="#155DFC"/><rect x="77" y="36" width="46" height="32" fill="#C6FF00" stroke="#0B0D12" stroke-width="1.5"/><rect x="134" y="36" width="46" height="32" fill="#0B0D12"/><path d="M68 52h7M125 52h7" stroke="#0B0D12" stroke-width="1.5"/></svg><b>Cool</b><span>A layer is blue while it is laid, lime while it is current, and ink once the next draft lands on it.</span></div>
+    <div class="panel mo"><svg viewBox="0 0 200 104"><path d="M24 70h152" stroke="#0B0D12" stroke-width="2"/><g fill="#0B0D12"><rect x="52" y="60" width="4" height="20"/><rect x="98" y="60" width="4" height="20"/><rect x="144" y="60" width="4" height="20"/></g><path d="M146 40H60" stroke="#155DFC" stroke-width="2" stroke-dasharray="5 4"/><path d="M62 33l-11 7l11 7z" fill="#155DFC"/><g font-family="Martian Mono" font-size="9" fill="#5B6474"><text x="44" y="94">D15</text><text x="90" y="94">D16</text><text x="136" y="94">D17</text></g></svg><b>Home</b><span>The head goes back to draft 15 in 0.8 s so the loop can repeat. Only this demo does it. In the product a draft is never unlaid.</span></div>
+  </div>
+</section>
+
+<footer><span>Revision · Toolpath, in Tween's colours · brand exploration for arfct/feedback · 2026-12-19</span><span>Roboto Flex and Martian Mono are vendored under the SIL Open Font License 1.1</span></footer>
+</div>
+<script>
+(() => {
+const q = new URLSearchParams(location.search);
+if (q.get("shot") === "hero") document.documentElement.classList.add("shot-hero");
+const B = 15;
+// head: hold before the first draft. per: seconds per draft. n: drafts per loop. home: the return. k: time scale of lay and drop.
+const TL = { hero: { head: .4, per: 3, n: 2, home: .8, k: 1 }, card: { head: .4, per: 6, n: 1, home: .8, k: 1 }, fast: { head: 0, per: 1.6, n: 2, home: .4, k: .5 } };
+const PAL = { light: ["#C6FF00", "#0B0D12", "#5B6474", "#D5DAE3"], ink: ["#C6FF00", "#5B6474", "#343A46", "#1D212A"], slab: ["#C6FF00", "#FFFFFF", "#FFFFFF", "#FFFFFF"] };
+const BLUE = "#155DFC", INK = "#0B0D12", GREY = "#5B6474";
+const cl = (x) => Math.max(0, Math.min(1, x)), ez = (x) => x * x * (3 - 2 * x), out = (x) => 1 - Math.pow(1 - x, 3);
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => { a = rgb(a); b = rgb(b); return "rgb(" + a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",") + ")"; };
+// Lime and blue never blend with a neighbour: they switch at the midpoint of the drop. The neutrals below them fade.
+const snap = (a, b, t) => (t < .5 ? a : b);
+const fillAt = (s, d) => { d = Math.max(0, Math.min(s.length - 1, d)); const i = Math.min(s.length - 2, Math.floor(d)); return i === 0 ? snap(s[0], s[1], d) : mix(s[i], s[i + 1], d - i); };
+
+// Time to state. cur: the current draft. p: how much of draft cur+1 is laid, 0 to 1. l: how far the pile has dropped, 0 to 1.
+// m: how far the new layer has settled from draft cur's weight and width to its own, 0 to 1.
+function state(t, T) {
+  const fw = T.head + T.per * T.n, L = fw + T.home;
+  let u = ((t % L) + L) % L;
+  if (u > fw) u = fw * (1 - ez((u - fw) / T.home));           // home: the same frames, backwards
+  const a = u - T.head;
+  if (a <= 0) return { cur: B, p: 0, l: 0, m: 0 };
+  const i = Math.min(T.n - 1, Math.floor(a / T.per)), x = a - i * T.per, k = T.k;
+  return { cur: B + i, p: cl((x - .2 * k) / (1.5 * k)), l: out(cl((x - 1.75 * k) / (.45 * k))), m: ez(cl((x - 1.75 * k) / (.9 * k))) };
+}
+
+// The nozzle cools what it passes. The twin is the current draft again, in the colour below lime, shown only behind the nozzle,
+// so blue is never laid on lime and the two words stay apart in any still.
+function cool(o, s) {
+  const tw = o.tw, cur = o.layers.find((L) => L.d === s.cur), nx = o.layers.find((L) => L.d === s.cur + 1);
+  if (!(s.p > 0 && s.l < .5) || !cur || !nx) { tw.style.opacity = 0; return; }
+  tw.style.fontVariationSettings = cur.el.style.fontVariationSettings;
+  tw.style.setProperty("--dp", s.l); tw.style.zIndex = 2 * s.cur + 1; tw.style.color = o.pal[1]; tw.style.opacity = 1;
+  const b = s.p * nx.el.offsetWidth + nx.el.getBoundingClientRect().left - cur.el.getBoundingClientRect().left;
+  tw.style.clipPath = "inset(-40% " + Math.max(0, cur.el.offsetWidth - b) + "px -40% -40%)";
+}
+
+// The layer being laid starts as a copy of the current draft and settles to its own setting, so draft n becomes n + 1.
+const lerpAx = (c, m) => { const a = ax[c], b = ax[c + 1]; return [+a[0] + (b[0] - a[0]) * m, +a[1] + (b[1] - a[1]) * m]; };
+const fvs = (c, m) => { const v = lerpAx(c, m); return '"wght" ' + v[0] + ', "wdth" ' + v[1]; };
+
+function paint(el, d, s, o) {
+  let depth = 0, vis = 0, fill = null, clip = "none";
+  if (d <= s.cur) { depth = s.cur - d + s.l; vis = cl(o.keep + 1 - depth); fill = fillAt(o.pal, depth); }
+  else if (d === s.cur + 1 && s.p > 0) { depth = s.l - 1; vis = 1; fill = snap(BLUE, o.pal[0], s.l); if (s.p < 1) clip = "inset(-40% " + (1 - s.p) * 100 + "% -40% -40%)"; }
+  el.style.setProperty("--dp", depth);
+  if (!o.slab && ax[d]) el.style.fontVariationSettings = d === s.cur + 1 ? fvs(s.cur, s.m) : ax[d][2];
+  el.style.zIndex = 2 * d;
+  el.style.opacity = vis;
+  el.style.clipPath = clip;
+  if (!fill) return;
+  if (o.slab) { el.style.background = fill; el.style.color = d > s.cur ? snap("#FFFFFF", INK, s.l) : snap(INK, GREY, cl(depth)); }
+  else el.style.color = fill;
+}
+
+const stacks = [...document.querySelectorAll(".stk[data-tl]")].map((el) => ({
+  tl: el.dataset.tl, keep: +el.dataset.keep, pal: PAL[el.dataset.pal], slab: el.dataset.pal === "slab",
+  layers: [...el.querySelectorAll(".ly")].map((e) => ({ el: e, d: +e.dataset.d })), sz: el.querySelector(".sz"), noz: el.querySelector(".noz"),
+}));
+for (const o of stacks) if (!o.slab) { o.tw = o.layers[0].el.cloneNode(true); o.tw.removeAttribute("data-d"); o.tw.style.opacity = 0; o.layers[0].el.parentNode.append(o.tw); }
+const ax = {};
+document.querySelectorAll(".stk.big .ly").forEach((e) => { ax[e.dataset.d] = [e.dataset.w, e.dataset.wd, e.style.fontVariationSettings]; });
+const texts = [...document.querySelectorAll("[data-txt]")], ods = [...document.querySelectorAll(".od")];
+const cols = [...document.querySelectorAll(".strata [data-d]")], go = document.querySelector(".path .go");
+const hz = document.querySelector(".stk.big .sz");
+const fades = [...document.querySelectorAll("[data-on]")], bars = [...document.querySelectorAll("[data-bar]")];
+
+const TXT = {
+  nav: (s, v) => "D" + v.shown,
+  sheet: (s, v) => v.shown + " OF \u221E",
+  axes: (s, v) => { const a = lerpAx(s.cur, s.m); return "WGHT " + Math.round(a[0]) + " \u00B7 WDTH " + Math.round(a[1]); },
+  rev: (s, v) => v.laying ? "D" + (s.cur + 1) + " \u00B7 " + v.pct + "% LAID" : "D" + v.shown + " \u00B7 CURRENT DRAFT",
+  loader: (s, v) => v.laying ? "LAYING DRAFT " + (s.cur + 1) + " \u00B7 " + String(v.pct).padStart(2, "0") + "%" : "DRAFT " + v.shown + " IS CURRENT",
+  cardhead: (s, v) => v.landed ? "D16 \u00B7 ready" : "D16 \u00B7 " + v.pct + "% laid",
+  cardh3: (s, v) => v.landed ? "Draft 16 is ready. Keep or revise again?" : "Draft 16 is being laid.",
+};
+
+function render(t) {
+  const S = {}, V = {};
+  for (const k in TL) { const s = S[k] = state(t, TL[k]); V[k] = { shown: s.l >= .5 ? s.cur + 1 : s.cur, laying: s.p > 0 && s.l < .5, landed: s.l >= .5, pct: Math.round(s.p * 100) }; }
+  for (const o of stacks) {
+    const s = S[o.tl];
+    for (const L of o.layers) paint(L.el, L.d, s, o);
+    if (o.tw) cool(o, s);
+    if (o.sz) {
+      o.sz.style.fontVariationSettings = fvs(s.cur, s.m);
+      o.noz.style.left = s.p * 100 + "%";
+      o.noz.style.opacity = cl(s.p * 40) * (s.l > 0 ? 0 : 1);
+      o.noz.firstElementChild.textContent = "DRAFT " + (s.cur + 1) + " \u00B7 " + V[o.tl].pct + "% LAID";
+    }
+  }
+  for (const e of texts) { const k = e.dataset.tl || "hero", v = TXT[e.dataset.txt](S[k], V[k]); if (e.textContent !== v) e.textContent = v; if (e.dataset.lay) e.closest(e.dataset.lay).classList.toggle("lay", V[k].laying); }
+  for (const e of ods) { const s = S.hero, a = e.firstElementChild; a.children[0].textContent = s.cur; a.children[1].textContent = s.cur + 1; a.style.transform = "translateY(" + -ez(cl((s.l - .3) / .4)) + "em)"; }
+  for (const e of fades) { e.style.opacity = .25 + .75 * S[e.dataset.on].l; }
+  for (const e of bars) { const s = S[e.dataset.bar]; e.style.width = (s.l > 0 ? 100 : s.p * 100) + "%"; e.style.background = snap(BLUE, "#C6FF00", s.l); }
+  const s = S.hero;
+  for (const e of cols) {
+    const d = +e.dataset.d;
+    if (d <= s.cur) { const dp = cl(s.cur - d + s.l); e.style.background = snap("#C6FF00", INK, dp); e.style.color = snap(INK, "#FFFFFF", dp); e.style.boxShadow = "none"; }
+    else if (d === s.cur + 1) { const c = snap(BLUE, "#C6FF00", s.l); e.style.background = "linear-gradient(to top, " + c + " " + s.p * 100 + "%, transparent 0)"; e.style.color = s.p > .2 ? snap("#FFFFFF", INK, s.l) : GREY; e.style.boxShadow = s.l > 0 ? "none" : "inset 0 0 0 1px " + GREY; }
+    else { e.style.background = "none"; e.style.color = GREY; e.style.boxShadow = "inset 0 0 0 1px " + GREY; }
+  }
+  if (go && hz) { go.style.strokeDashoffset = -(27 + s.p * hz.offsetWidth); go.style.opacity = s.l > 0 ? 0 : 1; }   // the head, seen on its rail
+}
+window.__rev = render;
+window.__revLoop = TL.hero.head + TL.hero.per * TL.hero.n + TL.hero.home;
+
+const STILL = 1.545;                                            // draft 16, 63% laid
+const start = () => {
+  if (q.has("t")) return render(+q.get("t"));                   // one exact frame
+  if (q.has("still") || matchMedia("(prefers-reduced-motion: reduce)").matches) return render(STILL);  // reduced motion holds one frame
+  const t0 = performance.now();
+  (function frame() { render((performance.now() - t0) / 1000); requestAnimationFrame(frame); })();
+};
+document.fonts.ready.then(start);
+return;
+})();
+</script>
+</body>
+</html>

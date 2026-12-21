@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revision: Toolpath in lime</title>
+<style>
+
+@font-face { font-family: "Archivo"; src: url(../fonts/archivo-wdth.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+@font-face { font-family: "Martian Mono"; src: url(../fonts/martian-mono.woff2) format("woff2"); font-weight: 100 800; font-stretch: 75% 112.5%; }
+:root { --ink: #0B0D12; --bed: #F3F5F9; --plate: #FFFFFF; --steel: #5B6474; --rule: #D5DAE3; --hot: #C6FF00;
+  --sans: "Archivo", system-ui, sans-serif; --mono: "Martian Mono", ui-monospace, Menlo, monospace; }
+* { box-sizing: border-box; }
+html { background: var(--bed); }
+body { margin: 0; font-family: var(--sans); color: var(--ink); font-size: 18px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+  background-image: linear-gradient(#E3E7EE 1px, transparent 1px), linear-gradient(90deg, #E3E7EE 1px, transparent 1px); background-size: 24px 24px; background-position: -1px -1px; }
+h1, h2, h3, p { margin: 0; }
+.wrap { max-width: 1248px; margin: 0 auto; padding: 0 48px; }
+.mono, .label { font-family: var(--mono); font-stretch: 87.5%; }
+.label { font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--steel); display: flex; gap: 14px; align-items: center; height: 48px; }
+.label b { color: var(--ink); font-weight: 600; background: var(--hot); padding: 3px 7px 2px; }
+.label::after { content: ""; flex: 1; border-top: 1px solid var(--ink); }
+.bar { display: flex; justify-content: space-between; align-items: center; height: 96px; }
+.wm { display: inline-flex; align-items: center; gap: .32em; font-weight: 800; font-stretch: 125%; font-size: 30px; letter-spacing: -.02em; line-height: 1; }
+.wm .rev { font-family: var(--mono); font-stretch: 87.5%; font-weight: 600; font-size: .42em; letter-spacing: .04em; border: .12em solid currentColor; padding: .32em .5em .26em; }
+.bar nav { display: flex; gap: 30px; font-size: 15px; font-weight: 500; align-items: center; }
+.bar nav span:last-child { background: var(--ink); color: var(--plate); padding: 9px 16px; }
+
+.hero { background: var(--plate); border: 1px solid var(--ink); padding: 0 56px; position: relative; overflow: hidden; }
+.hero .label { background: none; }
+.hero .label::after { display: none; }
+.build { margin-top: 44px !important; display: grid; grid-template-columns: 1fr 250px; gap: 24px; align-items: end; margin-top: 30px; }
+.extrude { padding: 0 0 36px 30px; white-space: nowrap; }
+.extrude .w { position: relative; display: inline-block; font-weight: 900; font-stretch: 118%; font-size: 196px; line-height: 1; letter-spacing: -.035em; color: var(--plate); -webkit-text-stroke: 2px var(--ink); text-shadow: -2px 2px 0 #0B0D12, -4px 4px 0 #4A5261, -6px 6px 0 #0B0D12, -8px 8px 0 #4A5261, -10px 10px 0 #0B0D12, -12px 12px 0 #4A5261, -14px 14px 0 #0B0D12, -16px 16px 0 #4A5261, -18px 18px 0 #0B0D12, -20px 20px 0 #4A5261, -22px 22px 0 #0B0D12, -24px 24px 0 #4A5261, -26px 26px 0 #0B0D12, -28px 28px 0 #4A5261; }
+.extrude .top { position: absolute; left: 0; top: 0; color: var(--hot); -webkit-text-stroke: 2px var(--hot); text-shadow: none; clip-path: inset(-10px 37% -10px -10px); }
+.extrude b.noz { position: absolute; left: 63%; top: -34px; bottom: 12px; width: 2px; background: var(--ink); }
+.extrude b.noz::before { content: ""; position: absolute; left: -9px; top: 0; border: 10px solid transparent; border-top: 16px solid var(--ink); border-bottom: 0; }
+.extrude b.noz::after { content: "DRAFT 16 · 63% LAID"; position: absolute; left: 14px; top: -4px; font: 600 10.5px/1 var(--mono); font-stretch: 87.5%; letter-spacing: .08em; -webkit-text-stroke: 0; text-shadow: none; white-space: nowrap; background: var(--ink); color: var(--plate); padding: 5px 7px 4px; }
+.stamp { display: inline-block; font: 700 10.5px/1 var(--mono); font-stretch: 87.5%; letter-spacing: .1em; text-transform: uppercase; border: 2px solid currentColor; padding: 5px 7px 4px; transform: rotate(-4deg); }
+.dr .stamp { position: absolute; right: 12px; top: 64px; color: var(--ink); background: rgba(255,255,255,.92); }
+.dr { position: relative; }
+.dr.cur .stamp { background: var(--hot); border-color: var(--ink); transform: rotate(3deg); }
+.zones { display: flex; margin: 0 -56px; border-bottom: 1px solid var(--ink); font: 500 10px/1 var(--mono); font-stretch: 87.5%; color: var(--steel); }
+.zones span { flex: 1; text-align: center; padding: 6px 0 5px; border-right: 1px solid var(--ink); } .zones span:last-child { border-right: 0; }
+.readout { font-family: var(--mono); font-stretch: 87.5%; font-size: 11.5px; line-height: 1.35; border: 1.5px solid var(--ink); margin-bottom: 0; display: grid; grid-template-columns: 1fr 1fr; background: var(--plate); }
+.readout div { padding: 6px 8px 6px; border-bottom: 1px solid var(--ink); border-right: 1px solid var(--ink); font-weight: 600; }
+.readout div { border-right: 0 !important; } .readout div.l { border-right: 1px solid var(--ink) !important; } .readout .full { grid-column: 1 / 3; } .readout div:last-child { border-bottom: 0; }
+.readout div span { display: block; color: var(--steel); text-transform: uppercase; letter-spacing: .08em; font-size: 8.5px; font-weight: 500; margin-bottom: 2px; }
+.readout .hot { background: var(--hot); }  .readout .hot span { color: var(--ink); }
+.path { display: block; width: 100%; height: 26px; margin-top: 4px; }
+.path .go { stroke-dasharray: 14 1138; animation: travel 5s linear infinite; }
+@keyframes travel { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1152; } }
+.lower { display: grid; grid-template-columns: 1fr 300px; gap: 24px; align-items: end; }
+.hero h1 { font-size: 62px; font-weight: 700; font-stretch: 112%; letter-spacing: -.035em; line-height: 1; margin-top: 34px; }
+.hero .sub { font-size: 23px; line-height: 1.4; max-width: 30em; margin-top: 18px; }
+.hero .sub2 { font-size: 17px; max-width: 37em; margin-top: 10px; color: #252A35; }
+.cta { display: flex; gap: 12px; margin-top: 28px; }
+.btn { font-size: 16px; font-weight: 700; padding: 13px 22px; border: 1.5px solid var(--ink); display: inline-flex; gap: 8px; align-items: center; background: var(--plate); }
+.btn.k { background: var(--ink); color: var(--plate); }
+.btn.h { border-color: var(--hot); box-shadow: inset 0 0 0 1.5px var(--hot); }
+.strata { margin: 48px -56px 0; border-top: 1px solid var(--ink); display: grid; grid-template-columns: repeat(16, 1fr); align-items: end; height: 136px; font-family: var(--mono); font-stretch: 87.5%; font-size: 11px; }
+.strata div { border-right: 1px solid var(--plate); background: var(--ink); color: var(--plate); padding: 6px 0 7px 8px; display: flex; align-items: flex-end; }
+.strata .cur { background: var(--hot); color: var(--ink); font-weight: 700; }
+.strata .nxt { background: none; color: var(--steel); border: 1px dashed var(--steel); border-bottom: 0; }
+
+section { padding: 96px 0 0; }
+h2 { font-size: 54px; font-weight: 700; font-stretch: 112%; letter-spacing: -.035em; line-height: 1.04; margin-top: 22px; max-width: 18em; display: table; background: var(--bed); padding-right: 16px; }
+.note { font-size: 18px; max-width: 40em; margin-top: 14px; color: #252A35; display: table; background: var(--bed); }
+.cols { display: grid; gap: 24px; margin-top: 34px; }
+.panel { background: var(--plate); border: 1px solid var(--ink); position: relative; }
+.cap { font-family: var(--mono); font-stretch: 87.5%; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--steel); }
+
+.marks { grid-template-columns: 300px 1fr; }
+.tile { min-height: 300px; display: grid; place-items: center; }
+.tile .cap { position: absolute; left: 16px; bottom: 12px; }
+.tile.k { background: var(--ink); } .tile.k .cap { color: #AEB5C2; }
+.tile .wm { font-size: 92px; }
+.run5 { grid-template-columns: repeat(6, 1fr); margin-top: 24px; }
+.run5 .panel { padding: 22px 0 16px; text-align: center; }
+.run5 svg { display: block; margin: 0 auto 14px; }
+.run5 b { font-family: var(--mono); font-stretch: 87.5%; font-size: 14px; font-weight: 600; display: block; }
+.run5 .nxt { border-style: dashed; background: none; } .run5 .nxt svg { opacity: .35; }
+
+.swatches { grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr 1.6fr; gap: 0; border: 1px solid var(--ink); }
+.sw { height: 230px; padding: 16px; display: flex; flex-direction: column; justify-content: flex-end; font-family: var(--mono); font-stretch: 87.5%; font-size: 11.5px; line-height: 1.55; }
+.sw b { font-family: var(--sans); font-weight: 700; font-stretch: 112%; font-size: 19px; display: block; letter-spacing: -.01em; }
+
+.type { grid-template-columns: 1.35fr 1fr; }
+.spec { padding: 32px 36px 28px; min-width: 0; }
+.spec .big { font-size: 108px; font-weight: 900; font-stretch: 125%; letter-spacing: -.04em; line-height: .95; white-space: nowrap; }
+.spec .widths { margin-top: 18px; font-size: 30px; font-weight: 700; line-height: 1.25; }
+.spec .widths span { display: block; white-space: nowrap; }
+.spec p.body { margin-top: 18px; max-width: 31em; font-size: 19px; }
+.spec .cap { margin-top: 20px; line-height: 1.6; }
+.spec pre { font-family: var(--mono); font-stretch: 87.5%; font-size: 14px; line-height: 1.8; margin: 0; }
+.spec pre b { background: var(--hot); font-weight: 600; padding: 1px 4px; }
+.spec .mbig { font-family: var(--mono); font-size: 62px; font-weight: 700; font-stretch: 75%; letter-spacing: -.02em; line-height: 1; margin-bottom: 18px; }
+
+.stage { grid-template-columns: 1.65fr 1fr; align-items: start; }
+.surface { border: 1px solid var(--ink); }
+
+.surface { position: relative; overflow: hidden; background: #fff; font-family: -apple-system, system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: #222; }
+.chrome { height: 38px; background: #ebe9e4; display: flex; align-items: center; gap: 7px; padding: 0 14px; border-bottom: 1px solid #d5d2ca; }
+.chrome i { width: 11px; height: 11px; border-radius: 50%; background: #c9c5ba; }
+.chrome span { margin-left: 16px; background: #fff; border-radius: 6px; padding: 4px 14px; font-size: 12px; color: #666; flex: 1; max-width: 420px; }
+.app { padding: 48px 36px 150px; }
+.app h4 { font: 600 22px/1.2 -apple-system, system-ui, sans-serif; margin: 0 0 14px; letter-spacing: 0; text-transform: none; }
+.app .who { color: #777; font-size: 13px; }
+.app table { width: 100%; border-collapse: collapse; margin-top: 20px; font-variant-numeric: tabular-nums; }
+.app th, .app td { text-align: left; padding: 11px 12px; border-bottom: 1px solid #eee; }
+.app th { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #888; }
+.app .r { text-align: right; padding-right: 150px; }
+.app .run { margin-top: 24px; display: inline-block; padding: 10px 18px; border-radius: 8px; background: #d9d9d9; color: #888; font-weight: 600; }
+.tgt { position: relative; display: inline-block; }
+
+.ov { position: absolute; inset: 38px 0 0; background: rgba(11,13,18,.045); pointer-events: none; }
+.fid { position: absolute; width: 22px; height: 22px; border: 1.5px solid var(--hot); border-radius: 50%; }
+.fid::before, .fid::after { content: ""; position: absolute; background: var(--hot); }
+.fid::before { left: 50%; top: -7px; bottom: -7px; width: 1.5px; margin-left: -.75px; }
+.fid::after { top: 50%; left: -7px; right: -7px; height: 1.5px; margin-top: -.75px; }
+.ring { position: absolute; inset: -7px -10px; border: 2px solid var(--hot); box-shadow: 0 0 0 3px rgba(255,255,255,.9), 0 0 0 4.5px var(--hot), 0 0 0 7.5px rgba(255,255,255,.9), 0 0 0 8.5px #0B0D12; }
+.run .ring { inset: -5px; }
+.tag { position: absolute; left: -10px; top: -31px; font: 600 11px/1 var(--mono); font-stretch: 87.5%; background: var(--ink); color: #fff; padding: 5px 6px 4px; letter-spacing: .02em; white-space: nowrap; }
+.tag i { font-style: normal; color: var(--hot); }
+.bub { position: absolute; left: -12px; top: 42px; background: var(--ink); color: #fff; padding: 11px 14px 13px; width: 262px; font: 400 14.5px/1.35 var(--sans); text-align: left; z-index: 2; }
+.bub small { display: block; font: 500 10px/1.4 var(--mono); font-stretch: 87.5%; letter-spacing: .05em; color: var(--hot); margin-bottom: 4px; text-transform: uppercase; }
+.tools { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--plate); border: 1.5px solid var(--ink); padding: 4px; display: flex; gap: 2px; font: 700 14px/1.4 var(--sans); white-space: nowrap; box-shadow: 4px 4px 0 var(--ink); }
+.tools span { padding: 8px 13px; }
+.tools .on { background: var(--ink); color: #fff; }
+.tools .send { background: var(--hot); color: var(--ink); }
+
+.card header { display: flex; justify-content: space-between; align-items: center; padding: 11px 18px 10px; border-bottom: 1px solid var(--ink); font-family: var(--mono); font-stretch: 87.5%; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; background: var(--hot); font-weight: 600; }
+.card .in { padding: 22px 20px 20px; }
+.card h3 { font-size: 36px; font-weight: 700; font-stretch: 112%; letter-spacing: -.035em; line-height: 1.04; }
+.card p { margin-top: 12px; font-size: 16px; color: #252A35; }
+.ba { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; font-family: var(--mono); font-stretch: 87.5%; font-size: 15px; border: 1px solid var(--ink); }
+.ba div { padding: 9px 12px 10px; }
+.ba small { display: block; font-size: 10px; color: var(--steel); letter-spacing: .08em; margin-bottom: 2px; }
+.ba .to { border-left: 1px solid var(--ink); background: repeating-linear-gradient(135deg, #C6FF00 0 2px, transparent 2px 6px); font-weight: 700; }
+.acts { display: flex; gap: 10px; margin-top: 18px; }
+.acts .btn { flex: 1; justify-content: center; }
+.log { margin-top: 18px; font-size: 15.5px; background: var(--bed); }
+.log div { display: grid; grid-template-columns: 62px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.log b { font-family: var(--mono); font-stretch: 87.5%; font-weight: 600; font-size: 11.5px; padding-top: 4px; }
+
+.drafts { grid-template-columns: repeat(5, 1fr); gap: 0; border: 1px solid var(--ink); background: var(--plate); }
+.dr { border-right: 1px solid var(--ink); display: flex; flex-direction: column; }
+.dr:last-child { border-right: 0; }
+.dr header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--ink); }
+.dr header b { font-family: var(--mono); font-stretch: 87.5%; font-size: 15px; font-weight: 700; }
+.dr svg.th { display: block; width: 100%; height: auto; border-bottom: 1px solid var(--ink); }
+.dr .in { padding: 14px 16px 16px; flex: 1; }
+.dr p { font-size: 17px; font-weight: 600; line-height: 1.3; min-height: 3.9em; }
+.dr .cap { display: flex; justify-content: space-between; border-top: 1px solid var(--rule); padding-top: 9px; margin-top: 10px; gap: 8px; }
+.dr.cur header { background: var(--hot); }
+.dr .cap b { color: var(--ink); font-weight: 600; }
+
+.vocab { margin-top: 34px; display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--ink); background: var(--plate); }
+.vocab div { padding: 20px 22px 22px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.vocab div:nth-child(4n) { border-right: 0; } .vocab div:nth-last-child(-n+4) { border-bottom: 0; }
+.vocab s { font-family: var(--mono); font-stretch: 87.5%; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--steel); }
+.vocab b { display: block; font-size: 33px; font-weight: 800; font-stretch: 112%; letter-spacing: -.035em; line-height: 1.1; margin-top: 6px; }
+.vocab span { display: block; font-size: 15px; line-height: 1.35; margin-top: 7px; color: #252A35; }
+.vocab .hi { background: var(--hot); } .vocab .hi s, .vocab .hi span { color: var(--ink); }
+
+.motion { grid-template-columns: repeat(4, 1fr); }
+.mo { padding: 18px 20px 22px; }
+.mo svg { width: 100%; height: 104px; display: block; margin-bottom: 10px; }
+.mo b { font-weight: 800; font-stretch: 112%; font-size: 20px; display: block; letter-spacing: -.02em; }
+.mo span { font-size: 15px; line-height: 1.38; color: #252A35; display: block; margin-top: 4px; }
+.sweep { animation: sweep 4s cubic-bezier(.5,0,.2,1) infinite; }
+@keyframes sweep { 0%, 15% { transform: translateX(0); } 70%, 100% { transform: translateX(148px); } }
+.grow { animation: grow 4s cubic-bezier(.5,0,.2,1) infinite; transform-origin: 26px 0; }
+@keyframes grow { 0%, 15% { transform: scaleX(.02); } 70%, 100% { transform: scaleX(1); } }
+footer { margin-top: 96px; padding: 0 0 40px; font-family: var(--mono); font-stretch: 87.5%; font-size: 11px; letter-spacing: .03em; color: var(--steel); display: flex; justify-content: space-between; gap: 24px; }
+footer span { background: var(--bed); }
+
+/* lime on light grounds: always a fill with an ink edge */
+.label b { box-shadow: 0 0 0 1px var(--ink); }
+.extrude .top { -webkit-text-stroke: 2px var(--ink); }
+.btn.h { border-color: var(--ink); box-shadow: inset 0 -6px 0 var(--hot); }
+.fid { border-color: var(--ink); } .fid::before, .fid::after { background: var(--ink); }
+.fid i { position: absolute; inset: 6px; border-radius: 50%; background: var(--hot); box-shadow: 0 0 0 1px var(--ink); z-index: 1; }
+.ring { border: 1.5px solid var(--ink); box-shadow: 0 0 0 4px var(--hot), 0 0 0 5.5px var(--ink); }
+.ba .to { background: var(--hot); } .ba .to small { color: var(--ink); }
+/* the line under the word: a rule with one tick, the head. The script places the tick; without script it crosses on the same clock. */
+.path { position: relative; overflow: hidden; }
+.path::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; border-top: 1.5px solid var(--rule); }
+.path .tick { position: absolute; left: 0; top: 6px; width: 28px; height: 13px; margin-left: -14px; box-sizing: border-box; background: var(--hot); border: 2px solid var(--ink); animation: tick 6s linear infinite; }
+@keyframes tick { 0% { left: -13%; } 45.833%, 100% { left: 106%; } }
+.path.live .tick, .extrude .w.live i u { animation: none; }
+.extrude .w { touch-action: pan-y; }
+.sw.lime { box-shadow: inset 1px 0 0 var(--ink); }
+
+/* Pass: each letter dips from wght 900 to 600 and back, one letter after the next, each layer after the one above.
+   A letter is a box the width of its 900 form (the hidden s), with the moving copy (u) centred in it, so no letter changes position. */
+.tol { --j: 0; --k: 0; font-stretch: normal; font-weight: 900; font-variation-settings: "wght" 900, "wdth" 122; }
+.tol i { font-style: normal; display: inline-block; position: relative; }
+.tol i s { visibility: hidden; text-decoration: none; }
+.tol i u { position: absolute; left: 50%; top: 0; transform: translateX(-50%); text-decoration: none;
+  animation: pass 6s infinite; animation-delay: calc(var(--j) * 0.25s + var(--k) * 0.02s - 6s); }
+@keyframes pass {
+  0% { font-variation-settings: "wght" 900, "wdth" 122; animation-timing-function: cubic-bezier(.37,0,.63,1); }
+  8.333% { font-variation-settings: "wght" 600, "wdth" 122; animation-timing-function: cubic-bezier(.37,0,.63,1); }
+  16.667%, 100% { font-variation-settings: "wght" 900, "wdth" 122; } }
+@media (prefers-reduced-motion: reduce) { .tol i u, .path .tick, .sweep, .grow { animation: none; } .path .tick { left: -13%; } }
+.wm.tol i { margin-right: -.02em; }
+.tol .rev { font-variation-settings: normal; }
+.extrude .w { text-shadow: none; font-size: 194px; }
+.extrude .w i { margin-right: -.035em; letter-spacing: 0; }
+.extrude .w { letter-spacing: 0; }
+.extrude .ly { position: absolute; left: 0; top: 0; white-space: nowrap; transform: translate(calc(var(--k) * -2px), calc(var(--k) * 2px)); color: var(--ink); -webkit-text-stroke: 2px var(--ink); }
+.extrude .ly.g { color: #4A5261; -webkit-text-stroke-color: #4A5261; }
+.extrude .face { position: relative; }
+.extrude .top { white-space: nowrap; }
+/* the cut board */
+.hero { padding-top: 8px; }
+.hero .label .r { margin-left: auto; }
+.lower { display: block; }
+.hero .sub2 { max-width: 34em; }
+.strata { margin-top: 56px; }
+section { padding-top: 80px; }
+.note { font-size: 17px; max-width: 38em; margin-top: 20px; display: block; background: none; }
+.marks { grid-template-columns: 1fr 300px; margin-top: 16px; }
+.tile .cap { text-transform: none; letter-spacing: .02em; font-size: 11.5px; }
+.run5 .cap { text-transform: none; }
+.swatches { margin-top: 16px; grid-template-columns: repeat(5, 1fr) 1.6fr; }
+.sw { height: 170px; }
+.type, .stage { margin-top: 16px; }
+.spec .big { font-size: 96px; }
+.spec .mbig { margin-bottom: 0; }
+.spec .cap { text-transform: none; letter-spacing: .02em; font-size: 11.5px; }
+.spec.m { display: flex; flex-direction: column; justify-content: space-between; }
+.wrap { padding-top: 48px; padding-bottom: 96px; }
+.wread { display: none; }
+.shot-wave .wread { display: block; position: relative; height: 30px; font: 600 13px/1 var(--mono); font-stretch: 87.5%; margin-top: -8px; }
+.shot-wave .wread span { position: absolute; top: 0; text-align: center; }
+.shot-wave .build { padding-top: 18px; }
+.shot-wave .wread { height: 62px; }
+.shot-wave .wread em { position: absolute; left: 30px; top: 36px; font-style: normal; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--steel); }
+.shot-wave .extrude b.noz, .shot-wave .path { visibility: hidden; }
+.shot-wave .wread b { display: inline-block; background: var(--ink); color: var(--hot); padding: 4px 6px 3px; font-weight: 600; }
+.shot-wave .extrude { padding-bottom: 36px; }
+
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <p class="label">Revision · Toolpath in lime<span class="r">Sheet 15 of ∞</span></p>
+    <div class="build" style="display:block">
+      <div class="extrude" aria-label="Revision"><span class="w tol"><span class="ly g" style="--k:14" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly" style="--k:13" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly g" style="--k:12" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly" style="--k:11" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly g" style="--k:10" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly" style="--k:9" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly g" style="--k:8" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly" style="--k:7" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly g" style="--k:6" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly" style="--k:5" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly g" style="--k:4" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly" style="--k:3" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly g" style="--k:2" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="ly" style="--k:1" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="face" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><span class="top" aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span><b class="noz"></b></span></div><div class="wread" aria-hidden="true"></div>
+    </div>
+    <div class="path" aria-hidden="true"><i class="tick"></i></div>
+    <div class="lower">
+    <h1>Design is never done.</h1>
+    <p class="sub">Mark up draft 15. Get draft 16.</p>
+    <p class="sub2">Mark anything on a live build. A coding agent, the iterator, ships the next draft. You say keep, or revise again.</p>
+    </div>
+    <div class="strata"><div style="height:29px">01</div><div style="height:36px">02</div><div style="height:43px">03</div><div style="height:50px">04</div><div style="height:57px">05</div><div style="height:64px">06</div><div style="height:71px">07</div><div style="height:78px">08</div><div style="height:85px">09</div><div style="height:92px">10</div><div style="height:99px">11</div><div style="height:106px">12</div><div style="height:113px">13</div><div style="height:120px">14</div><div style="height:127px" class=cur>15</div><div class="nxt" style="height:134px">16</div></div>
+  </div>
+
+<section>
+  <p class="label">Mark</p>
+  <div class="cols marks">
+    <div class="panel tile"><span class="wm tol" aria-label="Revision"><span aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span> <span class="rev">D15</span></span><span class="cap">Archivo, wght 900, wdth 122. The box holds the current draft number.</span></div>
+    <div class="panel tile k"><svg viewBox="0 0 120 120" width="190" height="190" role="img" aria-label="Revision mark at draft 15">
+<defs><pattern id="h15big" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
+<rect width="120" height="120" rx="24" fill="#0B0D12"/>
+<text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h15big)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
+</svg><span class="cap">App icon</span></div>
+  </div>
+  <div class="cols run5"><div class="panel"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 11">
+<defs><pattern id="h11r" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(165 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
+<rect width="120" height="120" rx="24" fill="#0B0D12"/>
+<text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h11r)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
+</svg><b>D11</b><span class="cap">165°</span></div><div class="panel"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 12">
+<defs><pattern id="h12r" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(0 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
+<rect width="120" height="120" rx="24" fill="#0B0D12"/>
+<text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h12r)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
+</svg><b>D12</b><span class="cap">0°</span></div><div class="panel"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 13">
+<defs><pattern id="h13r" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(15 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
+<rect width="120" height="120" rx="24" fill="#0B0D12"/>
+<text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h13r)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
+</svg><b>D13</b><span class="cap">15°</span></div><div class="panel"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 14">
+<defs><pattern id="h14r" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
+<rect width="120" height="120" rx="24" fill="#0B0D12"/>
+<text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h14r)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
+</svg><b>D14</b><span class="cap">30°</span></div><div class="panel"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 15">
+<defs><pattern id="h15r" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
+<rect width="120" height="120" rx="24" fill="#0B0D12"/>
+<text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h15r)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
+</svg><b>D15</b><span class="cap">45°</span></div><div class="panel nxt"><svg viewBox="0 0 120 120" width="104" height="104" role="img" aria-label="Revision mark at draft 16">
+<defs><pattern id="h16r" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(60 60 60)"><rect width="6" height="2.6" fill="#C6FF00"/></pattern></defs>
+<rect width="120" height="120" rx="24" fill="#0B0D12"/>
+<text x="60" y="95" text-anchor="middle" font-family="Archivo" font-weight="900" font-size="98" style="font-stretch:125%" fill="url(#h16r)" stroke="#C6FF00" stroke-width="2.4" stroke-linejoin="round">R</text>
+</svg><b>D16</b><span class="cap">60°</span></div></div>
+  <p class="note">The outline of the R is fixed. Its infill turns 15° with each draft and repeats after twelve.</p>
+  <p class="note">A pulse from wght 900 to 600 crosses the wordmark every 6 s and takes 2.75 s. On the large wordmark it follows the pointer.</p>
+</section>
+
+<section>
+  <p class="label">Colour</p>
+  <div class="cols swatches"><div class="sw" style="background:#0B0D12;color:#fff"><b>Ink</b>#0B0D12<br>text</div><div class="sw" style="background:#F3F5F9"><b>Bed</b>#F3F5F9<br>page</div><div class="sw" style="background:#FFFFFF"><b>Paper</b>#FFFFFF<br>panels</div><div class="sw" style="background:#D5DAE3"><b>Rule</b>#D5DAE3<br>hairlines</div><div class="sw" style="background:#5B6474;color:#fff"><b>Grey</b>#5B6474<br>captions</div><div class="sw lime" style="background:#C6FF00"><b>Lime</b>#C6FF00</div></div>
+  <p class="note">Lime marks an open revision and the newest draft. It turns to ink when its author says keep. Use it as a fill with ink text on it or an ink edge round it. Lime text and lime lines on paper cannot be read.</p>
+</section>
+
+<section>
+  <p class="label">Type</p>
+  <div class="cols type">
+    <div class="panel spec">
+      <div class="big">Draft 15</div>
+      <p class="body">Ada Lovelace made three revisions on draft 14. The iterator changed two of them, and draft 15 reached her eleven minutes later.</p>
+      <p class="cap">Archivo. Wordmark at wght 900, wdth 122. Headings at 700, 112. Text at 400, 100.</p>
+    </div>
+    <div class="panel spec m">
+      <div class="mbig">D15 14.1</div>
+      <p class="cap">Martian Mono. Draft numbers, revision addresses, code.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="label">In use</p>
+  <div class="cols stage">
+    <div class="surface">
+      <div class="chrome"><i></i><i></i><i></i><span>engine.example/notes/g</span></div>
+<div class="app">
+  <h4><span class="tgt">Note G · Numbers of Bernoulli<i class="ring"></i><b class="tag" style="left:auto; right:-10px"><i>R</i> 14.3</b></span></h4>
+  <div class="who">Analytical Engine · operation cards loaded · draft 14</div>
+  <table>
+    <tr><th>Index</th><th>Operation cards</th><th class="r">Result</th><th>Status</th></tr>
+    <tr><td>B1</td><td>3</td><td class="r">1/6</td><td>Printed</td></tr>
+    <tr><td>B3</td><td>9</td><td class="r">−1/30</td><td>Printed</td></tr>
+    <tr><td>B5</td><td>17</td><td class="r">1/42</td><td>Printed</td></tr>
+    <tr><td>B7</td><td>25</td><td class="r"><span class="tgt">1/30<i class="ring"></i><b class="tag" style="left:calc(100% + 18px); top:3px"><i>R</i> 14.1</b><span class="bub"><small>14.1 · A. Lovelace · td.result</small>The sign is wrong. B7 should be −1/30.</span></span></td><td>Printed</td></tr>
+  </table>
+  <span class="run tgt">Run the cards<i class="ring"></i><b class="tag"><i>R</i> 14.2</b></span>
+</div>
+      <div class="ov"><i class="fid" style="left:14px; top:14px"><i></i></i><i class="fid" style="right:14px; top:14px"><i></i></i><i class="fid" style="left:14px; bottom:14px"><i></i></i><i class="fid" style="right:14px; bottom:14px"><i></i></i></div>
+      <div class="tools"><span class="on">Mark</span><span class="send">Send 3 revisions</span></div>
+    </div>
+    <div>
+      <div class="panel card">
+        <header><span>D15 · ready</span></header>
+        <div class="in">
+          <h3>Draft 15 is ready. Keep or revise again?</h3>
+          <p>You made revision 14.1 on draft 14: "The sign is wrong. B7 should be −1/30."</p>
+          <div class="ba"><div><small>DRAFT 14</small>1/30</div><div class="to"><small>DRAFT 15</small>−1/30</div></div>
+          <div class="acts"><span class="btn k">Keep</span><span class="btn h">Revise again</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="note">A build is a draft. A note on a draft is a revision, and 14.1 is the first one on draft 14. The agent is the iterator. The newest draft is the current draft, and no draft is called final.</p>
+</section>
+</div>
+<script>
+// Pass on the hero wordmark. One number, the head position u in letters (0 is R, 7 is n), sets every letter's weight
+// and the tick on the line under the word. Idle: u crosses the word once per cycle. Pointer over the word: u goes to the pointer.
+// Recording: ?t=seconds paints one frame, ?cursor=x puts a pointer at client x, ?shot=wave prints each letter's weight.
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get("shot")) document.documentElement.classList.add("shot-" + q.get("shot"));
+  const REST = 900, DIP = 600, WDTH = 122, CYCLE = 6, LAG = 0.25, KLAG = 0.02, HALF = 2, SPRING = 9;
+  const w = document.querySelector(".extrude .w"), line = document.querySelector(".path"), tick = line.querySelector(".tick");
+  const rows = [...w.querySelectorAll(".ly, .face, .top")].map((r) => ({ k: +r.style.getPropertyValue("--k") || 0, u: [...r.querySelectorAll("u")], last: [] }));
+  const boxes = [...w.querySelectorAll(".face i")], N = boxes.length, END = N - 1 + HALF;
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let cx = [], pitch = 1;
+  const measure = () => { const o = line.getBoundingClientRect().left;
+    cx = boxes.map((b) => { const r = b.getBoundingClientRect(); return r.left + r.width / 2 - o; }); pitch = (cx[N - 1] - cx[0]) / (N - 1); };
+  const xOf = (u) => { if (u <= 0) return cx[0] + u * pitch; if (u >= N - 1) return cx[N - 1] + (u - N + 1) * pitch;
+    const i = Math.floor(u); return cx[i] + (u - i) * (cx[i + 1] - cx[i]); };
+  const uOf = (x) => { if (x <= cx[0]) return (x - cx[0]) / pitch; if (x >= cx[N - 1]) return N - 1 + (x - cx[N - 1]) / pitch;
+    let i = 0; while (x > cx[i + 1]) i++; return i + (x - cx[i]) / (cx[i + 1] - cx[i]); };
+  const idle = (tau) => Math.min(-HALF + (((tau % CYCLE) + CYCLE) % CYCLE) / LAG, END);
+
+  // T: clock. tau: idle clock, which runs at `rate` so the head can pick the pass back up from wherever the pointer left it.
+  let T = 0, tau = 0, rate = 1, mode = "idle", u = -HALF, v = 0, a = 1, cu = 0, hist = [];
+  const reset = (t) => { T = tau = t; rate = 1; mode = "idle"; v = 0; a = still.matches ? 0 : 1; hist = [];
+    for (let s = 0.5; s >= 0; s -= 1 / 120) hist.push([t - s, idle(t - s), a]); u = idle(t); };
+  const enter = (x) => { cu = Math.max(-0.5, Math.min(N - 0.5, uOf(x - line.getBoundingClientRect().left)));
+    if (mode === "cursor") return; mode = "cursor";
+    if (still.matches) { if (a < 0.02) { u = cu; v = 0; } return; }
+    if (u <= -HALF || u >= END) { u = cu < (N - 1) / 2 ? -HALF : END; v = 0; } else v = rate / LAG; };
+  const leave = () => { if (mode !== "cursor") return; mode = "idle"; tau = (u + HALF) * LAG; rate = Math.max(0, Math.min(1, v * LAG)); };
+  const step = (dt) => { T += dt;
+    if (mode === "cursor") { v += (SPRING * SPRING * (cu - u) - 2 * SPRING * v) * dt; u += v * dt; }
+    else if (!still.matches) { rate = rate > 0.999 ? 1 : rate + (1 - rate) * (1 - Math.exp(-dt / 0.2)); tau += dt * rate; u = idle(tau); v = rate / LAG; }
+    if (still.matches) a += ((mode === "cursor" ? 1 : 0) - a) * (1 - Math.exp(-dt / 0.12)); else a = 1;
+    hist.push([T, u, a]); while (hist.length > 2 && hist[1][0] < T - 0.5) hist.shift(); };
+  const at = (t) => { let i = hist.length - 1; while (i > 0 && hist[i - 1][0] >= t) i--; const B = hist[i], A = hist[i - 1] || B;
+    const f = B[0] === A[0] ? 1 : Math.max(0, Math.min(1, (t - A[0]) / (B[0] - A[0]))); return [A[1] + (B[1] - A[1]) * f, A[2] + (B[2] - A[2]) * f]; };
+  const paint = () => { for (const r of rows) { const [hu, ha] = at(T - r.k * KLAG);
+      r.u.forEach((e, j) => { const d = Math.abs(hu - j), dip = d < HALF ? 0.5 * (1 + Math.cos(Math.PI * d / HALF)) : 0;
+        const g = (REST - (REST - DIP) * ha * dip).toFixed(1); if (r.last[j] !== g) { r.last[j] = g; e.style.fontVariationSettings = `"wght" ${g}, "wdth" ${WDTH}`; } }); }
+    tick.style.transform = `translateX(${xOf(u).toFixed(2)}px)`; tick.style.opacity = a; };
+  const advance = (to) => { while (T < to - 1e-9) step(Math.min(1 / 120, to - T)); };
+
+  const near = (e) => { const r = w.getBoundingClientRect(), l = line.getBoundingClientRect();
+    return e.clientX > r.left - 70 && e.clientX < r.right + 70 && e.clientY > r.top - 50 && e.clientY < l.bottom + 30; };
+  let pressed = false;
+  const point = (e) => { if (e.pointerType === "touch" && !pressed) return; near(e) ? enter(e.clientX) : leave(); };
+  addEventListener("pointermove", point);
+  addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") { pressed = true; point(e); } });
+  for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => { if (e.pointerType === "touch") { pressed = false; leave(); } });
+  document.documentElement.addEventListener("pointerleave", leave);
+  addEventListener("resize", measure);
+
+  const face = rows.find((r) => r.u[0].closest(".face")).u, read = document.querySelector(".wread");
+  const readout = () => { if (!read || !q.get("shot")) return; const o = read.getBoundingClientRect();
+    read.innerHTML = face.map((e, j) => { const r = boxes[j].getBoundingClientRect();
+      return `<span style="left:${r.left - o.left}px;width:${r.width}px"><b>${(+rows[rows.length - 2].last[j]).toFixed(0)}</b></span>`; }).join("") + `<em>t = ${T.toFixed(2)} s · wght per letter</em>`; };
+  let manual = false, lastT = null;
+  window.__revLoop = 2 * CYCLE;
+  window.__rev = (t) => { manual = true; document.getAnimations().forEach((an) => { an.pause(); an.currentTime = t * 1000; });
+    if (lastT === null || t < lastT) { measure(); reset(t); if (q.has("cursor")) { reset(0); enter(+q.get("cursor")); advance(t); } } else advance(t);
+    lastT = t; paint(); readout(); };
+  window.__revHead = () => ({ u, x: xOf(u) + line.getBoundingClientRect().left, mode, weights: rows[rows.length - 2].last.map(Number) });
+  const start = () => { w.classList.add("live"); line.classList.add("live"); measure();
+    if (q.has("t")) return window.__rev(+q.get("t"));
+    reset((document.timeline.currentTime || 0) / 1000); if (q.has("cursor")) enter(+q.get("cursor"));
+    let then = performance.now(); const frame = (now) => { if (manual) return; advance(T + Math.min(0.1, (now - then) / 1000)); then = now; paint(); requestAnimationFrame(frame); };
+    requestAnimationFrame(frame); };
+  document.fonts.ready.then(start);
+})();
+</script>
+</body>
+</html>
