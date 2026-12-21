@@ -340,14 +340,12 @@ strong { font-weight: 700; }
 .footer .end { margin-left: auto; color: var(--grey); }
 @media (max-width: 719px) { .footer .end { margin-left: 0; width: 100%; } }
 
-/* Drafts. The home page keeps its 15 earlier drafts, and site.js (drafts) shows one while the pointer is on the
-   hero word. Draft 16 is the page above with no data-draft attribute. The hero box, the word's size and the line
-   keep their geometry in every draft, so the pointer picks the same draft before and after a change.
+/* Drafts. The home page keeps its 15 earlier drafts, and site.js (drafts) plays them once at load, in 3 s.
+   Draft 16 is the page above with no data-draft attribute. The hero box, the word's size and the line keep
+   their geometry in every draft, so the word does not move as the drafts change.
    1 Helvetica. 2 the blue look. 3 copy. 4 Archivo. 5 the wide 900 word. 6 the bed, square edges and Martian Mono.
    7 four layers, orange. 8 eight layers and the fill. 9 fourteen layers and the run of drafts. 10 lime, with no
    ink edge. 11 the lime rules and the line. 12 the nozzle label. 13 to 15 copy. 16 the pass and its tick. */
-.label .hint { display: none; }
-@media (min-width: 720px) and (hover: hover) { .label .hint { display: inline; } }
 .strata .fut { visibility: hidden; }
 :root:is([data-draft="1"],[data-draft="2"],[data-draft="3"]) { --sans: Helvetica, Arial, sans-serif; }
 :root:is([data-draft="1"],[data-draft="2"],[data-draft="3"],[data-draft="4"],[data-draft="5"]) { --mono: Menlo, Consolas, monospace; }

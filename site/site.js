@@ -238,14 +238,15 @@ function hero() {
   (document.fonts?.ready ?? Promise.resolve()).then(start);
 }
 
-// The home page keeps its 15 earlier drafts. Moving the pointer, or a pressed finger, along the
-// hero word picks one by position: the left end is draft 1 and the right end is draft 16, the
-// page as written. A draft is a data-draft attribute on <html> (styles: "Drafts" in site.css)
-// and the copy below. On leaving, the page steps forward to draft 16 again. ?draft=n holds one.
+// The home page keeps its 15 earlier drafts and plays them once at load: draft 1 to draft 16,
+// the page as written, in 3 s. A draft is a data-draft attribute on <html> (styles: "Drafts" in
+// site.css) and the copy below. draft.js sets draft 1 before first paint. With reduced motion,
+// or with ?rec, the page opens at draft 16. ?draft=n holds one. The pointer plays no part here:
+// on the hero word it moves the pass only (hero).
 function drafts() {
-  const root = document.documentElement, w = document.querySelector(".extrude .w"), line = document.querySelector(".path");
-  if (!w || !line) return;
-  const FINAL = 16, STEP = 80;
+  const root = document.documentElement;
+  if (!document.querySelector(".extrude .w")) return;
+  const FINAL = 16, STEP = 200;
   const q = (s) => document.querySelector(s);
   const slot = { tagline: q(".hero .tagline"), pos: q(".hero .pos"), what: q(".hero .what"), first: q(".hero .actions a"), second: q(".hero .actions a + a"), by: q(".hero .label span"), n: q(".hero .label .n") };
   const last = Object.fromEntries(Object.entries(slot).map(([k, e]) => [k, e.textContent]));
@@ -263,7 +264,7 @@ function drafts() {
   });
   // The wordmark as each draft set it. The pass arrives with draft 16.
   const word = (n) => ({ pass: n === FINAL, rest: n === 4 ? 700 : 900, dip: n === 4 ? 500 : 600, wdth: n === 4 ? 100 : 122 });
-  let cur = FINAL, timer = 0;
+  let cur = FINAL;
   const apply = (n) => {
     if (n === cur) return;
     cur = n;
@@ -277,28 +278,9 @@ function drafts() {
   };
   const hold = +params.get("draft");
   if (hold >= 1 && hold <= FINAL) return apply(Math.floor(hold));
-
-  const pick = (x) => { const r = line.getBoundingClientRect(); return Math.max(1, Math.min(FINAL, 1 + Math.floor(((x - r.left) / r.width) * FINAL))); };
-  const near = (e) => {
-    const r = line.getBoundingClientRect(), top = w.getBoundingClientRect().top;
-    return e.clientX > r.left - 24 && e.clientX < r.right + 24 && e.clientY > top - 50 && e.clientY < r.bottom + 30;
-  };
-  const leave = () => {
-    if (cur === FINAL || timer) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return apply(FINAL);
-    timer = setInterval(() => { apply(cur + 1); if (cur === FINAL) { clearInterval(timer); timer = 0; } }, STEP);
-  };
-  let pressed = false;
-  const point = (e) => {
-    if (e.pointerType === "touch" && !pressed) return;
-    if (!near(e)) return leave();
-    clearInterval(timer); timer = 0;
-    apply(pick(e.clientX));
-  };
-  addEventListener("pointermove", point);
-  addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") { pressed = true; point(e); } });
-  for (const n of ["pointerup", "pointercancel"]) addEventListener(n, (e) => { if (e.pointerType === "touch") { pressed = false; leave(); } });
-  root.addEventListener("pointerleave", leave);
+  if (params.has("rec") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  apply(1);
+  const timer = setInterval(() => { apply(cur + 1); if (cur === FINAL) clearInterval(timer); }, STEP);
 }
 
 // ---------------------------------------------------------------- /docs
