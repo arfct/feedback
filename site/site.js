@@ -197,8 +197,11 @@ function hero() {
   addEventListener("resize", measure);
   // An earlier draft sets its own wordmark: its weights, or no pass at all. See drafts().
   addEventListener("revision:draft", (e) => {
+    const was = PASS;
     ({ rest: REST, dip: DIP, wdth: WDTH, pass: PASS } = e.detail);
     for (const r of rows) r.last = [];
+    // Arriving at draft 16 starts the pass from the left end.
+    if (!was && PASS && mode === "idle") { tau = 0; rate = 1; u = -HALF; hist = [[T - 0.5, u, a], [T, u, a]]; }
     measure();
     if (hist.length) paint();
   });
@@ -246,22 +249,20 @@ function drafts() {
   const q = (s) => document.querySelector(s);
   const slot = { tagline: q(".hero .tagline"), pos: q(".hero .pos"), what: q(".hero .what"), first: q(".hero .actions a"), second: q(".hero .actions a + a"), by: q(".hero .label span"), n: q(".hero .label .n") };
   const last = Object.fromEntries(Object.entries(slot).map(([k, e]) => [k, e.textContent]));
-  const letters = [...document.querySelectorAll(".tol i")], strata = [...document.querySelectorAll(".strata div")];
+  const strata = [...document.querySelectorAll(".strata div")];
   const filed = "Mark what should change on a running build of your app. Each revision is filed as a GitHub issue with its screenshot, route, build and device.";
   const copy = (n) => ({
-    name: n < 4 ? "Feedback" : "Revision",
-    by: n < 3 ? "arfct/feedback" : last.by,
-    tagline: n === 1 ? "A feedback widget." : n < 4 ? "Feedback for every build." : n < 6 ? "Every build is a draft." : n < 9 ? "Software is always a draft." : last.tagline,
-    pos: n < 10 ? "" : n < 13 ? `Point at what should change on draft ${n - 1}. See it changed in draft ${n}.` : `Mark up draft ${n - 1}. Get draft ${n}.`,
-    what: n === 1 ? "Add one script tag. People send notes. Each note becomes a GitHub issue."
-      : n < 4 ? "A widget for web, iOS, macOS and Android apps. Each report is filed as a GitHub issue with its screenshot."
-      : n < 10 ? filed : n < 14 ? `${filed} A coding agent that ships the next draft is in development.` : last.what,
-    first: n === 1 ? "Setup" : n < 4 ? "Get started" : last.first,
-    second: n === 1 ? "Docs" : n < 14 ? "Documentation" : last.second,
+    tagline: n < 3 ? "Notes on every build." : n < 5 ? "Every build is a draft." : n < 8 ? "Software is always a draft." : last.tagline,
+    pos: n < 9 ? "" : n < 12 ? `Point at what should change on draft ${n - 1}. See it changed in draft ${n}.` : `Mark up draft ${n - 1}. Get draft ${n}.`,
+    what: n < 3 ? "A widget for web, iOS, macOS and Android apps. Each note is filed as a GitHub issue with its screenshot."
+      : n < 9 ? filed : n < 13 ? `${filed} A coding agent that ships the next draft is in development.` : last.what,
+    first: n < 3 ? "Get started" : last.first,
+    second: n < 13 ? "Documentation" : last.second,
+    by: last.by,
     n: `Draft ${n} of ${FINAL}`,
   });
-  // The wordmark as each draft set it. Before draft 12 it has no pass.
-  const word = (n) => ({ pass: n >= 12, rest: n === 5 ? 700 : 900, dip: n === 5 ? 500 : 600, wdth: n === 5 ? 100 : 122 });
+  // The wordmark as each draft set it. The pass arrives with draft 16.
+  const word = (n) => ({ pass: n === FINAL, rest: n === 4 ? 700 : 900, dip: n === 4 ? 500 : 600, wdth: n === 4 ? 100 : 122 });
   let cur = FINAL, timer = 0;
   const apply = (n) => {
     if (n === cur) return;
@@ -270,7 +271,6 @@ function drafts() {
     const c = copy(n);
     for (const k of Object.keys(slot)) slot[k].textContent = c[k];
     slot.pos.hidden = !c.pos;
-    for (const i of letters) { const ch = c.name[+i.style.getPropertyValue("--j")]; for (const e of i.children) e.textContent = ch; }
     strata.forEach((d, i) => { d.className = i + 1 > n ? "fut" : i + 1 === n ? "nxt" : i + 2 === n ? "cur" : ""; });
     root.style.setProperty("--noz", `"DRAFT ${n} · 63% LAID"`);
     dispatchEvent(new CustomEvent("revision:draft", { detail: word(n) }));
