@@ -1,5 +1,5 @@
 {
-  "name": "feedback-relay",
+  "name": "revision-relay",
   "private": true,
   "type": "module",
   "scripts": {

@@ -13,8 +13,8 @@ settings:
     SWIFT_VERSION: "6.0"
     CODE_SIGN_STYLE: Automatic
 packages:
-  FeedbackKit:
-    path: ../FeedbackKit
+  RevisionKit:
+    path: ../RevisionKit
 # The smallest app that sends feedback: one screen, one button, product "demo".
 # Both targets build the same sources.
 targets:
@@ -29,8 +29,8 @@ targets:
         PRODUCT_NAME: MinimalDemo
         TARGETED_DEVICE_FAMILY: "1,2"
     dependencies:
-      - package: FeedbackKit
-        product: FeedbackKit
+      - package: RevisionKit
+        product: RevisionKit
     info:
       path: Info-iOS.plist
       properties:
@@ -52,8 +52,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.artifact.MinimalDemo
         PRODUCT_NAME: MinimalDemo
     dependencies:
-      - package: FeedbackKit
-        product: FeedbackKit
+      - package: RevisionKit
+        product: RevisionKit
     info:
       path: Info-macOS.plist
       properties:

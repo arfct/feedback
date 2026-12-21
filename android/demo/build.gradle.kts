@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.artifact.feedback"
+    namespace = "com.artifact.revision"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.artifact.feedback"
+        applicationId = "com.artifact.revision"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -32,7 +32,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":feedbackkit"))
+    implementation(project(":revisionkit"))
 
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)

@@ -53,7 +53,7 @@ describe("filing", () => {
     expect(await res.json()).toEqual({ issue: `https://github.com/${REPO}/issues/7`, number: 7, title: "The sort menu doesn't open", as: "relay", screenshot: "attachment", screenshots: ["attachment"] });
     router.assertAllUsed();
     expect(router.calls.map(tokenOf).every((t) => t === "token machine-token")).toBe(true);
-    expect(router.calls.every(c => c.headers.get("User-Agent") === "feedback-relay")).toBe(true);
+    expect(router.calls.every(c => c.headers.get("User-Agent") === "revision-relay")).toBe(true);
     const { title, body, labels } = issueBody(router);
     expect(title).toBe("The sort menu doesn't open");
     expect(labels).toEqual(["feedback"]);

@@ -1,4 +1,4 @@
-# feedback
+# Revision
 
 A web widget and a relay for page feedback: capture the page, mark it up or click a point and comment, and get a GitHub issue or a review kept on your own disk.
 
@@ -11,7 +11,7 @@ A report lives in one of those two places. The widget's `mode` attribute changes
 
 ## Run locally
 
-From a feedback checkout with Node 22 or newer:
+From a revision checkout with Node 22 or newer:
 
 ```sh
 npm ci
@@ -170,7 +170,7 @@ npm ci
 npm run demo:inbox
 ```
 
-This applies `migrations/` to a local D1 with `--local`, writes a dev Wrangler config under `.wrangler/demo-inbox/` that adds product `demo` (repo `arfct/feedback`, destination `inbox`, origins `http://127.0.0.1:*` and `http://localhost:*`), and starts three local servers:
+This applies `migrations/` to a local D1 with `--local`, writes a dev Wrangler config under `.wrangler/demo-inbox/` that adds product `demo` (repo `arfct/revision`, destination `inbox`, origins `http://127.0.0.1:*` and `http://localhost:*`), and starts three local servers:
 
 - the Worker on `http://127.0.0.1:8787`, with Miniflare D1 and R2;
 - [`demos/web/`](demos/web/index.html) on `http://127.0.0.1:5173/`, one page with a **Send feedback** button;
@@ -265,7 +265,7 @@ The first returns 204 and the second 403. Extra origins match like origins in `P
 
 ## iOS apps
 
-`apple/FeedbackKit` is the native iOS version of the sheet, as a Swift package. It captures the app's window, lets testers comment and draw on it, and files the report through the same relay. `apple/FeedbackDemo` is a sample app. See [apple/README.md](apple/README.md) for how to add it to an app, its API, the demo's debug hooks and its tests.
+`apple/RevisionKit` is the native iOS version of the sheet, as a Swift package. It captures the app's window, lets testers comment and draw on it, and files the report through the same relay. `apple/RevisionDemo` is a sample app. See [apple/README.md](apple/README.md) for how to add it to an app, its API, the demo's debug hooks and its tests.
 
 ## Android apps
 
@@ -279,11 +279,11 @@ The first returns 204 and the second 403. Extra origins match like origins in `P
 - `scripts/`: tooling, including `review-local.mjs`, the local review server.
 - `migrations/`: the D1 schema for the inbox.
 - `demos/`: minimal demos; see `demos/README.md`.
-- `fixtures/`: golden JSON vectors for the relay's rules (meta, pins, titles, reports). The Worker's tests (`test/fixtures.test.ts`) and FeedbackKit's tests on iOS and Android assert them, so the web relay and native clients stay in step.
-- `apple/FeedbackKit/`: the iOS Swift package. `swift test` runs its tests.
-- `Package.swift`: exposes FeedbackKit at the repo root so apps can depend on this repo by git URL.
-- `apple/FeedbackDemo/`: the iOS sample app. XcodeGen generates its project from `project.yml`; the `.xcodeproj` isn't committed.
-- `android/`: the Android Gradle build: `core` (pure Kotlin, with the fixture tests), `feedbackkit` (the library) and `demo` (the sample app).
+- `fixtures/`: golden JSON vectors for the relay's rules (meta, pins, titles, reports). The Worker's tests (`test/fixtures.test.ts`) and RevisionKit's tests on iOS and Android assert them, so the web relay and native clients stay in step.
+- `apple/RevisionKit/`: the iOS Swift package. `swift test` runs its tests.
+- `Package.swift`: exposes RevisionKit at the repo root so apps can depend on this repo by git URL.
+- `apple/RevisionDemo/`: the iOS sample app. XcodeGen generates its project from `project.yml`; the `.xcodeproj` isn't committed.
+- `android/`: the Android Gradle build: `core` (pure Kotlin, with the fixture tests), `revisionkit` (the library) and `demo` (the sample app).
 
 ## Develop
 
@@ -292,7 +292,7 @@ npm ci
 npm test
 npm run typecheck
 npm run lint
-(cd apple/FeedbackKit && swift test)   # on a Mac with Xcode 27
+(cd apple/RevisionKit && swift test)   # on a Mac with Xcode 27
 (cd android && ./gradlew :core:test)   # with JDK 21 and the Android SDK
 ```
 

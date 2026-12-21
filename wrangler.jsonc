@@ -1,5 +1,5 @@
 {
-  "name": "feedback",
+  "name": "revision",
   "main": "src/index.ts",
   "compatibility_date": "2026-07-29",
   "routes": [{ "pattern": "feedback.artifact.com", "custom_domain": true }],
@@ -10,9 +10,9 @@
   "durable_objects": { "bindings": [{ "name": "RATE_LIMITER", "class_name": "RateLimiter" }, { "name": "PAGE_REVIEWS", "class_name": "PageReviews" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RateLimiter"] }, { "tag": "v2", "new_sqlite_classes": ["PageReviews"] }],
   // The inbox destination (docs/plans/2026-12-07-inbox.md): records in D1, screenshots in R2.
-  // Created once with `wrangler d1 create feedback` and `wrangler r2 bucket create feedback-captures`.
-  "d1_databases": [{ "binding": "DB", "database_name": "feedback", "migrations_dir": "migrations" }],
-  "r2_buckets": [{ "binding": "CAPTURES", "bucket_name": "feedback-captures" }],
+  // Created once with `wrangler d1 create revision` and `wrangler r2 bucket create revision-captures`.
+  "d1_databases": [{ "binding": "DB", "database_name": "revision", "migrations_dir": "migrations" }],
+  "r2_buckets": [{ "binding": "CAPTURES", "bucket_name": "revision-captures" }],
   // The daily inbox sweep: screenshot retention and expiry of untriaged entries.
   "triggers": { "crons": ["17 4 * * *"] },
   "vars": {
