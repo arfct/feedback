@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download: Revision</title>
+<meta name="description" content="The Revision capture clients for Chrome, macOS and Android are in development. What each will ask permission for, and why.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#0B0D12">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preload" href="/fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script type="module" src="/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+<a class="mark tol" href="/" aria-label="Revision"><span aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span></a>
+<nav aria-label="Site"><a href="/setup">Setup</a><a href="/docs">Docs</a><a href="/agents">Agents</a><a href="/download" aria-current="page">Download</a></nav>
+</div></header>
+<main id="main">
+<div class="head"><div class="wrap">
+<span class="overline">Download</span>
+<h1 class="h3">Capture clients</h1>
+<p class="sub">Three clients mark a surface they are not built into: a web page, a Mac window, an Android screen. None has a build to download yet. This page lists what each will ask permission for, and why.</p>
+<nav class="toc" aria-label="On this page"><a href="#extension">Browser extension</a><a href="#macos">macOS app</a><a href="#android">Android app</a><a href="#kits">In-app kits</a></nav>
+</div></div>
+<div class="wrap doc">
+<div class="note">Each capture client can see screens that belong to other products, so each requires a signed-in GitHub login. The relay accepts a revision only when that login can read the product's repo.</div>
+
+<h2 id="extension">Browser extension</h2>
+<div class="status-line"><span class="chip chip--dev">In development</span><span class="caption">Chrome, Manifest V3. Planned distribution: Chrome Web Store, unlisted.</span></div>
+<p>Open it from the toolbar, from the page's context menu, or with Alt+Shift+F. It captures the visible part of the tab, puts the annotation tools over the page, and records the element under each pin.</p>
+<dl class="defs"><div><dt><code>activeTab</code></dt><dd>Capture and annotate the tab you invoked it on, and only after you invoke it.</dd></div><div><dt><code>scripting</code></dt><dd>Inject the annotation overlay into that tab.</dd></div><div><dt><code>storage</code></dt><dd>Keep your sign-in token, your product choice per site, and reports that failed to send.</dd></div><div><dt><code>contextMenus</code></dt><dd>The menu item "Send feedback on this page", as the build names it today.</dd></div><div><dt>Host access to the relay</dt><dd>Send the revision. This is the only host permission at install.</dd></div><div><dt>Optional: host access to one site</dt><dd>Asked when you turn on "Record errors on this site". It records console calls, uncaught errors and request lines for that site, within the limits on the <a href="/privacy#logs">privacy page</a>. Nothing leaves the page until you send.</dd></div></dl>
+<p>It does not ask for the <code>debugger</code> permission or for access to all sites at install. Full-page capture is not built. Firefox and Safari come later.</p>
+<div class="actions"><button class="btn btn--contained" type="button" disabled>Add to Chrome</button><span class="caption">No build yet.</span></div>
+
+<h2 id="macos">macOS capture app</h2>
+<div class="status-line"><span class="chip chip--dev">In development</span><span class="caption">macOS 26. Planned distribution: a signed and notarized download from this page.</span></div>
+<p>A menu bar app. One shortcut, Control-Option-Command-F by default, opens a chooser under the pointer: window, region or screen. It records the front app's name, bundle id, version and build before any capture UI appears, then opens the annotation sheet.</p>
+<dl class="defs"><div><dt>Screen Recording</dt><dd>Take the picture with ScreenCaptureKit. If you refuse, the app offers the system's content picker, which needs no standing permission.</dd></div></dl>
+<p>It never asks for Accessibility, Input Monitoring or Apple Events. It does not read a browser's URL. You may paste one, and it is sent with the revision.</p>
+<div class="actions"><button class="btn btn--contained" type="button" disabled>Download for macOS</button><span class="caption">No build yet.</span></div>
+
+<h2 id="android">Android capture app</h2>
+<div class="status-line"><span class="chip chip--dev">In development</span><span class="caption">Android 10 and later. Planned distribution: a Play internal testing track first.</span></div>
+<p>Two ways in. Share a screenshot to it from the system screenshot's Share button or from a gallery, up to 5 images. Or tap its Quick Settings tile, which takes one frame of the screen and opens the annotation sheet.</p>
+<dl class="defs"><div><dt>Nothing, for the share target</dt><dd>The system hands over the images you chose to share.</dd></div><div><dt>Screen capture consent, each time, for the tile</dt><dd>Android shows its own dialog before every capture. On Android 14 and later you may pick a single app in that dialog.</dd></div><div><dt>A foreground service of type <code>mediaProjection</code></dt><dd>Android requires one while the frame is taken. It stops as soon as the frame is saved.</dd></div><div><dt><code>INTERNET</code></dt><dd>Send the revision.</dd></div></dl>
+<p>It has no accessibility service and no overlay bubble, and it does not read which app is in the foreground.</p>
+<div class="actions"><button class="btn btn--contained" type="button" disabled>Get the Android app</button><span class="caption">No build yet.</span></div>
+
+<h2 id="kits">In-app kits</h2>
+<div class="status-line"><span class="chip chip--live">Available</span></div>
+<p>The web widget, the Swift package for iOS and macOS, and the Android library are built into the product, so there is nothing to download here. <a href="/setup">Setup</a> shows the snippet for each.</p>
+<dl class="defs"><div><dt>Web widget: nothing</dt><dd>It draws the page it is on into a picture. No browser permission prompt.</dd></div><div><dt>iOS and macOS kit: nothing</dt><dd>It draws the app's own window. No permissions and no Info.plist keys.</dd></div><div><dt>Android kit: <code>INTERNET</code>, <code>DETECT_SCREEN_CAPTURE</code></dt><dd>Send the revision, and open the sheet after a screenshot. Both are granted at install with no prompt. It copies the app's own window and never reads the system screenshot.</dd></div></dl>
+</div>
+</main>
+<footer class="footer"><div class="wrap">
+<a href="/privacy">Privacy</a>
+<a href="/support">Support</a>
+<a href="/llms.txt">llms.txt</a>
+<a href="https://github.com/arfct/feedback">GitHub</a>
+<span class="end">Revision is made by Artifact. Design is never done.</span>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "feedback-site-test",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node setup-flow.mjs",
+    "shots": "node screenshots.mjs",
+    "record": "node record.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.57.0"
+  }
+}

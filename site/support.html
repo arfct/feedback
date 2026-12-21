@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support: Revision</title>
+<meta name="description" content="How to reach the people who make Revision, and what to include.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#0B0D12">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preload" href="/fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script type="module" src="/site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+<a class="mark tol" href="/" aria-label="Revision"><span aria-hidden="true"><i style="--j:0"><s>R</s><u>R</u></i><i style="--j:1"><s>e</s><u>e</u></i><i style="--j:2"><s>v</s><u>v</u></i><i style="--j:3"><s>i</s><u>i</u></i><i style="--j:4"><s>s</s><u>s</u></i><i style="--j:5"><s>i</s><u>i</u></i><i style="--j:6"><s>o</s><u>o</u></i><i style="--j:7"><s>n</s><u>n</u></i></span></a>
+<nav aria-label="Site"><a href="/setup">Setup</a><a href="/docs">Docs</a><a href="/agents">Agents</a><a href="/download">Download</a></nav>
+</div></header>
+<main id="main">
+<div class="head"><div class="wrap narrow">
+<span class="overline">Revision</span>
+<h1 class="h3">Support</h1>
+<p class="sub">Write to <a href="mailto:support@artifact.com">support@artifact.com</a>. A person at Artifact reads it. Problems with the relay or a client can also go to <a href="https://github.com/arfct/feedback/issues">GitHub Issues</a>.</p>
+</div></div>
+<div class="wrap narrow doc">
+<h2 id="include">What to include</h2>
+<ul>
+<li>The product id, the name in <code>product="..."</code> or <code>Feedback.configure</code>.</li>
+<li>The relay's address, if it is not feedback.artifact.com.</li>
+<li>The client: web widget, iOS, macOS or Android kit, and its version or the commit you built from.</li>
+<li>What you did, what you expected and what happened.</li>
+<li>The error the sheet showed, word for word. The relay's errors have a code such as <code>unknown_product</code> or <code>too_large</code>.</li>
+<li>The time of the attempt with your time zone, so it can be matched to the relay's log.</li>
+</ul>
+<p>Do not send a GitHub token, a key that starts with <code>fbk_sec_</code>, or a status link with the part after <code>#</code>.</p>
+
+<h2 id="common">Questions</h2>
+<h3>The sheet says the product is unknown.</h3>
+<p>The product id is not in the relay's <code>PRODUCTS</code> configuration, or it is spelled differently. Products are configuration today. <a href="/setup#step=2">Setup</a> writes the stanza and opens a prefilled issue to add it.</p>
+<h3>A revision from my site is refused.</h3>
+<p>The page's origin, with scheme and port, has to be one of the product's <code>origins</code>. <code>http://localhost:*</code> matches any port.</p>
+<h3>The relay says to wait.</h3>
+<p>The relay takes 10 revisions per address per 10 minutes. The error says how many seconds to wait.</p>
+<h3>I want a revision deleted.</h3>
+<p>An issue on GitHub can be deleted by an admin of its repository. For anything held on the relay, write to the address above with the issue link or number.</p>
+<h3>Where are the browser extension and the capture apps?</h3>
+<p>They have no builds yet. <a href="/download">Download</a> lists what each will ask permission for.</p>
+<p class="caption" style="margin-top: var(--space-32)">Privacy questions go to the same address. The policy is at <a href="/privacy">/privacy</a>.</p>
+</div>
+</main>
+<footer class="footer"><div class="wrap">
+<a href="/privacy">Privacy</a>
+<a href="/support">Support</a>
+<a href="/llms.txt">llms.txt</a>
+<a href="https://github.com/arfct/feedback">GitHub</a>
+<span class="end">Revision is made by Artifact. Design is never done.</span>
+</div></footer>
+</body>
+</html>

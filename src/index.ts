@@ -88,8 +88,26 @@ async function route(request: Request, env: Env): Promise<Response> {
     case "GET /v1/health":
       return json({ ok: true, version: env.CF_VERSION_METADATA?.id ?? "dev" });
     default:
-      return failure(404, "not_found", "No such endpoint.");
+      return site(request, url, env);
   }
+}
+
+/** Paths the relay owns. A miss under one of these is an API 404 and never a site page. */
+const API_PATH = /^\/(v\d+|mcp|auth)(\/|$)/;
+
+/**
+ * The static site in site/, reached only after every route above has missed, so a
+ * file there cannot shadow an endpoint. /r/<id> is one page for every report.
+ */
+async function site(request: Request, url: URL, env: Env): Promise<Response> {
+  const missing = () => failure(404, "not_found", "No such endpoint.");
+  if (!env.ASSETS || (request.method !== "GET" && request.method !== "HEAD") || API_PATH.test(url.pathname)) return missing();
+  const path = /^\/r\/[^/]+\/?$/.test(url.pathname) ? "/r/" : url.pathname;
+  const asset = await env.ASSETS.fetch(new Request(new URL(path, url), { method: request.method, headers: request.headers }));
+  if (asset.status !== 404) return asset;
+  if (!(request.headers.get("Accept") ?? "").includes("text/html")) return missing();
+  const page = await env.ASSETS.fetch(new Request(new URL("/404", url)));
+  return page.ok ? new Response(page.body, { status: 404, headers: page.headers }) : missing();
 }
 
 export default {

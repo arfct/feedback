@@ -1,0 +1,12 @@
+{
+  "schema": "feedback.report/2",
+  "id": "11111111-2222-4333-8444-555555555555",
+  "product": "demo",
+  "createdAt": "2026-12-19T19:00:00Z",
+  "client": {
+    "name": "curl",
+    "version": "0",
+    "kind": "api"
+  },
+  "message": "A report with only a message."
+}

@@ -1,0 +1,8 @@
+{
+  "id": "11111111-2222-4333-8444-555555555555",
+  "number": 144,
+  "status": "new",
+  "statusUrl": "https://feedback.artifact.com/r/11111111-2222-4333-8444-555555555555#st_mock",
+  "deliveries": [{ "adapter": "github", "state": "delivered", "url": "https://github.com/example/orbit/issues/212" }],
+  "replayed": false
+}

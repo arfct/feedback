@@ -16,6 +16,8 @@ declare global {
       PAGE_REVIEWS: DurableObjectNamespace<PageReviews>;
       RATE_LIMITER: DurableObjectNamespace<RateLimiter>;
       CF_VERSION_METADATA?: WorkerVersionMetadata;
+      /** The static site in site/. Absent in a deployment without the assets binding. */
+      ASSETS?: Fetcher;
       /** Canonical public origin for OAuth callbacks and issue review links, including local Wrangler runs. */
       PUBLIC_ORIGIN?: string;
       /** The inbox destination's records: entries, counters and events (migrations/0001_inbox.sql). */
