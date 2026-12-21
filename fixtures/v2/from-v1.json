@@ -1,0 +1,85 @@
+{
+  "schema": "feedback.report/2",
+  "id": "0d5a7c3e-1b2f-4e6a-9c8d-7f1e2a3b4c5d",
+  "product": "v1inbox",
+  "createdAt": "2026-12-07T18:01:00.000Z",
+  "kind": "other",
+  "message": "Sorting and filters are broken",
+  "client": {
+    "name": "feedback-v1",
+    "version": "1",
+    "kind": "sdk"
+  },
+  "attachments": [
+    {
+      "id": "shot-1",
+      "type": "screenshot",
+      "mediaType": "image/png",
+      "bytes": 13,
+      "sha256": "08091f190e137c119dc5405cb05190e556aa5464492847d814bf8f887b74c0de",
+      "route": "/settings",
+      "capturedAt": "2026-12-07T18:00:00.000Z",
+      "markup": "burned"
+    },
+    {
+      "id": "shot-2",
+      "type": "screenshot",
+      "mediaType": "image/png",
+      "bytes": 13,
+      "sha256": "4b3f48746d6ae0238d08071659f3b2da80d565491fad60ded985455b16c46152",
+      "route": "/list",
+      "capturedAt": "2026-12-07T18:00:20.000Z",
+      "markup": "burned"
+    },
+    {
+      "id": "shot-3",
+      "type": "screenshot",
+      "mediaType": "image/png",
+      "bytes": 13,
+      "sha256": "89e37d644ce16414149757deade568bd589f465274babfab45ab56262708e2eb",
+      "route": "/filters",
+      "capturedAt": "2026-12-07T18:00:45.000Z",
+      "markup": "burned"
+    }
+  ],
+  "annotations": [
+    {
+      "attachment": "shot-1",
+      "x": 0.25,
+      "y": 0.7,
+      "text": "This label is cut off"
+    },
+    {
+      "attachment": "shot-3",
+      "x": 0.1,
+      "y": 0.2,
+      "w": 0.3,
+      "h": 0.4,
+      "text": "Too much space here"
+    },
+    {
+      "attachment": "shot-3",
+      "x": 0.5,
+      "y": 0.5,
+      "text": "This toggle does nothing"
+    }
+  ],
+  "context": {
+    "app": {
+      "version": "1.4.0",
+      "build": "212"
+    },
+    "page": {
+      "route": "/filters"
+    },
+    "device": {
+      "platform": "ios",
+      "osVersion": "26.1",
+      "model": "iPhone18,1",
+      "locale": "en_US"
+    },
+    "session": {
+      "uptime": 184
+    }
+  }
+}

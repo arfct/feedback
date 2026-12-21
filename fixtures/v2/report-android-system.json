@@ -1,0 +1,64 @@
+{
+  "schema": "feedback.report/2",
+  "id": "c3a1f7d2-9e44-4b61-a2f8-0d5e6f7a8b90",
+  "product": "demo",
+  "createdAt": "2026-12-19T18:31:40Z",
+  "message": "Two screens from checkout. The total changes between them.",
+  "client": {
+    "name": "feedback-capture-android",
+    "version": "0.1.0",
+    "kind": "system"
+  },
+  "attachments": [
+    {
+      "id": "shot-1",
+      "type": "screenshot",
+      "mediaType": "image/png",
+      "bytes": 350112,
+      "size": {
+        "width": 1080,
+        "height": 2400
+      },
+      "label": "Cart",
+      "markup": "none"
+    },
+    {
+      "id": "shot-2",
+      "type": "screenshot",
+      "mediaType": "image/png",
+      "bytes": 361877,
+      "size": {
+        "width": 1080,
+        "height": 2400
+      },
+      "label": "Payment",
+      "markup": "burned"
+    }
+  ],
+  "annotations": [
+    {
+      "attachment": "shot-2",
+      "x": 0.5,
+      "y": 0.7214,
+      "text": "Total is 2 higher here."
+    }
+  ],
+  "context": {
+    "surface": {
+      "kind": "system"
+    },
+    "device": {
+      "platform": "android",
+      "osVersion": "16",
+      "model": "Pixel 9",
+      "locale": "en-US",
+      "timezone": "America/Los_Angeles",
+      "screen": {
+        "width": 1080,
+        "height": 2400,
+        "scale": 2.625
+      },
+      "appearance": "light"
+    }
+  }
+}

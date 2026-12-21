@@ -211,6 +211,13 @@ A pin review's record names the attachment URL and the SHA-256 of the uploaded b
 | `GET /v1/auth/start`, `GET /auth/callback`, `GET /v1/whoami` | Web OAuth and sender identification. |
 | `GET /inbox`, `/v1/inbox` | The [inbox](#inbox) page and triage API. |
 | `GET /v1/feedback.js`, `GET /v1/health` | Bundled web component and deployment health. |
+| `POST /v2/reports` | Accepts a [version 2 report](#version-2-reports): the envelope in `schema/report.v2.schema.json`, as JSON or as multipart with a `report` part and one part per attachment, named by the attachment's `id`. |
+| `GET /v2/reports?product=&status=&iteration=&since=&cursor=&limit=` | Lists a product's reports, newest first. Push access on the product's repo. |
+| `GET /v2/reports/<id>`, `GET /v2/reports/<id>/attachments/<attachment>` | One report with its envelope, deliveries, thread and attachments, or one attachment's bytes. Push access, or the reporter's status token in `X-Feedback-Status-Token`. |
+| `POST /v2/reports/<id>/events` | `{ type: "reply", text }`, `{ type: "link", kind, url }`, `{ type: "status", status, duplicateOf?, fixedIn?, note? }`, `{ type: "claim", minutes? }` or `{ type: "release", force? }` with push access; `{ type: "verdict", verdict: "works" or "still_broken" }` with the status token. |
+| `GET /v2/products`, `GET /v2/products/resolve?origin=` or `bundleId=` or `package=` | The configured products whose repo the GitHub token can read, all or those whose surfaces match. |
+| `POST /v2/keys`, `GET /v2/keys?product=`, `DELETE /v2/keys/<id>` | Creates (`{ product, kind: "pub" or "sec", appIds? }`), lists and revokes product keys. Push access. The key is shown once, in the creation response. |
+| `GET /v2/schema/report.json` | The envelope's JSON Schema. |
 
 A filed report answers `201 { issue, number, title, as, screenshot }`, where `title` is the issue's title. `as` is `"sender"` or `"relay"`; clients that matched the earlier `"artifact-feedback"` role should accept `"relay"`. `screenshot` is `"attachment"`, `"branch"`, `"missing"` or `"none"`: the worst outcome over the report's screenshots, and `screenshots` gives each one's in order. A pin review adds `review` and `reviewLinked`. If GitHub refuses the issue, the relay answers `502 github_failed`. The disk server answers with `as: "local"`.
 
@@ -219,6 +226,27 @@ The `meta` keys kept are `version`, `build`, `platform`, `osVersion`, `device`, 
 The `Origin` header is checked when a request has one, which browsers always send. Native apps send none. Each address can send 10 reports per 10 minutes, counted by a Durable Object, because Workers Rate Limiting only offers 10- and 60-second periods.
 
 Logs record the product, the outcome, the issue number, how the image was stored, and who filed the issue. They never record tokens, messages or images.
+
+### Version 2 reports
+
+`POST /v2/reports` validates the envelope against the schema and the checks the schema can't express (attachment ids are unique, each annotation names an attachment, at most 5 screenshots and 3,000 characters of annotation text, a `surface` for extension and system clients). It truncates rather than refuses: the last 200 console entries of 2,000 characters, the last 100 network lines with query strings removed unless the product sets `keepQuery`, the last 50 actions, and no typed text on an `input` action. A refusal is `400 { error: "invalid_envelope", path, message }`, where `path` is the JSON pointer of the first failing value. Attachments are held to 10 MB for images, audio and files, 1 MB for logs, HAR and hierarchies, and 25 MB together. A video answers `415`.
+
+The sender is, in order: a GitHub token in `Authorization` (the login is stored as the reporter; the token must read the product's repo), a product key in `X-Feedback-Key` (60 reports per 10 minutes per key, `403 key_revoked` once revoked, limited to `appIds` when set), or an allowed `Origin`. Extension and system clients must send a GitHub token; without one they get `401 no_credential`. A sender who can push is not held to the per-address limit.
+
+The envelope's `id` is the idempotency key. Sending the same report again answers `200` with the first receipt and `replayed: true`; the same id with different content answers `409 id_conflict`. A new report answers `201 { id, number, status, statusUrl, deliveries, replayed }`. `statusUrl` carries the reporter's status token in its fragment; the relay stores only its SHA-256.
+
+Every report is stored in D1 (`migrations/0003_reports.sql`) with its attachments in R2, then sent to the product's `destinations` in order. The first is the primary and runs before the response; the rest run after it. A failed delivery is retried by the 5-minute Cron Trigger after 5, 10, 20, 40 and 80 minutes, 6 attempts in all, and then left `failed`. Attachment bytes are deleted 30 days after the primary delivery succeeded; the envelope stays.
+
+| Adapter | Configuration | What it does |
+| --- | --- | --- |
+| `github` | none | Files the issue with the relay's token, as version 1 does, with a hidden marker so a retry finds the first issue. Mirrors replies as comments and closes the issue on `fixed`. |
+| `inbox` | none | Writes the [inbox](#inbox) entry with the report's id and number. Inbox decisions set the report's status. |
+| `webhook` | `url` (https), `secret` (the name of a Worker secret) | POSTs `{ event, report }` with `X-Feedback-Event`, `X-Feedback-Delivery` and `X-Feedback-Signature: sha256=<HMAC-SHA256 of the body>`. Events are `report.created`, `report.status` and `report.reply`. |
+| `slack`, `discord` | `secret` (the name of a Worker secret holding the incoming webhook URL) | Posts the title (as in the GitHub issue title), the reporter's login, a link to the first screenshot and a link to the report. Never the full message. Discord mentions are disabled. |
+
+A product without `destinations` uses its `destination`: `"github"` or `"inbox"`.
+
+`POST /v1/reports` keeps its fields, checks and responses. Each accepted version 1 report is also stored as a version 2 envelope (client `feedback-v1`, screenshots `shot-1` and on, pins as annotations, `meta` as context) with one delivery for the path it took, so `/v2/reports` lists it. `fixtures/v2/from-v1.json` is the envelope for `fixtures/report-multi.json`.
 
 ## Use it on another site
 
