@@ -14,7 +14,7 @@ struct CapturedApp: Equatable, Sendable {
     var processID: pid_t
 
     /// Bundle ids of browsers: their page decides the product, and this app does
-    /// not read their URL, so the product is picked (or a pasted URL resolves it).
+    /// not read their URL, so the send step has a field for it.
     static let browsers: Set<String> = [
         "com.apple.Safari", "com.apple.SafariTechnologyPreview", "com.google.Chrome", "com.google.Chrome.canary",
         "org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "com.microsoft.edgemac", "com.brave.Browser",
@@ -44,10 +44,18 @@ struct CapturedApp: Equatable, Sendable {
         )
     }
 
-    /// `context.app`: the captured app's own identity.
-    var contextApp: ReportEnvelope.Context.App? {
-        guard bundleId != nil || version != nil else { return nil }
-        return .init(id: bundleId, version: version, build: build)
+    /// The app as the send step lists it.
+    func reported(windowTitle: String? = nil) -> ReportedApp {
+        ReportedApp(bundleId: bundleId, name: name, version: version, build: build, windowTitle: windowTitle, isBrowser: isBrowser)
+    }
+
+    /// The running apps with a Dock icon, by name, without this one.
+    @MainActor static func running() -> [CapturedApp] {
+        let own = ProcessInfo.processInfo.processIdentifier
+        return NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular && $0.processIdentifier != own }
+            .map { CapturedApp($0) }
+            .sorted { ($0.name ?? "").localizedStandardCompare($1.name ?? "") == .orderedAscending }
     }
 }
 

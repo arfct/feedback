@@ -9,7 +9,8 @@ import SwiftUI
 ///     FeedbackCapture.app/Contents/MacOS/FeedbackCapture --demo <folder>
 ///
 /// Writes menu.png, chooser.png, permission-explain.png, permission-refused.png,
-/// product-picker.png, sign-in.png, settings.png, sheet.png and sheet-sent.png,
+/// sign-in.png, settings.png, sheet.png, send-step.png, app-choices.png,
+/// destination-choices.png, sheet-sent.png, send-step-copy.png and sheet-copied.png,
 /// plus stub-send-report.json: the `report` part of the stubbed
 /// `POST /v2/reports`, and frontmost.json: the app this Mac had in front at launch.
 /// Nothing leaves the machine: the send goes to a stub, and the relay is set
@@ -33,8 +34,8 @@ enum DemoHook {
         let defaults = UserDefaults(suiteName: suite)!
         defaults.set("http://127.0.0.1:9", forKey: "relay")
         CaptureSettings.shared = CaptureSettings(defaults: defaults)
-        CaptureSettings.shared.remember(product: "demo", for: "com.example.notes")
-        CaptureSettings.shared.remember(product: "engine-notes", for: "org.example.difference")
+        // As an earlier version saved them; the app still reads these.
+        CaptureSettings.shared.productsByBundle = ["com.example.notes": "demo", "org.example.difference": "engine-notes"]
     }
 
     static func runIfAsked(_ controller: AppController) -> Bool {
@@ -100,15 +101,6 @@ enum DemoHook {
             _ = await ask.value
         }
 
-        // The product picker for an app the relay has no product for.
-        let picker = ProductPickerModel(
-            app: CapturedApp(bundleId: "org.example.orrery", name: "Orrery", version: "1.4", build: "77", processID: 0),
-            products: [.init(name: "demo", repo: "arfct/demo"), .init(name: "engine-notes", repo: "arfct/engine-notes")],
-            selected: "engine-notes", relay: nil, token: nil
-        )
-        let pickerWindow = makeWindow("Choose a Product", size: CGSize(width: 460, height: 360)) { ProductPickerView(model: picker) }
-        await show(pickerWindow, name: "product-picker", folder: folder)
-
         // Device-flow sign-in, waiting for GitHub, with a made-up code. No request is made.
         let account = Account(relay: c.settings.relay, tokens: MemoryTokenStore())
         account.state = .waiting(FeedbackDeviceCode(deviceCode: "demo", userCode: "ADA1-8152", verificationURI: "https://github.com/login/device", interval: 5, expiresIn: 900))
@@ -127,8 +119,15 @@ enum DemoHook {
         // stand-in rendered here, because this Mac can't grant Screen Recording.
         guard let image = sampleCapture() else { log.error("demo: no sample image"); exit(1) }
         let notes = CapturedApp(bundleId: "com.example.notes", name: "Notes Example", version: "2.3.1", build: "418", processID: 0)
-        c.sender.context = ReportContext(product: "demo", app: notes, windowTitle: "All notes", pageURL: nil, screen: NSScreen.main, mode: .window)
-        c.configureKit(product: "demo")
+        let others = [
+            CapturedApp(bundleId: "org.example.difference", name: "Difference Engine", version: "2.0", build: "31", processID: 0),
+            CapturedApp(bundleId: "org.example.orrery", name: "Orrery", version: "1.4", build: "77", processID: 0),
+        ]
+        let capture = Capture(image: image, scale: 2, screen: NSScreen.main, app: notes, windowTitle: "All notes", mode: .window)
+        // Copying is recorded here and never reaches the pasteboard.
+        var copied = 0
+        let local = LocalDelivery(copy: { copied += $0.count; return true }, save: { _, _ in nil })
+        c.startReport(capture, others: others, local: local)
         var script = FeedbackDebugScript()
         var draft = FeedbackDraft()
         draft.tap(x: 0.22, y: 0.335)
@@ -146,11 +145,34 @@ enum DemoHook {
             save(windowImage([sheet]), to: folder.appendingPathComponent("sheet.png"))
         }
 
+        // The send step with both rows, then each row's menu open.
+        Feedback.setAside()
+        await pause(0.6)
+        script.step = .confirm
+        script.draft = nil
+        Feedback.nextDebugScript = script
+        Feedback.presentScreenshots()
+        await pause(1.6)
+        if let sheet = sheetWindow() {
+            save(windowImage([sheet]), to: folder.appendingPathComponent("send-step.png"))
+            // High on the screen, so the menus open whole instead of scrolling.
+            if let screen = sheet.screen { sheet.setFrameOrigin(NSPoint(x: sheet.frame.minX, y: screen.visibleFrame.maxY - sheet.frame.height)) }
+            await pause(0.3)
+            let rows = menuRows(in: sheet)
+            if rows.count >= 2 {
+                await imageMenu(at: rows[0], in: sheet, to: folder.appendingPathComponent("app-choices.png"))
+                await pause(0.6)
+                await imageMenu(at: rows[1], in: sheet, to: folder.appendingPathComponent("destination-choices.png"))
+                await pause(0.6)
+            } else {
+                log.error("demo: \(rows.count, privacy: .public) menus in the send step")
+            }
+        }
+
         // Send through Feedback.submit to the stub, then image the sent step.
         Feedback.setAside()
         await pause(0.6)
         script.autoSend = true
-        script.draft = nil
         Feedback.nextDebugScript = script
         Feedback.presentScreenshots()
         for _ in 0..<60 where !stub.requests.contains(where: { $0.url?.path == "/v2/reports" }) { await pause(0.25) }
@@ -173,8 +195,27 @@ enum DemoHook {
         } else {
             log.error("demo: no /v2/reports request was recorded")
         }
+
+        // Signed out, with nothing written: the send step for Copy image, then its finished step.
+        sheetWindow()?.close()
+        await pause(0.6)
+        let sent = stub.requests.count
+        c.tokens = MemoryTokenStore()
+        c.configureKit()
+        c.startReport(capture, others: others, local: local)
+        Feedback.options?.choose(destination: .copyImage)
+        var copy = FeedbackDebugScript()
+        copy.autoSend = true
+        Feedback.nextDebugScript = copy
+        Feedback.present(image: image, scale: 2, route: "All notes", screen: NSScreen.main)
+        await pause(2.4)
+        if let sheet = sheetWindow() { save(windowImage([sheet]), to: folder.appendingPathComponent("send-step-copy.png")) }
+        for _ in 0..<40 where copied == 0 { await pause(0.25) }
+        await pause(1)
+        if let sheet = sheetWindow() { save(windowImage([sheet]), to: folder.appendingPathComponent("sheet-copied.png")) }
+        log.info("demo: copied \(copied, privacy: .public) image(s) with \(stub.requests.count - sent, privacy: .public) relay requests")
         UserDefaults().removePersistentDomain(forName: suite)
-        exit(0)
+        exit(copied == 1 && stub.requests.count == sent ? 0 : 1)
     }
 
     // MARK: Helpers
@@ -189,6 +230,50 @@ enum DemoHook {
         await pause(0.8)
         save(windowImage([window]), to: folder.appendingPathComponent("\(name).png"))
         window.close()
+    }
+
+    /// The centers of the send step's menus, top first. SwiftUI draws them without an
+    /// NSPopUpButton, so they are found by the key views it adds inside the form.
+    static func menuRows(in window: NSWindow) -> [NSPoint] {
+        func keyViews(_ view: NSView, inForm: Bool) -> [NSView] {
+            let inForm = inForm || view is NSScrollView
+            let own = inForm && String(describing: type(of: view)).contains("KeyViewProxy") ? [view] : []
+            return own + view.subviews.flatMap { keyViews($0, inForm: inForm) }
+        }
+        guard let content = window.contentView else { return [] }
+        return keyViews(content, inForm: false)
+            .map { $0.convert($0.bounds, to: nil) }
+            .sorted { $0.midY > $1.midY }
+            .map { NSPoint(x: $0.midX, y: $0.midY) }
+    }
+
+    /// Clicks a menu inside this app's own window, images it while it tracks, and closes it.
+    static func imageMenu(at point: NSPoint, in window: NSWindow, to url: URL) async {
+        @MainActor final class Open { var menu: NSMenu? }
+        let open = Open()
+        let observer = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
+            nonisolated(unsafe) let menu = note.object as? NSMenu
+            MainActor.assumeIsolated { if open.menu == nil { open.menu = menu } }
+        }
+        let timer = Timer(timeInterval: 0.8, repeats: false) { _ in
+            MainActor.assumeIsolated {
+                if open.menu == nil {
+                    log.error("demo: no menu opened for \(url.lastPathComponent, privacy: .public)")
+                } else {
+                    save(menuWindowImage(), to: url)
+                }
+                open.menu?.cancelTracking()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        func event(_ type: NSEvent.EventType) -> NSEvent? {
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+        }
+        // SwiftUI may open the menu now or on a later turn of the run loop.
+        if let up = event(.leftMouseUp) { NSApp.postEvent(up, atStart: false) }
+        if let down = event(.leftMouseDown) { NSApp.postEvent(down, atStart: true) }
+        await pause(1.4)
+        NotificationCenter.default.removeObserver(observer)
     }
 
     static func sheetWindow() -> NSWindow? {
@@ -292,6 +377,9 @@ final class RecordingTransport: FeedbackTransport, @unchecked Sendable {
         if path == "/v2/reports" {
             status = 201
             body = #"{"id":"0b9d4c1e-72aa-4f0e-8d3b-5a6c7e8f9012","number":42,"status":"new","statusUrl":"http://127.0.0.1:9/r/0b9d4c1e#st_demo","deliveries":[{"adapter":"github","state":"delivered","url":"https://github.com/arfct/demo/issues/42"}],"replayed":false}"#
+        } else if path == "/v2/products" {
+            status = 200
+            body = #"{"products":[{"product":"demo","repo":"arfct/demo","canPush":true,"destinations":["github","slack"]},{"product":"engine-notes","repo":"arfct/engine-notes","canPush":false,"destinations":["github"]}]}"#
         } else {
             status = 404
             body = #"{"error":"not_found"}"#

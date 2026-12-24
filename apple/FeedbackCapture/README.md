@@ -15,9 +15,12 @@ The design is the plan's "macOS system capture" section and its `macos-system-ca
   - Screen: the display under the pointer.
   - The app's own windows and overlays are left out of every filter.
 - **Permission.** On the first capture without Screen Recording, a window explains the request, then `CGRequestScreenCaptureAccess` asks. When the permission is missing or refused, a second window offers the system picker (`SCContentSharingPicker`, which needs no standing permission) and a button that opens the Screen Recording pane of System Settings. The app never asks for Accessibility, Input Monitoring or Apple Events.
-- **Product.** Signed in, it asks `GET /v2/products/resolve?bundleId=`; one match is used. With no match, several, no sign-in, or a browser in front, a picker opens, and the choice is remembered per bundle id (Settings lists and forgets them). The app does not read a browser's address. A pasted page address fills `context.page.url` and can be resolved with `resolve?origin=`.
-- **Annotate and send.** RevisionKit's sheet, through `Feedback.present(image:scale:)`, which takes a `CGImage`. Up to 5 captures per report go through the kit's tray: "Add another screen" in the sheet, or any capture while a report is open, adds the next capture. Send builds a `ReportEnvelope` with the kit's v2 encoder and posts it with `FeedbackRelay.send(_:attachments:token:)` as `POST /v2/reports`, one multipart part per screenshot (`report`, `shot-1`, ...). The envelope id is made once per report, so a retried send replays rather than filing twice.
-- **Sign in.** The relay's GitHub device flow: a code to enter at github.com/login/device, polled until GitHub answers. The token is kept in the Keychain per relay, the same store the sheet reads. Sending needs a sign-in.
+- **App and destination.** Drawing starts right after the capture, signed in or not. The send step then has two rows, supplied through the kit's `Feedback.options`:
+  - App: the app that was in front, None, or another running app. None sends `context.surface.kind` `system` with no app, window title or page. Another app does not take over the detected app's window title or page address. For a browser there is a field for the page address, which fills `context.page.url`; the app does not read it from the browser.
+  - Destination: the products from `GET /v2/products`. A product with several destinations is listed once for all of them and once for each (`routing.destination`). Then Copy image and Save to file…, which need no sign-in and no comment and make no relay request. They take every screenshot with its drawings burned in, but not the written comments. Several screenshots are copied as several clipboard items, or saved to a folder.
+  - The last destination is remembered per app, and overall for captures with no app (Settings lists and forgets them). Products saved by earlier versions are still read. With nothing remembered, `GET /v2/products/resolve?bundleId=` suggests a product when there is one match. A suggestion never replaces a destination picked by hand.
+- **Annotate and send.** RevisionKit's sheet, through `Feedback.present(image:scale:)`, which takes a `CGImage`. Up to 5 captures per report go through the kit's tray: "Add another screen" in the sheet, or any capture while a report is open, adds the next capture. Send builds a `ReportEnvelope` with the kit's v2 encoder and posts it with `FeedbackRelay.send(_:attachments:token:)` as `POST /v2/reports`, one multipart part per screenshot (`report`, `shot-1`, ...). A retry of the same report keeps its envelope id, so it replays rather than filing twice. Changing the app, the destination or anything else in the report makes a new id.
+- **Sign in.** The relay's GitHub device flow: a code to enter at github.com/login/device, polled until GitHub answers. The token is kept in the Keychain per relay, the same store the sheet reads. Sending to a product needs a sign-in; copying and saving do not.
 
 ## Build
 
@@ -47,10 +50,14 @@ It uses a scratch defaults domain, an in-memory token for a made-up `ada-lovelac
 | `chooser.png` | The hotkey's window, region and screen chooser |
 | `permission-explain.png` | The first-capture window before macOS asks for Screen Recording |
 | `permission-refused.png` | The window when the permission is off: System Settings or the system picker |
-| `product-picker.png` | The product picker for an app the relay has no product for |
 | `sign-in.png` | Device-flow sign-in waiting for GitHub (a made-up code; no request is made) |
-| `settings.png` | Settings: shortcut, account, remembered products, relay |
+| `settings.png` | Settings: shortcut, account, remembered destinations, relay |
 | `sheet.png` | The annotation sheet on a capture, with a pin and a box |
+| `send-step.png` | The send step with the App and Destination rows |
+| `app-choices.png` | The App menu: None, the detected app, other running apps |
+| `destination-choices.png` | The Destination menu: products, single destinations, Copy image and Save to file… |
+| `send-step-copy.png` | The send step for Copy image, signed out and with nothing written |
+| `sheet-copied.png` | The finished step after Copy image (the demo's copy never reaches the clipboard) |
 | `sheet-sent.png` | The sheet after Send, while the stubbed send runs |
 | `stub-send-report.json` | The `report` part the stubbed `POST /v2/reports` received |
 | `stub-send-parts.txt` | The parts of that request: `report` and `shot-1` |
@@ -70,7 +77,9 @@ These need a person: Screen Recording can only be granted by hand, and this app 
 - [ ] Turn Screen Recording off for the app, capture: the "Screen Recording is off" window offers the system picker; picking a window captures it.
 - [ ] Sign in with GitHub through the menu; the code copies and github.com/login/device opens.
 - [ ] Send to a local relay (`FEEDBACK_RELAY=http://127.0.0.1:8787` with `npm run dev` from submission-api-v2) and check the stored envelope has `client.kind` `system`, `context.surface` and `context.app` for the captured app, and one `shot-n` part per capture.
-- [ ] With a browser in front, the product picker opens even when the relay knows a product for the browser's bundle id; a pasted address with Find resolves the product by origin.
+- [ ] With a browser in front, the send step has a page address field; the address typed there is in the sent report, and is gone after choosing another app or None.
+- [ ] Signed out, capture, draw, and choose Copy image: pasting in another app shows the image with its drawings. Repeat with two captures.
+- [ ] Choose Save to file…, cancel the panel (the send step is unchanged), then save. With two captures a folder is asked for.
 
 ## Not built
 

@@ -1,4 +1,5 @@
 import AppKit
+import RevisionKit
 import SwiftUI
 
 @MainActor @Observable
@@ -6,7 +7,7 @@ final class SettingsModel {
     var shortcut: Shortcut
     var recording = false
     var relay: String
-    var remembered: [(bundleId: String, product: String)]
+    var remembered: [(bundleId: String, destination: ReportDestination)]
     var shortcutError: String?
     let settings: CaptureSettings
     /// Registers the new shortcut; false when another app holds it.
@@ -18,7 +19,7 @@ final class SettingsModel {
         self.settings = settings
         shortcut = settings.shortcut
         relay = settings.defaults.string(forKey: "relay") ?? ""
-        remembered = settings.productsByBundle.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
+        remembered = settings.rememberedDestinations.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
     }
 
     func record() {
@@ -70,9 +71,7 @@ final class SettingsModel {
     }
 
     func forget(_ bundleId: String) {
-        var map = settings.productsByBundle
-        map[bundleId] = nil
-        settings.productsByBundle = map
+        settings.forgetDestination(for: bundleId)
         remembered.removeAll { $0.bundleId == bundleId }
     }
 }
@@ -112,13 +111,13 @@ struct SettingsView: View {
                     }
                 }
             }
-            Section("Products") {
+            Section("Destinations") {
                 if model.remembered.isEmpty {
-                    Text("Products you pick for an app are remembered here.").foregroundStyle(.secondary)
+                    Text("The last destination you use for an app is remembered here.").foregroundStyle(.secondary)
                 }
                 ForEach(model.remembered, id: \.bundleId) { item in
-                    LabeledContent(item.bundleId) {
-                        HStack { Text(item.product); Button("Forget") { model.forget(item.bundleId) } }
+                    LabeledContent(item.bundleId == CaptureSettings.noBundle ? "No app" : item.bundleId) {
+                        HStack { Text(item.destination.title); Button("Forget") { model.forget(item.bundleId) } }
                     }
                 }
             }

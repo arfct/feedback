@@ -2,14 +2,13 @@ import AppKit
 import RevisionKit
 import SwiftUI
 
-/// The menu bar app: status item, hotkey, capture, product, sheet, send.
+/// The menu bar app: status item, hotkey, capture, sheet, send.
 @MainActor
 final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let settings = CaptureSettings.shared
     var tokens: any FeedbackTokenStore
     lazy var account = Account(relay: settings.relay, tokens: tokens)
     lazy var sender = ReportSender { [unowned self] in self.relay }
-    lazy var resolver = ProductResolver(settings: settings)
     let capturer = ScreenCapturer()
     let chooser = ModeChooser()
     let permission = PermissionFlow()
@@ -25,8 +24,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         super.init()
     }
 
+    /// Reports name their own product, so the relay's is a placeholder.
     var relay: FeedbackRelay {
-        FeedbackRelay(product: sender.context?.product ?? "feedback", baseURL: settings.relay, transport: transport)
+        FeedbackRelay(product: "feedback", baseURL: settings.relay, transport: transport)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -41,15 +41,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         FrontmostTracker.shared.start()
         installStatusItem()
         hotkey.register(settings.shortcut)
-        configureKit(product: "feedback")
+        configureKit()
         Feedback.onAddAnother = { [weak self] in self?.hotkeyPressed() }
         sender.onSent = { [weak self] envelope, receipt in self?.recordSent(envelope, receipt) }
         observeWindows()
         log.info("started relay=\(self.settings.relay.absoluteString, privacy: .public)")
     }
 
-    func configureKit(product: String) {
-        Feedback.configure(product: product, relay: settings.relay, tokenStore: tokens)
+    func configureKit() {
+        Feedback.configure(product: "feedback", relay: settings.relay, tokenStore: tokens)
         Feedback.submit = { [weak self] submission throws(FeedbackError) in
             guard let self else { throw .invalidReport("Feedback Capture quit.") }
             return try await self.sender.submit(submission)
@@ -167,7 +167,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func relayChanged() {
         tokens = KeychainTokenStore(relay: settings.relay)
         account.use(relay: settings.relay, tokens: tokens)
-        configureKit(product: sender.context?.product ?? "feedback")
+        configureKit()
+        Feedback.options?.relay = relay
     }
 
     // MARK: Hotkey
@@ -199,7 +200,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try? await Task.sleep(for: .milliseconds(300))
         }
         guard let capture = await takeCapture(mode, app: app) else { return }
-        await annotate(capture)
+        annotate(capture)
     }
 
     func takeCapture(_ mode: CaptureMode, app: CapturedApp?) async -> Capture? {
@@ -244,14 +245,28 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    func annotate(_ capture: Capture) async {
-        // The product and context come from the report's first capture.
+    func annotate(_ capture: Capture) {
+        // The app and context come from the report's first capture.
         if sender.context == nil || Feedback.screenshotCount == 0 {
-            guard let choice = await resolver.choose(for: capture.app, relay: relay, token: tokens.token()) else { return }
-            sender.context = ReportContext(product: choice.product, app: capture.app, windowTitle: capture.windowTitle, pageURL: choice.pageURL, screen: capture.screen, mode: capture.mode)
-            configureKit(product: choice.product)
+            startReport(capture, others: CapturedApp.running())
         }
         Feedback.present(image: capture.image, scale: capture.scale, capturedAt: capture.capturedAt, route: capture.windowTitle, screen: capture.screen ?? NSScreen.main)
+    }
+
+    /// The send step's App and Destination for a new report. Drawing waits for neither.
+    func startReport(_ capture: Capture, others: [CapturedApp], local: LocalDelivery = .system) {
+        sender.context = ReportContext(screen: capture.screen, mode: capture.mode)
+        Feedback.options = FeedbackReportOptions(
+            relay: relay,
+            detected: capture.app?.reported(windowTitle: capture.windowTitle),
+            others: others.map { $0.reported() },
+            local: local,
+            remembered: { [settings] app in settings.rememberedDestination(for: app?.bundleId) },
+            onDelivered: { [weak self] app, destination in
+                self?.settings.remember(destination, for: app?.bundleId)
+                self?.sender.context = nil
+            }
+        )
     }
 
     func recordSent(_ envelope: ReportEnvelope, _ receipt: ReportReceipt) {
@@ -281,6 +296,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let open = NSApp.windows.contains { $0 !== closing && $0.isVisible && $0.identifier == Feedback.windowIdentifier }
         let policy: NSApplication.ActivationPolicy = open ? .regular : .accessory
         if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
-        if closing?.identifier == Feedback.windowIdentifier, Feedback.screenshotCount == 0 { sender.context = nil }
+        if closing?.identifier == Feedback.windowIdentifier, Feedback.screenshotCount == 0 {
+            sender.context = nil
+            Feedback.options = nil
+        }
     }
 }

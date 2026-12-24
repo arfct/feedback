@@ -155,23 +155,39 @@ final class CaptureSettings {
         set { defaults.set(newValue, forKey: "explainedPermission") }
     }
 
-    /// The product picked for each bundle id, when the relay's resolve found none or several.
+    /// Products saved for each bundle id by versions before `destinationsByBundle`. Still read.
     var productsByBundle: [String: String] {
         get { value([String: String].self, "productsByBundle") ?? [:] }
         set { set(newValue, "productsByBundle") }
     }
 
-    func rememberedProduct(for bundleId: String?) -> String? {
-        productsByBundle[bundleId ?? Self.noBundle]
+    /// The last destination for each bundle id. `noBundle` holds the last one overall.
+    var destinationsByBundle: [String: ReportDestination] {
+        get { value([String: ReportDestination].self, "destinationsByBundle") ?? [:] }
+        set { set(newValue, "destinationsByBundle") }
     }
 
-    func remember(product: String, for bundleId: String?) {
-        var map = productsByBundle
-        map[bundleId ?? Self.noBundle] = product
-        productsByBundle = map
+    /// Every remembered destination, with the older saved products where nothing newer is.
+    var rememberedDestinations: [String: ReportDestination] {
+        productsByBundle.mapValues { .relay(product: $0) }.merging(destinationsByBundle) { $1 }
     }
 
-    func forgetProducts() { productsByBundle = [:] }
+    /// The destination last used for an app; for a capture with no app, the last one used at all.
+    func rememberedDestination(for bundleId: String?) -> ReportDestination? {
+        rememberedDestinations[bundleId ?? Self.noBundle]
+    }
+
+    func remember(_ destination: ReportDestination, for bundleId: String?) {
+        var map = destinationsByBundle
+        map[Self.noBundle] = destination
+        if let bundleId { map[bundleId] = destination }
+        destinationsByBundle = map
+    }
+
+    func forgetDestination(for bundleId: String) {
+        destinationsByBundle[bundleId] = nil
+        productsByBundle[bundleId] = nil
+    }
 
     static let noBundle = "(none)"
 

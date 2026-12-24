@@ -190,14 +190,17 @@ public struct ProductSummary: Codable, Equatable, Sendable, Identifiable {
     public var name: String
     public var repo: String?
     public var canPush: Bool?
+    /// The product's adapter names, in order. Empty from a relay that doesn't list them.
+    public var destinations: [String]
     public var id: String { name }
-    public init(name: String, repo: String? = nil, canPush: Bool? = nil) {
+    public init(name: String, repo: String? = nil, canPush: Bool? = nil, destinations: [String] = []) {
         self.name = name
         self.repo = repo
         self.canPush = canPush
+        self.destinations = destinations
     }
 
-    enum CodingKeys: String, CodingKey { case name, product, repo, canPush }
+    enum CodingKeys: String, CodingKey { case name, product, repo, canPush, destinations }
 
     public init(from decoder: Decoder) throws {
         if let single = try? decoder.singleValueContainer(), let name = try? single.decode(String.self) {
@@ -206,7 +209,7 @@ public struct ProductSummary: Codable, Equatable, Sendable, Identifiable {
         }
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let name = try c.decodeIfPresent(String.self, forKey: .name) ?? c.decode(String.self, forKey: .product)
-        self.init(name: name, repo: try c.decodeIfPresent(String.self, forKey: .repo), canPush: try c.decodeIfPresent(Bool.self, forKey: .canPush))
+        self.init(name: name, repo: try c.decodeIfPresent(String.self, forKey: .repo), canPush: try c.decodeIfPresent(Bool.self, forKey: .canPush), destinations: try c.decodeIfPresent([String].self, forKey: .destinations) ?? [])
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -214,6 +217,7 @@ public struct ProductSummary: Codable, Equatable, Sendable, Identifiable {
         try c.encode(name, forKey: .name)
         try c.encodeIfPresent(repo, forKey: .repo)
         try c.encodeIfPresent(canPush, forKey: .canPush)
+        if !destinations.isEmpty { try c.encode(destinations, forKey: .destinations) }
     }
 
     /// `{ "products": [...] }` or a bare array; each item a name or an object with `name` or `product`.

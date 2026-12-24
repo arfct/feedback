@@ -18,7 +18,7 @@
   "attachments" : [
     {
       "bytes" : 139770,
-      "capturedAt" : "2026-12-19T15:36:15Z",
+      "capturedAt" : "2026-12-24T22:10:37Z",
       "id" : "shot-1",
       "markup" : "burned",
       "mediaType" : "image/png",
@@ -65,8 +65,8 @@
       "windowTitle" : "All notes"
     }
   },
-  "createdAt" : "2026-12-19T15:36:21Z",
-  "id" : "966a1890-174f-4c8a-9009-a850e8af3bae",
+  "createdAt" : "2026-12-24T22:10:50Z",
+  "id" : "38bd3339-1607-4eb1-8a29-91821f9361b5",
   "message" : "The sidebar selection is unreadable in dark mode.",
   "product" : "demo",
   "schema" : "feedback.report/2"

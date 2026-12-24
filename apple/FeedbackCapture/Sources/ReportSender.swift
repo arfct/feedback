@@ -1,16 +1,12 @@
 import AppKit
 import RevisionKit
 
-/// What a report knows beyond the sheet: the product and where the first capture came from.
+/// What a report knows beyond the sheet: how and where its first capture was made.
 struct ReportContext {
-    var product: String
-    var app: CapturedApp?
-    var windowTitle: String?
-    var pageURL: URL?
     var screen: NSScreen?
     var mode: CaptureMode
-    /// The envelope id, made once per report so a retried send replays instead of filing twice.
-    var reportId = UUID().uuidString.lowercased()
+    /// The envelopes tried so far, so a retried send replays instead of filing twice.
+    var attempts = ReportAttempts()
 }
 
 /// Turns the sheet's Send into a version 2 envelope (client kind `system`)
@@ -33,30 +29,22 @@ final class ReportSender {
 
     func envelope(for submission: FeedbackSubmission, createdAt: Date = Date()) throws(FeedbackError) -> (envelope: ReportEnvelope, parts: [ReportPart]) {
         guard let context else { throw .invalidReport("Capture something first.") }
-        let app = context.app
-        let surface = ReportEnvelope.Context.Surface(
-            kind: app == nil ? .system : .app,
-            bundleId: app?.bundleId,
-            appName: app?.name,
-            windowTitle: context.windowTitle?.isEmpty == false ? context.windowTitle : nil
-        )
-        let ctx = ReportEnvelope.Context(
-            app: app?.contextApp,
-            surface: surface,
-            page: context.pageURL.map { .init(url: $0.absoluteString) },
+        guard case .relay(let product, let adapter) = submission.destination else { throw .invalidReport("Choose a destination.") }
+        let ctx = ReportEnvelope.Context.captured(
+            app: submission.app,
+            pageURL: submission.pageURL,
             device: DeviceInfo.current(screen: context.screen),
             custom: ["capture": .string(context.mode.rawValue)]
         )
         return try ReportEnvelope.build(
-            id: context.reportId,
-            product: context.product,
+            product: product,
             createdAt: createdAt,
             message: submission.message,
             client: .init(name: Self.clientName, version: Self.clientVersion, kind: .system),
             screenshots: submission.screenshots,
             comments: submission.comments,
             context: ctx,
-            routing: submission.assign ? .init(assign: true) : nil
+            routing: submission.assign || adapter != nil ? .init(assign: submission.assign ? true : nil, destination: adapter) : nil
         )
     }
 
@@ -64,7 +52,8 @@ final class ReportSender {
         guard let token = submission.token else {
             throw .signInFailed("Sign in with GitHub to send from Feedback Capture: the relay files system reports as the signed-in person.")
         }
-        let (envelope, parts) = try envelope(for: submission)
+        let built = try envelope(for: submission)
+        let (envelope, parts) = context?.attempts.resolve(built) ?? built
         log.info("sending \(envelope.id, privacy: .public) product=\(envelope.product, privacy: .public) bundleId=\(envelope.context?.surface?.bundleId ?? "-", privacy: .public) shots=\(parts.count, privacy: .public)")
         let receipt = try await relay().send(envelope, attachments: parts, token: token)
         log.info("sent \(receipt.id, privacy: .public) number=\(receipt.number ?? 0, privacy: .public) replayed=\(receipt.replayed ?? false, privacy: .public)")

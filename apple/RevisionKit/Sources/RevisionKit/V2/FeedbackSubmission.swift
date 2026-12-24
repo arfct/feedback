@@ -14,13 +14,20 @@ public struct FeedbackSubmission: Sendable {
     public var assign: Bool
     /// The signed-in sender's GitHub token, from the sheet's token store.
     public var token: String?
+    /// The send step's choices; nil without `Feedback.options`, and `app` is nil for None.
+    public var app: ReportedApp?
+    public var pageURL: URL?
+    public var destination: ReportDestination?
 
-    public init(message: String, comments: [FeedbackComment], screenshots: [ReportEnvelope.Screenshot], assign: Bool = false, token: String? = nil) {
+    public init(message: String, comments: [FeedbackComment], screenshots: [ReportEnvelope.Screenshot], assign: Bool = false, token: String? = nil, app: ReportedApp? = nil, pageURL: URL? = nil, destination: ReportDestination? = nil) {
         self.message = message
         self.comments = comments
         self.screenshots = screenshots
         self.assign = assign
         self.token = token
+        self.app = app
+        self.pageURL = pageURL
+        self.destination = destination
     }
 }
 

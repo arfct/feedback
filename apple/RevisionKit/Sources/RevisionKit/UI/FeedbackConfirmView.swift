@@ -28,7 +28,13 @@ struct FeedbackConfirmView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     summary
                     if !listed.isEmpty { commentList }
-                    message
+                    if let options = model.options {
+                        FeedbackOptionsView(options: options)
+                            .disabled(model.sending)
+                            .task(id: "\(options.destination?.product ?? "") \(model.login ?? "")") { await model.loadDestination() }
+                            .onChange(of: options.destination) { model.error = nil }
+                    }
+                    if isLocal { localNote } else { message }
                     sender
                 }
                 .padding(.horizontal, 20)
@@ -54,10 +60,23 @@ struct FeedbackConfirmView: View {
                 .padding(.bottom, 8)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
-                .background(Color.feedbackGroupedBackground.opacity(0.92))
+                .background(Color.feedbackGroupedBackground.opacity(model.options == nil ? 0.92 : 1))
             }
         }
         .background(Color.feedbackGroupedBackground.ignoresSafeArea())
+    }
+
+    var isLocal: Bool { model.options?.destination?.isLocal == true }
+
+    /// A local destination takes the picture alone, so anything written stays behind.
+    @ViewBuilder
+    var localNote: some View {
+        if draft.hasContent {
+            Text("Only the picture and its drawings are included, not the written comments.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     var header: some View {
@@ -139,7 +158,9 @@ struct FeedbackConfirmView: View {
                     Text("Asking GitHub for a code…").foregroundStyle(.secondary)
                 }
             case .idle, .failed:
-                if let login = model.login {
+                if model.login != nil, isLocal {
+                    EmptyView()
+                } else if let login = model.login {
                     HStack {
                         Text("Sending as **@\(login)**")
                         Spacer()
@@ -157,7 +178,9 @@ struct FeedbackConfirmView: View {
                         Label("Sign in with GitHub", systemImage: "person.crop.circle")
                     }
                     .buttonStyle(.bordered)
-                    Text("Replies reach you through GitHub only when you're signed in.")
+                    Text(model.options == nil
+                        ? "Replies reach you through GitHub only when you're signed in."
+                        : "Sending to a product needs a sign-in. Copying and saving don't.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -207,7 +230,7 @@ struct FeedbackConfirmView: View {
         } label: {
             HStack {
                 if model.sending { ProgressView().tint(.feedbackOnAccent) }
-                Text(model.sending ? "Sending…" : "Send")
+                Text(model.sendTitle)
                     .font(.body.weight(.semibold))
             }
             .foregroundStyle(Color.feedbackOnAccent)
@@ -256,23 +279,14 @@ struct FeedbackSentView: View {
     let receipt: FeedbackReceipt
 
     var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Image(systemName: "checkmark")
-                .font(.system(size: 28, weight: .bold))
-                .foregroundStyle(Color.feedbackOnAccent)
-                .frame(width: 60, height: 60)
-                .background(Circle().fill(Color.feedbackAccent))
-                .overlay(Circle().strokeBorder(Color.feedbackOnAccent, lineWidth: 2))
-            Text("Sent.")
-                .font(.title.weight(.semibold))
+        FeedbackFinishedView(model: model, title: "Sent.") {
             if let assignee = receipt.assignee {
                 Text(receipt.assigned == true ? "Assigned to @\(assignee)." : "GitHub didn't assign @\(assignee).")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
             if receipt.isInbox {
-                Text(FeedbackCopy.inboxSent(number: receipt.number, signedIn: model.signedIn))
+                Text(inboxText)
                     .font(.body)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -290,6 +304,34 @@ struct FeedbackSentView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
             }
+        }
+    }
+
+    /// A report sent to one adapter, such as Slack, never becomes an issue by itself.
+    var inboxText: String {
+        if let adapter = model.sentAdapter, adapter != "inbox" { return "Report \(receipt.number), for \(ReportDestination.adapterName(adapter))." }
+        return FeedbackCopy.inboxSent(number: receipt.number, signedIn: model.signedIn)
+    }
+}
+
+/// The last step: a check mark, what happened, and Done.
+struct FeedbackFinishedView<Detail: View>: View {
+    let model: FeedbackSheetModel
+    let title: String
+    @ViewBuilder let detail: Detail
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Spacer()
+            Image(systemName: "checkmark")
+                .font(.system(size: 28, weight: .bold))
+                .foregroundStyle(Color.feedbackOnAccent)
+                .frame(width: 60, height: 60)
+                .background(Circle().fill(Color.feedbackAccent))
+                .overlay(Circle().strokeBorder(Color.feedbackOnAccent, lineWidth: 2))
+            Text(title)
+                .font(.title.weight(.semibold))
+            detail
             Spacer()
             Button {
                 model.close()

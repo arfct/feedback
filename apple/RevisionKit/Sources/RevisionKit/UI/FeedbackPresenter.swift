@@ -107,6 +107,7 @@ final class FeedbackPresenter {
         )
         model.onClose = { [weak self] in self?.dismiss() }
         model.submit = Feedback.submit
+        model.options = Feedback.options
         let host = UIHostingController(rootView: FeedbackSheetView(model: model))
         host.view.backgroundColor = .clear
         let overlay = UIWindow(windowScene: scene)
@@ -252,6 +253,7 @@ final class FeedbackPresenter: NSObject, NSWindowDelegate {
             if kept { Feedback.onAddAnother?() }
         }
         model.submit = Feedback.submit
+        model.options = Feedback.options
         let screenshot = model.screenshot
         let host = NSHostingController(rootView: FeedbackSheetView(model: model))
         host.sizingOptions = []

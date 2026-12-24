@@ -35,9 +35,12 @@ public struct ReportEnvelope: Codable, Equatable, Sendable {
     public struct Routing: Codable, Equatable, Sendable {
         public var assign: Bool?
         public var labels: [String]?
-        public init(assign: Bool? = nil, labels: [String]? = nil) {
+        /// One of the product's configured adapters, such as `github`. Nil sends to all of them.
+        public var destination: String?
+        public init(assign: Bool? = nil, labels: [String]? = nil, destination: String? = nil) {
             self.assign = assign
             self.labels = labels
+            self.destination = destination
         }
     }
 
