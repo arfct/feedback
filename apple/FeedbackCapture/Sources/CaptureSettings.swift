@@ -29,8 +29,8 @@ struct Shortcut: Codable, Equatable, Sendable {
     /// Carbon modifier flags: `controlKey`, `optionKey`, `cmdKey`, `shiftKey`.
     var modifiers: UInt32
 
-    /// Control-Option-Command-F.
-    static let standard = Shortcut(keyCode: UInt32(kVK_ANSI_F), modifiers: UInt32(controlKey | optionKey | cmdKey))
+    /// Command-Shift-2, next to the system's own screenshot shortcuts.
+    static let standard = Shortcut(keyCode: UInt32(kVK_ANSI_2), modifiers: UInt32(cmdKey | shiftKey))
 
     init(keyCode: UInt32, modifiers: UInt32) {
         self.keyCode = keyCode
@@ -49,7 +49,7 @@ struct Shortcut: Codable, Equatable, Sendable {
         self.init(keyCode: UInt32(event.keyCode), modifiers: carbon)
     }
 
-    /// Such as ⌃⌥⌘F.
+    /// Such as ⇧⌘2.
     var display: String {
         var text = ""
         if modifiers & UInt32(controlKey) != 0 { text += "⌃" }
