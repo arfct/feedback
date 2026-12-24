@@ -56,7 +56,8 @@ object SystemCaptureReport {
 
     /**
      * [comments] carry their screenshot's index in `image` (null is the first).
-     * [surfacePackage] is the package that shared the images, when the share named one.
+     * [app] is what the images show; with none the surface is `system` and nothing
+     * names an app. [destination] is one of the product's destinations; null means all of them.
      */
     fun build(
         id: String,
@@ -67,7 +68,8 @@ object SystemCaptureReport {
         shots: List<CapturedShot>,
         comments: List<FeedbackComment>,
         device: DeviceFacts,
-        surfacePackage: String? = null,
+        app: ReportedApp? = null,
+        destination: String? = null,
     ): Pair<ReportEnvelope, List<AttachmentPart>> {
         val ids = shots.indices.map { "shot-${it + 1}" }
         val attachments = shots.mapIndexed { i, s ->
@@ -93,10 +95,13 @@ object SystemCaptureReport {
             createdAt = createdAt,
             client = ReportClient(CLIENT_NAME, clientVersion, ClientKind.System),
             message = message.trim().ifEmpty { null },
+            routing = destination?.let { ReportRouting(destination = it) },
             attachments = attachments,
             annotations = annotations,
             context = ReportContext(
-                surface = ReportSurface(SurfaceKind.System, packageName = surfacePackage),
+                app = app?.let { ReportApp(id = line(it.packageName), version = line(it.version), build = line(it.build)) },
+                surface = if (app == null) ReportSurface(SurfaceKind.System)
+                else ReportSurface(SurfaceKind.App, packageName = line(app.packageName), appName = line(app.name)),
                 device = ReportDevice(
                     platform = Platform.Android, osVersion = device.osVersion, model = device.model,
                     locale = device.locale, timezone = device.timezone, screen = screen,
@@ -107,6 +112,9 @@ object SystemCaptureReport {
         val parts = shots.mapIndexed { i, s -> AttachmentPart(ids[i], s.mediaType, s.data) }
         return envelope to parts
     }
+
+    /** The schema's `line`: at most 300 characters. */
+    private fun line(v: String?): String? = v?.trim()?.take(300)?.ifEmpty { null }
 
     private fun round4(v: Double): Double = Math.round(v.coerceIn(0.0, 1.0) * 10_000) / 10_000.0
 }

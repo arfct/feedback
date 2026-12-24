@@ -18,12 +18,15 @@ object EnvelopeRules {
     private val ID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
     private val PRODUCT = Regex("^[a-z0-9][a-z0-9_-]{0,63}$")
     private val REF = Regex("^[a-z][a-z0-9-]{0,31}$")
+    private val DESTINATION = Regex("^[a-z][a-z0-9_-]{0,31}$")
     private val MEDIA_TYPE = Regex("^[a-z]+/[A-Za-z0-9.+-]+$")
 
     /** The first rule [envelope] breaks, as a JSON pointer and a sentence; null when it keeps them all. */
     fun problem(envelope: ReportEnvelope): Pair<String, String>? {
         if (!ID.matches(envelope.id)) return "/id" to "The report id must be a lowercase UUID."
         if (!PRODUCT.matches(envelope.product)) return "/product" to "The product name is not valid."
+        val destination = envelope.routing?.destination
+        if (destination != null && !DESTINATION.matches(destination)) return "/routing/destination" to "The destination name is not valid."
         val message = envelope.message
         if (message != null && message.length > MAX_MESSAGE) return "/message" to "The message must be up to $MAX_MESSAGE characters."
         val c = envelope.client

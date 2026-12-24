@@ -88,11 +88,17 @@ data class ReportReceipt(
 }
 
 /** A product the signed-in person can read, from `GET /v2/products`. */
-data class ProductAccess(val name: String, val repo: String? = null, val canPush: Boolean = false) {
+data class ProductAccess(
+    val name: String,
+    val repo: String? = null,
+    val canPush: Boolean = false,
+    /** The adapter names a report can go to, in order. Empty from a relay that doesn't list them. */
+    val destinations: List<String> = emptyList(),
+) {
     companion object {
         /**
          * Reads `{ "products": [...] }` or a bare array. Each item is a name, or an object
-         * naming it as `product`, `name` or `id`, with optional `repo` and `canPush`.
+         * naming it as `product`, `name` or `id`, with optional `repo`, `canPush` and `destinations`.
          */
         fun decodeList(text: String): List<ProductAccess>? {
             val root = parse(text) ?: return null
@@ -102,7 +108,10 @@ data class ProductAccess(val name: String, val repo: String? = null, val canPush
                     is JsonPrimitive -> if (item.isString) ProductAccess(item.content) else null
                     is JsonObject -> {
                         val name = string(item["product"]) ?: string(item["name"]) ?: string(item["id"]) ?: return@mapNotNull null
-                        ProductAccess(name, string(item["repo"]), (item["canPush"] as? JsonPrimitive)?.booleanOrNull ?: false)
+                        ProductAccess(
+                            name, string(item["repo"]), (item["canPush"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                            (item["destinations"] as? JsonArray).orEmpty().mapNotNull { string(it) }.distinct(),
+                        )
                     }
                     else -> null
                 }

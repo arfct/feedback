@@ -11,12 +11,14 @@ import com.artifact.revisionkit.KeystoreTokenStore
 import com.artifact.revisionkit.v2.DeviceFacts
 import com.artifact.revisionkit.v2.FeedbackRelayV2
 import com.artifact.revisionkit.v2.ProductOrder
+import com.artifact.revisionkit.v2.ReportDestination
+import com.artifact.revisionkit.v2.ReportedApp
 import java.util.Locale
 import java.util.TimeZone
 
 internal const val TAG = "FeedbackCapture"
 
-/** The relay, the GitHub sign-in and the products used last, shared by the app's screens. */
+/** The relay, the GitHub sign-in and the destinations used last, shared by the app's screens. */
 class CaptureApp : Application() {
     val relayUrl: String get() = BuildConfig.RELAY_URL
     lateinit var tokens: FeedbackTokenStore
@@ -37,8 +39,21 @@ class CaptureApp : Application() {
         get() = prefs().getString("recent", null)?.split("\n")?.filter { it.isNotEmpty() } ?: emptyList()
         set(value) = prefs().edit().putString("recent", value.joinToString("\n")).apply()
 
-    fun used(product: String) {
+    private fun used(product: String) {
         recent = ProductOrder.remember(recent, product)
+    }
+
+    /** The destination last used for [app]; with no app, the last one used at all, or the last product an earlier version kept. */
+    fun lastDestination(app: ReportedApp?): ReportDestination? {
+        if (app != null) return ReportDestination.decode(prefs().getString("destination:${app.packageName}", null))
+        return ReportDestination.decode(prefs().getString("destination", null)) ?: recent.firstOrNull()?.let { ReportDestination.Relay(it) }
+    }
+
+    fun used(app: ReportedApp?, destination: ReportDestination) {
+        val edit = prefs().edit().putString("destination", destination.encoded())
+        if (app != null) edit.putString("destination:${app.packageName}", destination.encoded())
+        edit.apply()
+        if (destination is ReportDestination.Relay) used(destination.product)
     }
 
     private fun prefs() = getSharedPreferences("capture", Context.MODE_PRIVATE)

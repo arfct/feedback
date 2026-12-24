@@ -99,17 +99,53 @@ class EnvelopeFixtureTests {
         assertEquals(JsonSame.normal(expected), JsonSame.normal(envelope.json()))
     }
 
-    @Test
-    fun aSharePackageFillsSurfacePackage() {
-        val (envelope, _) = SystemCaptureReport.build(
-            "c3a1f7d2-9e44-4b61-a2f8-0d5e6f7a8b90", "demo", Instant.EPOCH, "0.1.0", "Hi",
+    private fun build(app: ReportedApp? = null, destination: String? = null, id: String = "c3a1f7d2-9e44-4b61-a2f8-0d5e6f7a8b90", at: Instant = Instant.EPOCH) =
+        SystemCaptureReport.build(
+            id, "demo", at, "0.1.0", "Hi",
             listOf(CapturedShot(ByteArray(10), "image/jpeg", 10, 20, burned = false)), emptyList(), DeviceFacts(),
-            surfacePackage = "org.example.gallery",
+            app = app, destination = destination,
         )
-        val surface = envelope.json()["context"]!!.jsonObject["surface"]!!.jsonObject
-        assertEquals("org.example.gallery", (surface["package"] as JsonPrimitive).content)
-        assertEquals("system", (surface["kind"] as JsonPrimitive).content)
-        assertNull(envelope.json()["annotations"])
+
+    @Test
+    fun noAppSendsASystemSurfaceThatNamesNothing() {
+        val context = build().first.json()["context"]!!.jsonObject
+        assertEquals(Json.parseToJsonElement("""{"kind":"system"}"""), context["surface"])
+        assertNull(context["app"])
+        assertNull(build().first.json()["annotations"])
+    }
+
+    @Test
+    fun aChosenAppSendsItsNamePackageVersionAndBuild() {
+        val context = build(ReportedApp("org.example.gallery", "Gallery", "2.3.1", "418")).first.json()["context"]!!.jsonObject
+        assertEquals(Json.parseToJsonElement("""{"kind":"app","package":"org.example.gallery","appName":"Gallery"}"""), context["surface"])
+        assertEquals(Json.parseToJsonElement("""{"id":"org.example.gallery","version":"2.3.1","build":"418"}"""), context["app"])
+    }
+
+    @Test
+    fun anAppWithoutReadableVersionLeavesThemOut() {
+        val context = build(ReportedApp("org.example.gallery")).first.json()["context"]!!.jsonObject
+        assertEquals(Json.parseToJsonElement("""{"kind":"app","package":"org.example.gallery"}"""), context["surface"])
+        assertEquals(Json.parseToJsonElement("""{"id":"org.example.gallery"}"""), context["app"])
+    }
+
+    @Test
+    fun routingDestinationIsSentOnlyWhenOneIsChosen() {
+        assertEquals(Json.parseToJsonElement("""{"destination":"slack"}"""), build(destination = "slack").first.json()["routing"])
+        assertNull(build().first.json()["routing"])
+        assertNull(EnvelopeRules.problem(build(destination = "slack").first))
+        assertEquals("/routing/destination", EnvelopeRules.problem(build(destination = "Not One").first)?.first)
+    }
+
+    @Test
+    fun aRetryResendsTheFirstAttemptAndOtherContentIsANewReport() {
+        val attempts = ReportAttempts()
+        val second = "11111111-2222-4333-8444-555555555555"
+        val later = Instant.ofEpochSecond(60)
+        val first = attempts.resolve(build(destination = "github"))
+        assertEquals(first.first, attempts.resolve(build(destination = "github", id = second, at = later)).first)
+        assertEquals(second, attempts.resolve(build(destination = "slack", id = second, at = later)).first.id)
+        assertEquals(second, attempts.resolve(build(ReportedApp("a.b"), "github", second, later)).first.id)
+        assertEquals(first.first.id, attempts.resolve(build(destination = "github", id = second, at = later)).first.id)
     }
 }
 
@@ -200,6 +236,15 @@ class RelayV2Tests {
         assertEquals("http://x/v2/products", transport.requests.single().url)
         assertEquals(listOf("a", "b"), ProductAccess.decodeList("""["a","b","a"]""")?.map { it.name })
         assertNull(ProductAccess.decodeList("""{"nope":1}"""))
+    }
+
+    @Test
+    fun productsDecodeTheirDestinationsInOrder() {
+        val list = ProductAccess.decodeList("""{"products":[{"product":"demo","destinations":["slack","github","slack",3]},{"product":"old"},{"product":"one","destinations":["github"]}]}""")!!
+        assertEquals(listOf(listOf("slack", "github"), emptyList(), listOf("github")), list.map { it.destinations })
+        assertEquals(listOf("demo", "demo: Slack", "demo: GitHub"), list[0].choices.map { it.title })
+        assertEquals(listOf(ReportDestination.Relay("old")), list[1].choices)
+        assertEquals(listOf(ReportDestination.Relay("one")), list[2].choices)
     }
 
     @Test

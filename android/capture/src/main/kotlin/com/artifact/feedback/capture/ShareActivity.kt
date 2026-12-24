@@ -26,7 +26,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,9 +42,11 @@ import com.artifact.revisionkit.FeedbackAnnotatorReport
 import com.artifact.revisionkit.FeedbackError
 import com.artifact.revisionkit.FeedbackLimits
 import com.artifact.revisionkit.FeedbackReceipt
+import com.artifact.revisionkit.FeedbackReportOptions
 import com.artifact.revisionkit.v2.CapturedShot
 import com.artifact.revisionkit.v2.EnvelopeUpload
-import com.artifact.revisionkit.v2.ProductAccess
+import com.artifact.revisionkit.v2.ProductOrder
+import com.artifact.revisionkit.v2.ReportAttempts
 import com.artifact.revisionkit.v2.SystemCaptureReport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -55,91 +56,68 @@ import java.io.File
 import java.time.Instant
 
 /**
- * One report: the shared images (or the tile's capture), then sign-in if
- * needed, the product picker, and the kit's sheet. Sends `POST /v2/reports`.
+ * One report: the shared images (or the tile's capture) in the kit's sheet,
+ * whose send step has the app, the destination and the sign-in. Sends
+ * `POST /v2/reports`, unless the destination is on this phone.
  */
 class ShareActivity : ComponentActivity() {
     sealed interface Stage {
         data object Loading : Stage
-        data object SignIn : Stage
-        data object Products : Stage
-        data class Annotate(val product: String) : Stage
+        data class Annotate(val options: FeedbackReportOptions) : Stage
         data class Failed(val message: String) : Stage
     }
 
     private var stage by mutableStateOf<Stage>(Stage.Loading)
     private var bitmaps by mutableStateOf<List<Bitmap>>(emptyList())
-    private var dropped by mutableStateOf(0)
-    private var products by mutableStateOf<List<ProductAccess>?>(null)
-    private var productsError by mutableStateOf<String?>(null)
     /** Known only for the tile's capture; a shared image's time isn't. */
     private var capturedAt: Long? = null
-    private var surfacePackage: String? = null
-    private lateinit var signIn: SignInModel
 
-    /** The report id is generated once and kept for retries of the same content (the relay's idempotency key). */
-    private var reportId: String? = null
-    private var reportKey: Int? = null
+    /** A retry of the same content resends the same report, id included (the relay's idempotency key). */
+    private val attempts = ReportAttempts()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        signIn = SignInModel(captureApp, lifecycleScope) { loadProducts() }
-        surfacePackage = sharingPackage()
         setContent { MaterialTheme { Screen() } }
         lifecycleScope.launch { load(intent) }
     }
 
     private suspend fun load(intent: Intent) {
+        val sharing = sharingPackage()
         val capture = intent.getStringExtra(EXTRA_CAPTURE)?.let(::File)
         val uris = if (capture != null) emptyList() else sharedUris(intent)
-        Log.i(TAG, "share action=${intent.action} uris=${uris.size} capture=${capture != null} referrer=${surfacePackage ?: "-"}")
+        Log.i(TAG, "share action=${intent.action} uris=${uris.size} capture=${capture != null} referrer=${sharing ?: "-"}")
         val decoded = withContext(Dispatchers.IO) {
             if (capture != null) listOfNotNull(BitmapFactory.decodeFile(capture.path))
             else uris.take(FeedbackLimits.MAX_SCREENSHOTS).mapNotNull { decode(it) }
         }
         if (capture != null) capturedAt = capture.lastModified()
-        dropped = maxOf(0, uris.size - FeedbackLimits.MAX_SCREENSHOTS)
+        val dropped = maxOf(0, uris.size - FeedbackLimits.MAX_SCREENSHOTS)
         bitmaps = decoded
         Log.i(TAG, "loaded images=${decoded.size} sizes=${decoded.joinToString { "${it.width}x${it.height}" }} dropped=$dropped")
-        when {
-            decoded.isEmpty() -> stage = Stage.Failed("No image could be read from what was shared.")
-            !signIn.signedIn -> stage = Stage.SignIn
-            else -> loadProducts()
+        if (decoded.isEmpty()) {
+            stage = Stage.Failed("No image could be read from what was shared.")
+            return
         }
-    }
-
-    private fun loadProducts() {
-        val token = captureApp.tokens.token() ?: run { stage = Stage.SignIn; return }
-        stage = Stage.Products
-        productsError = null
-        lifecycleScope.launch {
-            try {
-                val list = captureApp.relayV2.products(token)
-                products = list
-                Log.i(TAG, "products=${list.joinToString { it.name }} recent=${captureApp.recent}")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: FeedbackError) {
-                if (e == FeedbackError.InvalidToken || (e is FeedbackError.Rejected && e.status == 401)) {
-                    signIn.signOut()
-                    stage = Stage.SignIn
-                } else {
-                    productsError = e.description
-                }
-                Log.e(TAG, "products failed: $e")
-            }
-        }
-    }
-
-    private fun pick(product: ProductAccess) {
-        captureApp.used(product.name)
-        Log.i(TAG, "product picked=${product.name}")
-        stage = Stage.Annotate(product.name)
+        val detected = sharing?.let { withContext(Dispatchers.IO) { InstalledApps.describe(this@ShareActivity, it) } }
+        val kept = FeedbackLimits.MAX_SCREENSHOTS
+        stage = Stage.Annotate(
+            FeedbackReportOptions(
+                detected = detected,
+                local = localDelivery(this),
+                listApps = { InstalledApps.launcher(this) },
+                listProducts = { token -> ProductOrder.sort(captureApp.relayV2.products(token), captureApp.recent) },
+                resolveProducts = { packageName, token -> captureApp.relayV2.resolve(packageName, token) },
+                remembered = captureApp::lastDestination,
+                onDelivered = captureApp::used,
+                note = if (dropped > 0) "${uris.size} images shared. A report holds $kept, so the first $kept are kept." else null,
+            ),
+        )
     }
 
     /** The kit's sheet hands over the encoded screenshots and comments; this builds the version 2 envelope and sends it. */
-    private suspend fun send(product: String, sheet: FeedbackAnnotatorReport): FeedbackReceipt {
+    private suspend fun send(sheet: FeedbackAnnotatorReport): FeedbackReceipt {
+        val destination = sheet.destination ?: throw FeedbackError.InvalidReport("Choose a destination.")
         val report = sheet.report
         val shots = report.images.mapIndexed { i, image ->
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -149,14 +127,12 @@ class ShareActivity : ComponentActivity() {
                 burned = sheet.markedUp.getOrElse(i) { false }, capturedAt = capturedAt?.let(Instant::ofEpochMilli),
             )
         }
-        val key = listOf(product, report.message, report.comments, shots.map { it.data.contentHashCode() }, shots.map { it.burned }).hashCode()
-        val id = reportId?.takeIf { reportKey == key } ?: SystemCaptureReport.newId()
-        reportId = id
-        reportKey = key
-        val (envelope, parts) = SystemCaptureReport.build(
-            id = id, product = product, createdAt = Instant.now(), clientVersion = BuildConfig.VERSION_NAME,
-            message = report.message, shots = shots, comments = report.comments, device = captureApp.device(),
-            surfacePackage = surfacePackage,
+        val (envelope, parts) = attempts.resolve(
+            SystemCaptureReport.build(
+                id = SystemCaptureReport.newId(), product = destination.product, createdAt = Instant.now(), clientVersion = BuildConfig.VERSION_NAME,
+                message = report.message, shots = shots, comments = report.comments, device = captureApp.device(),
+                app = sheet.app, destination = destination.adapter,
+            ),
         )
         val receipt = try {
             captureApp.relayV2.send(EnvelopeUpload(envelope, parts), captureApp.tokens.token())
@@ -169,7 +145,7 @@ class ShareActivity : ComponentActivity() {
             Log.e(TAG, "send failed", e)
             throw FeedbackError.Network(e.toString())
         }
-        Log.i(TAG, "sent id=$id number=${receipt.number} replayed=${receipt.replayed} attachments=${parts.size} annotations=${envelope.annotations.size} url=${receipt.primaryUrl ?: "-"}")
+        Log.i(TAG, "sent id=${envelope.id} product=${destination.product} destination=${destination.adapter ?: "all"} number=${receipt.number} replayed=${receipt.replayed} attachments=${parts.size} annotations=${envelope.annotations.size} url=${receipt.primaryUrl ?: "-"}")
         val url = receipt.primaryUrl
         return FeedbackReceipt(issue = url, number = receipt.number, filer = if (url == null) "inbox" else "relay", entry = receipt.id)
     }
@@ -180,13 +156,14 @@ class ShareActivity : ComponentActivity() {
             is Stage.Annotate -> Box(Modifier.fillMaxSize().background(Color(0xFF1C1C1E))) {
                 FeedbackAnnotator(
                     bitmaps = bitmaps,
-                    relay = captureApp.relay(s.product),
+                    relay = captureApp.relay(),
                     tokens = captureApp.tokens,
-                    send = { send(s.product, it) },
+                    send = ::send,
                     onClose = { finish() },
                     openUrl = ::open,
                     window = window,
                     capturedAt = capturedAt ?: System.currentTimeMillis(),
+                    options = s.options,
                 )
             }
             else -> Column(
@@ -199,32 +176,8 @@ class ShareActivity : ComponentActivity() {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text("Send feedback", fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                if (bitmaps.isNotEmpty()) {
-                    Text(
-                        if (dropped > 0) "${bitmaps.size + dropped} images shared. A report holds ${FeedbackLimits.MAX_SCREENSHOTS}, so the first ${FeedbackLimits.MAX_SCREENSHOTS} are kept."
-                        else "${bitmaps.size} screenshot${if (bitmaps.size == 1) "" else "s"}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 when (s) {
                     Stage.Loading -> CircularProgressIndicator()
-                    Stage.SignIn -> SignInPanel(signIn, ::open)
-                    Stage.Products -> {
-                        val list = products
-                        Text("Which product is this about?", fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                        when {
-                            productsError != null -> {
-                                Text(productsError!!, color = MaterialTheme.colorScheme.error)
-                                Button(onClick = { loadProducts() }) { Text("Try again") }
-                            }
-                            list == null -> CircularProgressIndicator()
-                            list.isEmpty() -> Text("Your GitHub login can't read any product's repository.")
-                            else -> ProductList(list, captureApp.recent, ::pick)
-                        }
-                        signIn.login?.let { login ->
-                            TextButton(onClick = { signIn.signOut(); stage = Stage.SignIn }) { Text("Signed in as @$login. Sign out") }
-                        }
-                    }
                     is Stage.Failed -> {
                         Text(s.message, color = MaterialTheme.colorScheme.error)
                         Button(onClick = { finish() }) { Text("Close") }
@@ -287,6 +240,12 @@ class ShareActivity : ComponentActivity() {
     companion object {
         const val EXTRA_CAPTURE = "com.artifact.feedback.capture.CAPTURE_FILE"
         private const val MAX_SIDE = 4096
-        private val NOT_A_SURFACE = setOf("android", "com.android.systemui", "com.android.intentresolver", "com.android.shell")
+
+        /** Apps that pass on pictures of other apps: the system's own, file managers and galleries. */
+        private val NOT_A_SURFACE = setOf(
+            "android", "com.android.systemui", "com.android.intentresolver", "com.android.shell",
+            "com.android.documentsui", "com.google.android.documentsui", "com.google.android.apps.nbu.files",
+            "com.google.android.apps.photos", "com.android.gallery3d", "com.sec.android.gallery3d", "com.sec.android.app.myfiles",
+        )
     }
 }

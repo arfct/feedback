@@ -6,6 +6,8 @@ import android.view.Window
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.artifact.revisionkit.v2.ReportDestination
+import com.artifact.revisionkit.v2.ReportedApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,11 +37,14 @@ internal class FeedbackSheetModel(
     val openUrl: (String) -> Unit = {},
     /** Set by [FeedbackAnnotator]: sends every screenshot through the app instead of `POST /v1/reports`. */
     val sender: (suspend (FeedbackAnnotatorReport) -> FeedbackReceipt)? = null,
+    /** The confirm step's App and Destination rows, when the app supplies them. */
+    val options: FeedbackReportOptions? = null,
 ) {
     sealed interface Step {
         data object Edit : Step
         data object Confirm : Step
         data class Sent(val receipt: FeedbackReceipt) : Step
+        data class Finished(val result: LocalResult) : Step
     }
 
     sealed interface SignIn {
@@ -105,6 +110,7 @@ internal class FeedbackSheetModel(
         script?.let { run(it) }
         if (sender == null) loadSettings(applyMode = script?.mode == null) else settingsLoaded = true
         val token = tokens.token()
+        refreshProducts()
         if (token != null && login == null) {
             try {
                 val me = relay.whoami(token)
@@ -213,19 +219,60 @@ internal class FeedbackSheetModel(
         Log.i(TAG, "removed screenshot ${page + 1}; tray=${tray.count}")
     }
 
+    // The App and Destination rows
+
+    fun refreshProducts() {
+        options?.refresh(tokens.token(), scope) {
+            Log.e(TAG, "the relay refused the GitHub sign-in; signed out")
+            signOut()
+            signIn = SignIn.Failed("Your GitHub sign-in expired. Sign in again.")
+        }
+    }
+
+    fun chooseApp(app: ReportedApp?) {
+        options?.choose(app, scope)
+    }
+
+    private val destination: ReportDestination? get() = options?.choices?.destination
+    val isLocal: Boolean get() = destination?.isLocal == true
+
+    /** The one adapter the sent report went to, when the person chose one. */
+    var sentAdapter: String? = null
+        private set
+
     // Sending
 
-    val canSend: Boolean get() = draft.hasContent && !sending
+    val canSend: Boolean
+        get() = when {
+            sending -> false
+            options == null -> draft.hasContent
+            destination == null -> false
+            else -> isLocal || (draft.hasContent && signedIn)
+        }
+
+    /** Send, Share or Save, after the destination. */
+    val sendTitle: String
+        get() = when (destination) {
+            ReportDestination.Share -> if (sending) "Preparing…" else "Share"
+            ReportDestination.SaveToPhotos -> if (sending) "Saving…" else "Save"
+            else -> if (sending) "Sending…" else "Send"
+        }
 
     fun send() {
         scope.launch { sendNow() }
     }
 
     suspend fun sendNow() {
-        if (sending) return
+        if (sending || (options != null && !canSend)) return
         sending = true
         error = null
+        val app = options?.choices?.app
+        val destination = destination
         try {
+            if (options != null && destination != null && destination.isLocal) {
+                deliver(destination, app, options)
+                return
+            }
             // Sent before the settings arrived: read them now, or only the selected screenshot goes.
             if (!settingsLoaded) loadSettings(applyMode = false)
             val current = draft
@@ -244,9 +291,11 @@ internal class FeedbackSheetModel(
                 images.filterNotNull(), bitmaps.map { FeedbackShot(it.route, it.capturedAt) },
                 pinMode = mode == FeedbackReviewMode.Pins, meta = meta(), maxScreenshots = maxScreenshots,
             )
-            val receipt = sender?.invoke(FeedbackAnnotatorReport(report, pages.map { current.pages[it].markup.isNotEmpty() }))
+            val receipt = sender?.invoke(FeedbackAnnotatorReport(report, pages.map { current.pages[it].markup.isNotEmpty() }, app, destination as? ReportDestination.Relay))
                 ?: relay.send(report, tokens.token())
             Log.i(TAG, "sent number=${receipt.number} as=${receipt.filer} issue=${receipt.issue} images=${report.images.size} bytes=${report.images.sumOf { it.data.size }} comments=${report.comments.size} review=${report.review} maxScreenshots=${maxScreenshots ?: "-"}")
+            sentAdapter = (destination as? ReportDestination.Relay)?.adapter
+            if (destination != null) options?.onDelivered?.invoke(app, destination)
             tray.clear()
             step = Step.Sent(receipt)
         } catch (e: CancellationException) {
@@ -255,6 +304,7 @@ internal class FeedbackSheetModel(
             if (e == FeedbackError.InvalidToken) {
                 tokens.clear()
                 login = null
+                refreshProducts()
                 Log.e(TAG, "send refused: the GitHub sign-in expired; signed out")
             } else {
                 Log.e(TAG, "send failed: $e")
@@ -263,6 +313,43 @@ internal class FeedbackSheetModel(
         } finally {
             sending = false
         }
+    }
+
+    /** Shares or saves every screenshot at full size with its drawings. Nothing goes to the relay. */
+    private suspend fun deliver(destination: ReportDestination, app: ReportedApp?, options: FeedbackReportOptions) {
+        val current = draft
+        val shots = shots
+        val pages = current.pages.indices.filter { it in shots.indices }
+        val images = withContext(Dispatchers.Default) {
+            pages.mapNotNull { FeedbackImageEncoder.encode(AndroidBitmapCodec(shots[it].bitmap, current.pages[it].markup.toList()), Int.MAX_VALUE) }
+        }
+        if (images.isEmpty() || images.size != pages.size) {
+            error = "The image could not be made. Try again."
+            return
+        }
+        val result = try {
+            if (destination == ReportDestination.Share) {
+                options.local.share(images)
+                LocalResult.shared(images.size)
+            } else {
+                LocalResult.saved(images.size, options.local.saveToPhotos(images))
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "local destination failed", e)
+            error = if (destination == ReportDestination.Share) "The share sheet could not be opened." else "The image could not be saved."
+            return
+        }
+        Log.i(TAG, "local destination=${destination.encoded()} images=${images.size}")
+        options.onDelivered(app, destination)
+        if (!result.canReturn) tray.clear()
+        step = Step.Finished(result)
+    }
+
+    /** From the finished step back to the confirm step, with the report as it was. */
+    fun returnToConfirm() {
+        step = Step.Confirm
     }
 
     // Sign-in
@@ -280,6 +367,7 @@ internal class FeedbackSheetModel(
                 tokens.save(token, me?.login)
                 login = me?.login ?: "GitHub user"
                 signIn = SignIn.Idle
+                refreshProducts()
                 Log.i(TAG, "signed in")
             } catch (e: CancellationException) {
                 signIn = SignIn.Idle
@@ -300,6 +388,7 @@ internal class FeedbackSheetModel(
     fun signOut() {
         tokens.clear()
         login = null
+        refreshProducts()
         Log.i(TAG, "signed out")
     }
 }

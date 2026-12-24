@@ -9,9 +9,10 @@ A stub of the relay for testing the capture app without a deploy.
 
 From the emulator it is http://10.0.2.2:8821. It answers the device flow
 (`/v1/auth/device`, `/v1/auth/device/poll`, approving on the second poll),
-`/v1/whoami`, `/v1/settings`, `GET /v2/products`, and `POST /v2/reports`,
-which it checks: the `report` part must validate against
-schema/report.v2.schema.json and every listed attachment must have its part.
+`/v1/whoami`, `/v1/settings`, `GET /v2/products`, `GET /v2/products/resolve`,
+and `POST /v2/reports`, which it checks: the `report` part must validate
+against schema/report.v2.schema.json, `routing.destination` must be one of the
+product's destinations, and every listed attachment must have its part.
 Each request it receives is written to --out as JSON with the parts beside it.
 """
 import argparse
@@ -23,7 +24,7 @@ import sys
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import jsonschema
 
@@ -31,10 +32,13 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..")
 SCHEMA = json.load(open(os.path.join(ROOT, "schema", "report.v2.schema.json")))
 VALIDATOR = jsonschema.Draft202012Validator(SCHEMA)
 PRODUCTS = [
-    {"product": "demo", "repo": "arfct/demo", "canPush": True},
-    {"product": "menagerie", "repo": "arfct/menagerie", "canPush": False},
+    {"product": "demo", "repo": "arfct/demo", "canPush": True, "destinations": ["github", "slack", "inbox"]},
+    {"product": "menagerie", "repo": "arfct/menagerie", "canPush": False, "destinations": ["github"]},
+    # As an older relay lists it, with no destinations.
     {"product": "atlas", "repo": "arfct/atlas", "canPush": False},
 ]
+# The products set up for a package, for /v2/products/resolve.
+PACKAGES = {"com.google.android.deskclock": ["menagerie"], "com.android.settings": ["demo", "atlas"]}
 TOKEN = "stub-token"
 polls = {}
 receipts = {}
@@ -98,6 +102,11 @@ class Handler(BaseHTTPRequestHandler):
             if not self.authorized():
                 return self.reply(401, {"error": "invalid_token", "message": "Sign in again."})
             return self.reply(200, {"login": "ada-lovelace", "canWrite": True})
+        if path == "/v2/products/resolve":
+            if not self.authorized():
+                return self.reply(401, {"error": "no_credential", "message": "Sign in with GitHub."})
+            package = parse_qs(urlparse(self.path).query).get("package", [""])[0]
+            return self.reply(200, {"products": [p for p in PRODUCTS if p["product"] in PACKAGES.get(package, [])]})
         if path == "/v2/products":
             if not self.authorized():
                 return self.reply(401, {"error": "no_credential", "message": "Sign in with GitHub."})
@@ -161,6 +170,13 @@ class Handler(BaseHTTPRequestHandler):
         if errors:
             e = errors[0]
             return 400, {"error": "invalid_envelope", "message": e.message, "path": "/" + "/".join(map(str, e.absolute_path))}
+        product = next((p for p in PRODUCTS if p["product"] == envelope["product"]), None)
+        if product is None:
+            return 404, {"error": "unknown_product", "message": "No product %s." % envelope["product"]}
+        listed = product.get("destinations", ["inbox"])
+        chosen = envelope.get("routing", {}).get("destination")
+        if chosen is not None and chosen not in listed:
+            return 400, {"error": "invalid_envelope", "message": "%s has no destination %s." % (envelope["product"], chosen), "path": "/routing/destination"}
         files = {p["name"]: p for p in parts[1:]}
         for i, a in enumerate(envelope.get("attachments", [])):
             p = files.get(a["id"])
@@ -176,7 +192,7 @@ class Handler(BaseHTTPRequestHandler):
         number[0] += 1
         receipt = {"id": envelope["id"], "number": number[0], "status": "new",
                    "statusUrl": "http://10.0.2.2:%d/r/%s#st_stub" % (self.server.server_address[1], envelope["id"]),
-                   "deliveries": [{"adapter": "inbox", "state": "delivered"}], "replayed": False}
+                   "deliveries": [{"adapter": a, "state": "delivered"} for a in ([chosen] if chosen else listed)], "replayed": False}
         receipts[envelope["id"]] = receipt
         return 201, receipt
 

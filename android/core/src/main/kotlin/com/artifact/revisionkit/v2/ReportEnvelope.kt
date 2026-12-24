@@ -64,9 +64,15 @@ data class ReportReporter(val name: String? = null, val notify: Notify? = null) 
     fun json() = obj("name" to name?.let(::str), "notify" to notify?.let { str(it.raw) })
 }
 
-data class ReportRouting(val assign: Boolean? = null, val labels: List<String> = emptyList()) {
+data class ReportRouting(
+    val assign: Boolean? = null,
+    val labels: List<String> = emptyList(),
+    /** One of the product's destinations, by adapter name. Null sends to all of them. */
+    val destination: String? = null,
+) {
     fun json() = obj(
         "assign" to assign?.let { JsonPrimitive(it) },
+        "destination" to destination?.let(::str),
         "labels" to labels.takeIf { it.isNotEmpty() }?.let { l -> JsonArray(l.map(::str)) },
     )
 }
