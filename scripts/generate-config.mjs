@@ -22,6 +22,17 @@ export function generateConfig(manifest, outputPath) {
     if (!id || !/^[\w.-]+\/[\w.-]+$/.test(product?.repo) || !Array.isArray(product?.origins) ||
         !product.origins.every(origin => typeof origin === "string" && /^https?:\/\//.test(origin)))
       throw new Error(`Configure a GitHub repo and browser origins for product '${id}'.`);
+    // Ordered destinations (src/destinations): an adapter name, and for webhook an https url and a secret's name.
+    // A chat adapter's incoming webhook URL is a credential: name the Worker secret that holds it.
+    if (product?.destinations !== undefined) {
+      if (!Array.isArray(product.destinations) || !product.destinations.length) throw new Error(`destinations for '${id}' must be a non-empty list.`);
+      for (const d of product.destinations) {
+        if (!["github", "inbox", "webhook", "slack", "discord"].includes(d?.adapter)) throw new Error(`Unknown destination adapter for '${id}'.`);
+        if (d.secret !== undefined && !/^[A-Z][A-Z0-9_]{0,63}$/.test(d.secret)) throw new Error("A destination's secret is the name of a Worker secret.");
+        if (d.adapter === "webhook" && (typeof d.url !== "string" || !d.url.startsWith("https://") || !d.secret)) throw new Error(`The webhook destination for '${id}' needs an https url and a secret.`);
+        if ((d.adapter === "slack" || d.adapter === "discord") && (d.url !== undefined || !d.secret)) throw new Error(`Put the ${d.adapter} webhook URL for '${id}' in a Worker secret and name it in secret.`);
+      }
+    }
   }
   if (d1DatabaseId !== undefined && (typeof d1DatabaseId !== "string" || !/^[0-9a-f-]{36}$/.test(d1DatabaseId)))
     throw new Error("Set d1DatabaseId to the ID `wrangler d1 create` printed, or leave it out.");
