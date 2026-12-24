@@ -51,6 +51,9 @@ public struct FeedbackDraft: Equatable, Sendable {
     /// The last thing the sheet should tell the tester, or nil.
     public var status: String?
 
+    /// What was said and drawn, by time.
+    public private(set) var speech = SpeechAndInk()
+
     public init() {}
 
     /// The focused comment's text, for the bubble's editor.
@@ -168,6 +171,7 @@ public struct FeedbackDraft: Equatable, Sendable {
         guard collapse() else { return false }
         selected = page
         status = nil
+        speech.closeMark()
         return true
     }
 
@@ -181,6 +185,7 @@ public struct FeedbackDraft: Equatable, Sendable {
         collapse()
         pages.append(Page())
         selected = pages.count - 1
+        speech.closeMark()
     }
 
     /// Removes a screenshot's page with its comments and drawings; the rest renumber.
@@ -194,6 +199,7 @@ public struct FeedbackDraft: Equatable, Sendable {
         pages.remove(at: page)
         if selected > page || selected >= pages.count { selected = max(0, selected - 1) }
         status = nil
+        forgetErasedMarks()
     }
 
     // MARK: Drawing
@@ -215,6 +221,108 @@ public struct FeedbackDraft: Equatable, Sendable {
 
     public mutating func undo() {
         _ = markup.popLast()
+        forgetErasedMarks()
+    }
+
+    private mutating func forgetErasedMarks() {
+        speech.closeMark()
+        speech.keep(Set(pages.flatMap { $0.markup.compactMap(\.mark) }))
+    }
+
+    // MARK: Speaking
+
+    /// How far a spoken comment's region reaches past its drawing.
+    static let markMargin = 0.01
+
+    /// Adds a drawing that words can be about, with when it was drawn.
+    public mutating func addInk(_ shape: FeedbackMarkup, start: TimeInterval, end: TimeInterval) {
+        guard shape.isVisible, shape.tool != .redact else { return addMarkup(shape) }
+        var shape = shape
+        let id = speech.stroke(bounds: shape.bounds, start: start, end: end)
+        shape.mark = id
+        markup.append(shape)
+        // Another stroke of a mark already commented on: its region grows.
+        if let index = comments.firstIndex(where: { $0.mark == id }), let region = region(ofMark: id, page: selected) {
+            comments[index].x = region.x
+            comments[index].y = region.y
+            comments[index].w = region.w
+            comments[index].h = region.h
+        }
+    }
+
+    /// Words from the microphone. They wait in `speech` until `settleSpeech`.
+    public mutating func hear(_ words: [SpokenWord]) {
+        speech.heard(SpokenPhrase.split(words))
+    }
+
+    /// Writes what was said into the open comment, the comment of the drawing
+    /// it was about, or the message. `all` leaves nothing waiting.
+    public mutating func settleSpeech(now: TimeInterval, drawing: Bool = false, all: Bool = false) {
+        for (phrase, target) in speech.settle(now: now, drawing: drawing, all: all) {
+            if focused != nil {
+                focusedText = phrase.appended(to: focusedText)
+            } else if case .mark(let id) = target, comment(phrase, onMark: id) {
+                continue
+            } else {
+                message = phrase.appended(to: message)
+            }
+        }
+    }
+
+    /// False when the drawing is gone or the comment limits are reached.
+    private mutating func comment(_ phrase: SpokenPhrase, onMark id: Int) -> Bool {
+        let used = pages.reduce(0) { $0 + $1.comments.reduce(0) { $0 + $1.text.utf16.count } }
+        guard used + phrase.text.utf16.count + 1 <= FeedbackLimits.maxCommentCharacters else { return false }
+        for page in pages.indices {
+            if let index = pages[page].comments.firstIndex(where: { $0.mark == id }) {
+                pages[page].comments[index].text = phrase.appended(to: pages[page].comments[index].text)
+                return true
+            }
+            if var comment = region(ofMark: id, page: page) {
+                guard commentCount < FeedbackLimits.maxComments else { return false }
+                comment.text = phrase.appended(to: "")
+                pages[page].comments.append(comment)
+                return true
+            }
+        }
+        return false
+    }
+
+    /// An empty comment around a mark's drawing on `page`.
+    private func region(ofMark id: Int, page: Int) -> FeedbackComment? {
+        let shapes = pages[page].markup.filter { $0.mark == id }
+        guard !shapes.isEmpty else { return nil }
+        let bounds = shapes.reduce(CGRect.null) { $0.union($1.bounds) }.insetBy(dx: -Self.markMargin, dy: -Self.markMargin)
+        let x = clamp(bounds.minX), y = clamp(bounds.minY)
+        var comment = FeedbackComment(x: x, y: y, w: clamp(clamp(bounds.maxX) - x), h: clamp(clamp(bounds.maxY) - y), text: "")
+        comment.mark = id
+        return comment
+    }
+
+    /// The pages with a spoken comment, whose text is worth reading.
+    var pagesWithMarks: [Int] { pages.indices.filter { page in pages[page].comments.contains { $0.mark != nil } } }
+
+    /// Notes what each spoken comment's drawing covers on `page`.
+    mutating func describeMarks(page: Int, words: [InkGesture.ScreenWord], aspect: CGFloat) {
+        guard pages.indices.contains(page) else { return }
+        for index in pages[page].comments.indices {
+            guard let id = pages[page].comments[index].mark else { continue }
+            pages[page].comments[index].subject = InkGesture.describe(pages[page].markup.filter { $0.mark == id }, words: words, aspect: aspect)
+        }
+    }
+
+    /// The comments with their subjects in the text, as long as the relay's limit allows.
+    static func withSubjects(_ comments: [FeedbackComment]) -> [FeedbackComment] {
+        var room = FeedbackLimits.maxCommentCharacters - comments.reduce(0) { $0 + $1.text.utf16.count }
+        return comments.map { comment in
+            guard let subject = comment.subject, !trim(comment.text).isEmpty else { return comment }
+            let added = " (\(subject))"
+            guard added.utf16.count <= room else { return comment }
+            room -= added.utf16.count
+            var comment = comment
+            comment.text = trim(comment.text) + added
+            return comment
+        }
     }
 
     // MARK: Sending
@@ -226,7 +334,7 @@ public struct FeedbackDraft: Equatable, Sendable {
 
     /// What goes to the relay for the selected page alone. Pin mode, or any comment, sends `review=1` with the comments.
     public func report(image: FeedbackReport.Image?, pinMode: Bool, meta: FeedbackMeta) -> FeedbackReport {
-        FeedbackReport(message: message, comments: comments, review: pinMode || !comments.isEmpty, image: image, meta: meta)
+        FeedbackReport(message: message, comments: Self.withSubjects(comments), review: pinMode || !comments.isEmpty, image: image, meta: meta)
     }
 
     /// The pages a report sends, in order. A relay that names no `maxScreenshots`
@@ -250,7 +358,7 @@ public struct FeedbackDraft: Equatable, Sendable {
             }
         }
         return FeedbackReport(
-            message: message, comments: comments, review: pinMode || !comments.isEmpty,
+            message: message, comments: Self.withSubjects(comments), review: pinMode || !comments.isEmpty,
             images: images, shots: indexed ? shots : [], meta: meta
         )
     }

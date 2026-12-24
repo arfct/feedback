@@ -31,7 +31,7 @@ final class FeedbackSettingsModel {
     func set(_ trigger: FeedbackTriggers, on: Bool) {
         if on { disabled.remove(trigger) } else { disabled.insert(trigger) }
         FeedbackPreferences.disabledTriggers = disabled
-        let off = [disabled.contains(.shake) ? "shake" : nil, disabled.contains(.screenshot) ? "screenshot" : nil].compactMap { $0 }
+        let off = [disabled.contains(.shake) ? "shake" : nil, disabled.contains(.screenshot) ? "screenshot" : nil, disabled.contains(.pencil) ? "pencil" : nil].compactMap { $0 }
         log.info("settings: triggers off=\(off.isEmpty ? "none" : off.joined(separator: ","), privacy: .public)")
     }
 
@@ -115,7 +115,7 @@ struct FeedbackSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if model.offered.contains(.shake) || model.offered.contains(.screenshot) {
+                if !model.offered.isDisjoint(with: [.shake, .screenshot, .pencil]) {
                     Section {
                         if model.offered.contains(.shake) {
                             Toggle("Shake for the feedback button", isOn: binding(.shake))
@@ -123,6 +123,10 @@ struct FeedbackSettingsView: View {
                         }
                         if model.offered.contains(.screenshot) {
                             Toggle("Screenshots open feedback", isOn: binding(.screenshot))
+                            .tint(.feedbackAccent)
+                        }
+                        if model.offered.contains(.pencil) {
+                            Toggle("Drawing with Apple Pencil opens feedback", isOn: binding(.pencil))
                             .tint(.feedbackAccent)
                         }
                     } header: {

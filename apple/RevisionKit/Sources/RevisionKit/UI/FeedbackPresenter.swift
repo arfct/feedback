@@ -16,7 +16,7 @@ enum WindowCapture {
 
     /// RevisionKit's own windows, which no capture may draw.
     static func isOurs(_ window: UIWindow) -> Bool {
-        window is PassthroughWindow || Feedback.presenter.owns(window) || FeedbackSettingsPresenter.shared.owns(window)
+        window is PassthroughWindow || Feedback.presenter.owns(window) || Feedback.pencil.owns(window) || FeedbackSettingsPresenter.shared.owns(window)
     }
 
     /// Draws `window` alone. `drawHierarchy` renders that window's own views,
@@ -91,7 +91,14 @@ final class FeedbackPresenter {
         show(over: key, scene: scene, config: config, select: nil, reason: reason)
     }
 
-    private func show(over key: UIWindow, scene: UIWindowScene, config: Feedback.Configuration, select: Int?, reason: String) {
+    /// Opens the sheet on a screen Apple Pencil has already drawn on.
+    func present(_ shot: FeedbackTray.Shot, over key: UIWindow, strokes: [InkStroke], listener: FeedbackListener?) -> Bool {
+        guard window == nil, let config = Feedback.configuration, let scene = key.windowScene, Feedback.tray.add(shot) else { return false }
+        show(over: key, scene: scene, config: config, select: Feedback.tray.count - 1, reason: "pencil", strokes: strokes, listener: listener)
+        return true
+    }
+
+    private func show(over key: UIWindow, scene: UIWindowScene, config: Feedback.Configuration, select: Int?, reason: String, strokes: [InkStroke] = [], listener: FeedbackListener? = nil) {
         let corner = Feedback.screenCornerRadius ?? DisplayCorner.radius(of: key.windowScene?.screen)
         let script = nextScript
         nextScript = nil
@@ -105,6 +112,10 @@ final class FeedbackPresenter {
             cornerRadius: corner,
             script: script
         )
+        for stroke in strokes {
+            model.draft.addInk(FeedbackMarkup(tool: .pen, points: stroke.points), start: stroke.start, end: stroke.end)
+        }
+        if let listener { model.listener = listener }
         model.onClose = { [weak self] in self?.dismiss() }
         let host = UIHostingController(rootView: FeedbackSheetView(model: model))
         host.view.backgroundColor = .clear

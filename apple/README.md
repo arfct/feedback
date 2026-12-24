@@ -57,7 +57,7 @@ The native iOS and macOS version of the feedback sheet. It talks to the same rel
    Section { FeedbackButton() }   // a "Send feedback" row
    ```
 
-No permissions or Info.plist keys are needed. On iOS the capture draws the app's own key window with `UIGraphicsImageRenderer` and `drawHierarchy`; on macOS it draws the window's frame view (title bar included) with `bitmapImageRepForCachingDisplay(in:)` and `cacheDisplay(in:to:)`. Neither asks for screen recording or Photos.
+No permissions or Info.plist keys are needed, except for speaking on iOS: the microphone button shows only in an app whose Info.plist has `NSMicrophoneUsageDescription`. On iOS the capture draws the app's own key window with `UIGraphicsImageRenderer` and `drawHierarchy`; on macOS it draws the window's frame view (title bar included) with `bitmapImageRepForCachingDisplay(in:)` and `cacheDisplay(in:to:)`. Neither asks for screen recording or Photos.
 
 ## On macOS
 
@@ -78,7 +78,8 @@ Known limits: `cacheDisplay(in:to:)` doesn't draw Liquid Glass or other vibrancy
 |---|---|
 | `Feedback.configure(product:relay:tokenStore:)` | Call once at launch. `relay` defaults to `FeedbackRelay.defaultURL` (https://feedback.artifact.com). The GitHub token goes in the Keychain, one per relay host. |
 | `Feedback.theme` | The accent that fills comment markers, the Send and Done buttons, the selected tool and the floating button, and the colour of the text and edge on it. Revision lime `#c6ff00` and ink `#0b0d12` by default. `Feedback.theme = FeedbackTheme(accent: .indigo, onAccent: .white)` changes both; set it before the sheet first shows. The pen and the box stay red. |
-| `Feedback.triggers` | What opens the sheet by itself. `[.screenshot]` by default: taking a screenshot in the app opens it (iOS only). Set `[]` to open it only from your own UI. |
+| `Feedback.triggers` | What opens the sheet by itself. `[.screenshot]` by default: taking a screenshot in the app opens it (iOS only). Set `[]` to open it only from your own UI. `.pencil` (off by default, iOS only) opens it when Apple Pencil starts drawing on any screen; see [Draw and speak](#draw-and-speak). |
+| `Feedback.pencilMayStart` | A closure that returns false for a view that takes Apple Pencil itself, so drawing on it doesn't open feedback. Text fields and `PKCanvasView` are already left alone. |
 | `Feedback.present()` / `dismiss()` / `isPresented` | Open the sheet from your own button or gesture. |
 | `Feedback.present(capturing:)` / `Feedback.windowIdentifier` | macOS only: capture a given window; the sheet window's identifier. |
 | `Feedback.screenCornerRadius` | The screen's corner radius in points, used to round the screenshot on the sheet. `nil` (the default) reads it from the device. |
@@ -107,6 +108,19 @@ Known limits: `cacheDisplay(in:to:)` doesn't draw Liquid Glass or other vibrancy
 `FeedbackReceipt.issue` is optional: an inbox receipt has none. `FeedbackReceipt.isInbox` tells the two apart. `FeedbackSettings.destination` is `.github`, `.inbox`, or nil when the relay doesn't send it.
 
 The relay's `GET /v1/settings` decides the mode. In `pins` mode (the default), the sheet opens on Comment. In `markup` mode it opens on the pen. Either way, any comments go as `review=1` with `pins` JSON (normalized 0…1, rounded to four places), as the web sheet sends them. The image is a PNG, or a JPEG when the PNG would pass about 9.5 MB. `meta` carries version, build, `platform` (`iOS` or `macOS`), osVersion, the device model identifier (e.g. `iPhone18,1` or `Mac16,10`), locale, uptime and `route`.
+
+## Draw and speak
+
+iOS only. `Feedback.triggers = [.screenshot, .pencil]` lets a tester start by drawing on the app.
+
+1. **Start.** An Apple Pencil drag of 10 pt captures the screen and draws over it at full size. The sheet opens on the drawing one second after the Pencil lifts. Pencil taps and holds, and all finger touches, still go to the app. Pencil drags no longer scroll it. Testers can turn this off in Feedback settings.
+2. **Speak.** The microphone button turns on Apple's on-device recognizer (`SpeechAnalyzer`). The audio is neither kept nor sent. Once a tester has turned it on, drawing with the Pencil turns it on again; the first use may download Apple's speech model.
+3. **Match.** Each word has a time, and so does each stroke (`Core/SpeechAndInk.swift`). Strokes close in time and place are one mark. A phrase goes to the mark drawn while it was said, else to one finished up to 4 s before it or started up to 1.5 s after it. A phrase with no mark near it goes to the whole-screen message. While a comment is open, words go into that comment.
+4. **Report.** Each mark with words becomes a numbered region comment. The text under the drawing is read on the device, with redactions painted over first, and added to the comment. The relay and the issue format are unchanged:
+
+   ```
+   1. **p1** (region 5%, 35%, 42% × 8%): This should come before the review. (circled “Lunch, Souvla”)
+   ```
 
 ## Tests
 
@@ -168,6 +182,8 @@ xcrun simctl spawn $SIM log show --last 1m --info --predicate 'subsystem == "com
 | `FEEDBACK_OPEN=1` | Opens the sheet once the first screen is up. |
 | `FEEDBACK_SIMULATE_SCREENSHOT=1` | Opens it through the screenshot trigger instead. `simctl io screenshot` doesn't post the notification. |
 | `FEEDBACK_SAMPLE` | Preloads comments and drawings. `pins` is a point plus a region, with the region's bubble open and the keyboard up; `pins-collapsed` is the same with both bubbles closed; `markup` is a box, a pen stroke and a redaction; `all` is both; `multi` (with `FEEDBACK_SCREENS`) is a pin on the first screenshot and a pin and a box on the third. |
+| `FEEDBACK_SAMPLE=spoken` | A circle and an underline on the Today tab, with words said during each and after both. |
+| `FEEDBACK_ANY_TOUCH=1` | A finger or the pointer starts feedback by drawing, as Apple Pencil does. The simulator has no Pencil. |
 | `FEEDBACK_MODE` | `pins` or `markup`, instead of asking the relay. |
 | `FEEDBACK_STEP=confirm` | Opens on the confirmation step. |
 | `FEEDBACK_MESSAGE` | The whole-screen message. |

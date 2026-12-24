@@ -14,6 +14,8 @@ public struct FeedbackMarkup: Equatable, Sendable {
     public var tool: Tool
     /// The pen's path, or a box's two corners.
     public var points: [CGPoint]
+    /// The mark it belongs to (`SpeechAndInk`), when words may be matched to it.
+    var mark: Int?
 
     public init(tool: Tool, points: [CGPoint]) {
         self.tool = tool
