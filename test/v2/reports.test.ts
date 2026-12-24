@@ -179,6 +179,45 @@ describe("POST /v2/reports", () => {
     expect(slack.text.split("\n")).toEqual([`New report in relayed: #${receipt.number} ${minimalFixture.message}`, "From an anonymous sender", `<https://feedback.artifact.com/v2/reports/${receipt.id}|Report>`]);
   });
 
+  it("sends only to the chosen destination, and retries it with its own configuration", async () => {
+    let fail = true;
+    const router = new FetchRouter()
+      .json("repo", api(`/repos/${REPO}`), repoJson(false), -1)
+      .on("webhook", (url) => url.href === HOOK, () => new Response(null, { status: fail ? 503 : 204 }), -1);
+    const envelope = { ...structuredClone(minimalFixture), id: crypto.randomUUID(), product: "relayed", routing: { destination: "webhook" }, client: { name: "feedback-widget", version: "2", kind: "widget" } };
+    const res = await post(envelope, { Origin: MENAGERIE });
+    expect(res.status).toBe(201);
+    const receipt = await res.json() as { id: string; deliveries: { adapter: string; state: string }[] };
+    // Attempted before the response, as a primary is, though it is second in the product's list.
+    expect(receipt.deliveries).toEqual([{ adapter: "webhook", state: "pending" }]);
+    fail = false;
+    await retryDeliveries(env, Date.now() + RETRY_BASE_MS + 1000);
+    const { results } = await env.DB.prepare("SELECT adapter, position, state, attempts FROM deliveries WHERE report_id = ?1").bind(receipt.id).all();
+    expect(results).toEqual([{ adapter: "webhook", position: 1, state: "delivered", attempts: 2 }]);
+    expect(router.calls.some((c) => c.url.pathname.endsWith("/issues"))).toBe(false);
+  });
+
+  it("refuses a destination the product doesn't list, and stores nothing", async () => {
+    new FetchRouter().json("repo", api(`/repos/${REPO}`), repoJson(false), -1);
+    const envelope = { ...structuredClone(minimalFixture), id: crypto.randomUUID(), product: "relayed", routing: { destination: "discord" }, client: { name: "feedback-widget", version: "2", kind: "widget" } };
+    const res = await post(envelope, { Origin: MENAGERIE });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "invalid_envelope", path: "/routing/destination" });
+    expect(await count("SELECT COUNT(*) AS n FROM reports WHERE id = ?1", envelope.id)).toBe(0);
+  });
+
+  it("lists each product's destinations by adapter name, without their configuration", async () => {
+    new FetchRouter().json("user", api("/user"), { login: "ada" }, -1)
+      .on("repo", (url) => url.href.startsWith("https://api.github.com/repos/"), () => Response.json(repoJson(false)), -1);
+    const res = await SELF.fetch(`${RELAY}/v2/products`, { headers: { Authorization: "token gho_test" } });
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    const { products } = JSON.parse(text) as { products: { product: string; destinations: string[] }[] };
+    expect(products.find((p) => p.product === "relayed")!.destinations).toEqual(["github", "webhook", "slack"]);
+    expect(products.find((p) => p.product === "demo")!.destinations).toEqual(["inbox"]);
+    expect(text).not.toMatch(/SECRET|hooks\.example/);
+  });
+
   it("retries a failed webhook from the cron and leaves it delivered", async () => {
     let fail = true;
     new FetchRouter()

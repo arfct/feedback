@@ -45,6 +45,7 @@
       "additionalProperties": false,
       "properties": {
         "assign": { "type": "boolean", "description": "Send and assign, as assign=1 in version 1." },
+        "destination": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$", "description": "Send only to this one of the product's configured destinations, by adapter name. Absent: all of them." },
         "labels": { "type": "array", "maxItems": 5, "items": { "type": "string", "maxLength": 50 } }
       }
     },

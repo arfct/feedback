@@ -105,8 +105,8 @@ export interface NewReport {
   reporterLogin: string | null;
   /** SHA-256 hex of the status token handed to the reporter. */
   statusTokenHash: string;
-  /** Adapters in order; one pending deliveries row each. */
-  destinations?: string[];
+  /** One pending deliveries row each. `position` is the destination's place in the product's list. */
+  destinations?: { adapter: string; position: number }[];
   /** A number already taken from the counters table (an inbox entry's seq). */
   number?: number;
   now?: number;
@@ -277,7 +277,7 @@ export async function putReport(env: Env, input: NewReport): Promise<PutResult> 
         cols.iteration, cols.sha, cols.route, cols.targetKey, now, input.number ?? null),
       ...input.attachments.map((a, i) => env.DB.prepare("INSERT INTO report_attachments (report_id, id, type, media_type, bytes, sha256, r2_key) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
         .bind(envelope.id, a.id, a.type, a.mediaType, a.bytes.byteLength, a.sha256, keys[i])),
-      ...(input.destinations ?? []).map((adapter, position) => env.DB.prepare("INSERT INTO deliveries (report_id, adapter, position, state, attempts) VALUES (?1, ?2, ?3, 'pending', 0)")
+      ...(input.destinations ?? []).map(({ adapter, position }) => env.DB.prepare("INSERT INTO deliveries (report_id, adapter, position, state, attempts) VALUES (?1, ?2, ?3, 'pending', 0)")
         .bind(envelope.id, adapter, position)),
     ]);
   } catch (e) {
@@ -570,7 +570,7 @@ export async function sweepReportAttachments(env: Env, now = Date.now()): Promis
   const { results } = await env.DB.prepare(
     `SELECT a.report_id, a.id, a.r2_key FROM report_attachments a
        JOIN reports r ON r.id = a.report_id
-       JOIN deliveries d ON d.report_id = a.report_id AND d.position = 0
+       JOIN deliveries d ON d.report_id = a.report_id AND d.position = (SELECT MIN(position) FROM deliveries WHERE report_id = a.report_id)
      WHERE a.r2_key IS NOT NULL AND a.deleted_at IS NULL AND d.state = 'delivered' AND d.adapter != 'inbox' AND r.created_at < ?1
      LIMIT 500`,
   ).bind(cutoff).all<{ report_id: string; id: string; r2_key: string }>();

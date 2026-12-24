@@ -107,6 +107,13 @@ export async function handlePostReport(request: Request, env: Env, ctx: Executio
 
   const sender = await authorizeReport(request, env, product, envelope);
   if (sender instanceof Response) return sender;
+  // A chosen destination must be one the product lists. Each keeps its position in that list,
+  // which is how a delivery finds its configuration again.
+  const chosen = envelope.routing?.destination;
+  const destinations = destinationsFor(env, product)
+    .map((d, position) => ({ adapter: d.adapter, position }))
+    .filter((d) => chosen === undefined || d.adapter === chosen);
+  if (chosen !== undefined && !destinations.length) return invalid("/routing/destination", "This product has no such destination.");
   // A person who can push is not held to the per-address limit; everyone else is.
   if (!(sender.kind === "github" && sender.repo.canPush)) {
     const limit = await limitReports(env, address);
@@ -119,7 +126,6 @@ export async function handlePostReport(request: Request, env: Env, ctx: Executio
   const attachments = await readAttachments(envelope, body.parts);
   if (attachments instanceof Response) return attachments;
 
-  const destinations = destinationsFor(env, product).map((d) => d.adapter);
   const put = await putReport(env, {
     envelope: envelope as unknown as EnvelopeJson,
     owner: ownerOf(env, product.id),
@@ -383,7 +389,7 @@ export async function storeV1(env: Env, input: V1Report, reporterLogin: string |
       attachments,
       reporterLogin,
       statusTokenHash: await sha256Hex(await statusToken(env, envelope.id)),
-      destinations: [adapter],
+      destinations: [{ adapter, position: 0 }],
       ...(existing ? { number: existing.number } : {}),
     });
     return put.report;

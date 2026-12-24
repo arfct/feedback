@@ -29,7 +29,7 @@ export interface Envelope {
   message?: string;
   client: { name: string; version: string; kind: "widget" | "sdk" | "extension" | "system" | "api" | "agent" };
   reporter?: { name?: string; notify?: "none" | "status" | "github" };
-  routing?: { assign?: boolean; labels?: string[] };
+  routing?: { assign?: boolean; destination?: string; labels?: string[] };
   attachments?: EnvelopeAttachment[];
   annotations?: Annotation[];
   context?: Record<string, unknown> & {

@@ -88,10 +88,10 @@ export async function attempt(env: Env, report: StoredReport, row: Pick<Delivery
   return outcome;
 }
 
-/** The primary destination, before the response. */
+/** The first of the report's destinations, before the response. */
 export async function deliverPrimary(env: Env, report: StoredReport): Promise<void> {
   const rows = await listDeliveries(env, report.id);
-  const primary = rows.find((r) => r.position === 0);
+  const primary = rows[0];
   if (primary && primary.state === "pending") await attempt(env, report, primary);
 }
 
@@ -99,8 +99,8 @@ export async function deliverPrimary(env: Env, report: StoredReport): Promise<vo
 export async function deliverSecondaries(env: Env, reportId: string): Promise<void> {
   const report = await getReport(env, reportId);
   if (!report) return;
-  for (const row of await listDeliveries(env, reportId)) {
-    if (row.position > 0 && row.state === "pending" && row.attempts === 0) await attempt(env, report, row);
+  for (const row of (await listDeliveries(env, reportId)).slice(1)) {
+    if (row.state === "pending" && row.attempts === 0) await attempt(env, report, row);
   }
 }
 
