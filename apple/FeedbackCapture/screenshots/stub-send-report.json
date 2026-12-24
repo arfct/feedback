@@ -1,0 +1,73 @@
+{
+  "annotations" : [
+    {
+      "attachment" : "shot-1",
+      "text" : "White text on light blue: the selected note is unreadable.",
+      "x" : 0.22,
+      "y" : 0.33500000000000002
+    },
+    {
+      "attachment" : "shot-1",
+      "h" : 0.10000000000000001,
+      "text" : "The title wraps under the toolbar.",
+      "w" : 0.59999999999999998,
+      "x" : 0.35999999999999999,
+      "y" : 0.20000000000000001
+    }
+  ],
+  "attachments" : [
+    {
+      "bytes" : 139770,
+      "capturedAt" : "2026-12-19T15:36:15Z",
+      "id" : "shot-1",
+      "markup" : "burned",
+      "mediaType" : "image/png",
+      "route" : "All notes",
+      "size" : {
+        "height" : 1280,
+        "scale" : 2,
+        "width" : 2000
+      },
+      "type" : "screenshot"
+    }
+  ],
+  "client" : {
+    "kind" : "system",
+    "name" : "feedback-capture-macos",
+    "version" : "0.1.0"
+  },
+  "context" : {
+    "app" : {
+      "build" : "418",
+      "id" : "com.example.notes",
+      "version" : "2.3.1"
+    },
+    "custom" : {
+      "capture" : "window"
+    },
+    "device" : {
+      "appearance" : "light",
+      "locale" : "en-US",
+      "model" : "Mac17,15",
+      "osVersion" : "27.2.1",
+      "platform" : "macos",
+      "screen" : {
+        "height" : 720,
+        "scale" : 1,
+        "width" : 1280
+      },
+      "timezone" : "America/Los_Angeles"
+    },
+    "surface" : {
+      "appName" : "Notes Example",
+      "bundleId" : "com.example.notes",
+      "kind" : "app",
+      "windowTitle" : "All notes"
+    }
+  },
+  "createdAt" : "2026-12-19T15:36:21Z",
+  "id" : "966a1890-174f-4c8a-9009-a850e8af3bae",
+  "message" : "The sidebar selection is unreadable in dark mode.",
+  "product" : "demo",
+  "schema" : "feedback.report/2"
+}
