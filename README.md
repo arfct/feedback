@@ -94,6 +94,30 @@ The relay scopes notes, captures, and drafts by product and application origin. 
 
 Workspace issues link back to the captured page. Continue the conversation on the linked GitHub issue after publication. The hosted workspace retains original captures and previous iterations in the operator's Cloudflare account. Local workspaces retain them in the local data directory. Issue links reopen those captures through the configured app and relay, so both must be available for playback.
 
+## Local agent
+
+The local relay takes reports from Revision's clients on this computer and gives them to a coding agent. It listens on `127.0.0.1:7384`, keeps its files in `~/.revision` and sends nothing anywhere else. A report waits until an agent asks for it; it never starts one. The [protocol](docs/protocols/local-agent.md) describes every request. macOS only, with Node 22 or later.
+
+```bash
+npm ci
+npm run relay:local                       # start, and leave it running
+npm run relay:local -- add ~/Code/my-app  # register a project
+```
+
+If the port is taken, the relay says by what and stops. Choose another with `npm run relay:local -- start --port 7390`. `npm run relay:local -- --help` lists the other commands: `remove`, `approve` for a browser extension's code, `tokens`, `revoke` and `pending`.
+
+Connect Claude Code, from the project's folder. The path is this checkout's:
+
+```bash
+claude mcp add --transport stdio revision -- node /path/to/revision/local/relay.mjs mcp
+```
+
+Codex and Hermes take the same command in their own config; see [the protocol](docs/protocols/local-agent.md). The MCP server registers the folder it starts in, so `add` is needed only to send a report before an agent has connected. Then ask the agent to wait for the next Revision report.
+
+`REVISION_HOME` moves the relay's folder. `node scripts/local-smoke.mjs` runs the protocol's example against a scratch relay, after `npm run build`.
+
+Checked by hand on December 25, 2026, with Claude Code 2.1.358, a temporary `--mcp-config` file and a scratch relay that held `fixtures/local/report-extension.json`. It was asked to handle the waiting report. It listed, claimed and read the report, looked at the screenshot, corrected the cause in a small sample file, replied, set `fix_proposed` and released the report. Codex and Hermes were not tried.
+
 ## Hosted relay settings
 
 One relay can serve several product repositories. Its operator sets `vars.PRODUCTS` in the deployment's Wrangler config. Each product app adds [one line](#use-it-on-another-site):
@@ -396,6 +420,7 @@ The first returns 204 and the second 403. Extra origins match like origins in `P
 - `src/`: the Cloudflare Worker relay.
 - `client/`: the web widget, bundled into `src/generated/` by `npm run build`.
 - `test/`: Vitest, run in the Workers runtime.
+- `local/`: the local relay for coding agents, in plain Node.
 - `scripts/`: tooling, including `review-local.mjs`, the local review server.
 - `migrations/`: the D1 schema for the inbox.
 - `demos/`: minimal demos; see `demos/README.md`.

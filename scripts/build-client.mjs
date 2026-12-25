@@ -57,3 +57,13 @@ await build({
   platform: "node",
   target: "node22",
 });
+
+// What the local relay (local/) shares with the Worker: the validator, the Markdown and the MCP tools.
+await build({
+  stdin: { contents: ["v2/envelope", "agentformat", "mcp/tools"].map((file) => `export * from "./src/${file}";`).join("\n"), resolveDir: "." },
+  outfile: "src/generated/local.mjs",
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  target: "node22",
+});
