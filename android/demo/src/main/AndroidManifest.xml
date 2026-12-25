@@ -5,6 +5,8 @@
         android:icon="@mipmap/ic_launcher"
         android:label="Revision Demo"
         android:theme="@style/Demo">
+        <meta-data android:name="revision.relay" android:value="${revisionRelay}" />
+        <meta-data android:name="revision.product" android:value="feedback" />
         <activity
             android:name=".MainActivity"
             android:exported="true">

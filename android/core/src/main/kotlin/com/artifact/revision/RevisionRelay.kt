@@ -59,11 +59,15 @@ class UrlConnectionTransport : RevisionTransport {
 /** The relay's HTTP API for one product. Native apps send no `Origin`, which the relay accepts. */
 class RevisionRelay(
     val product: String,
-    val baseUrl: String = DEFAULT_URL,
+    val baseUrl: String,
     private val transport: RevisionTransport = UrlConnectionTransport(),
 ) {
     companion object {
-        const val DEFAULT_URL = "https://feedback.artifact.com"
+        /** [text] when it is a web address; null for anything else, such as an empty manifest value. */
+        fun urlOrNull(text: String?): String? = text?.trim()?.takeIf {
+            val uri = runCatching { URI(it) }.getOrNull()
+            uri?.scheme?.lowercase() in setOf("http", "https") && !uri?.host.isNullOrEmpty()
+        }
 
         /** Maps the relay's `{ error, message }` answers. */
         internal fun error(response: RevisionResponse): RevisionError {

@@ -39,8 +39,8 @@ let log = Logger(subsystem: "com.artifact.revision", category: "Revision")
 /// The feedback sheet's entry point.
 ///
 /// ```swift
-/// Revision.configure(product: "menagerie")   // screenshots open the sheet from now on
-/// Revision.present()                         // from your own button
+/// Revision.configure()   // screenshots open the sheet from now on; the relay is in Info.plist
+/// Revision.present()     // from your own button
 /// ```
 @MainActor
 public enum Revision {
@@ -84,25 +84,27 @@ public enum Revision {
     /// Whether the sheet is open.
     public static var isPresented: Bool { presenter.isPresenting }
 
-    /// Sets the product id the relay files under (a key of its `PRODUCTS`) and
-    /// starts listening for the triggers. Call once at launch.
+    /// Starts listening for the triggers. Call once at launch. The relay's URL comes from
+    /// `RevisionRelay` in the app's Info.plist and the product from `RevisionProduct`; an
+    /// argument overrides either. Without a product, the relay finds the one that lists this
+    /// app's bundle ID in its `surfaces.bundleIds`. Without a relay, feedback stays off.
     public static func configure(
-        product: String,
-        relay: URL = RevisionRelay.defaultURL,
+        product: String? = nil,
+        relay: URL? = nil,
         tokenStore: (any RevisionTokenStore)? = nil
     ) {
+        let config = RevisionConfig.app
+        guard let relay = relay ?? config.relay else {
+            log.error("Feedback is off: set RevisionRelay in Info.plist to the relay's URL, or pass relay to Revision.configure")
+            return
+        }
+        let product = product ?? config.product ?? RevisionRelay.productForThisApp
         configuration = Configuration(
             relay: RevisionRelay(product: product, baseURL: relay),
             tokens: tokenStore ?? KeychainTokenStore(relay: relay)
         )
         startObserving()
         log.info("configured product=\(product, privacy: .public) relay=\(relay.absoluteString, privacy: .public)")
-    }
-
-    /// The one-line setup: the relay finds the product that lists this app's bundle ID
-    /// in its `surfaces.bundleIds`.
-    public static func configure(relay: URL, tokenStore: (any RevisionTokenStore)? = nil) {
-        configure(product: RevisionRelay.productForThisApp, relay: relay, tokenStore: tokenStore)
     }
 
     /// Captures the key window into the report's screenshots and opens the
@@ -223,7 +225,7 @@ extension Revision {
     /// floating button, the GitHub sign-in, and the product and relay.
     public static func presentSettings() {
         guard let configuration else {
-            log.error("Revision.presentSettings() before Revision.configure(product:)")
+            log.error("Revision.presentSettings() without a configured relay")
             return
         }
         RevisionSettingsPresenter.shared.present(config: configuration)

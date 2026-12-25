@@ -64,7 +64,7 @@ object DebugHooks {
         fun flag(name: String) = extra(name)?.lowercase() in setOf("1", "true", "yes")
 
         extra("revision_relay")?.let { relay ->
-            Revision.configure(activity, product = "feedback", relay = relay)
+            Revision.configure(activity, relay = relay)
             Log.i(TAG, "relay=$relay")
         }
         extra("revision_corner")?.toFloatOrNull()?.let { Revision.screenCornerRadius = it }

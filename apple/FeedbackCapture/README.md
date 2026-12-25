@@ -34,7 +34,7 @@ The app is named Revision and builds as `Revision.app`; the folder, project and 
 
 The build is signed ad hoc for running on the Mac that built it. Distribution, notarization and the bundle identifier are open (plan, Open 3 and Open 4); `com.artifact.feedback.capture` is a local placeholder.
 
-The relay is feedback.artifact.com unless Settings names another. A Debug build also reads `REVISION_RELAY` from the environment, for example `http://127.0.0.1:8787` for `npm run dev`.
+The relay is the `REVISION_RELAY` build setting, `http://127.0.0.1:8787` unless you pass another to `xcodebuild`. Settings can name a different one. A Debug build also reads `REVISION_RELAY` from the environment, for example `http://127.0.0.1:8787` for `npm run dev`.
 
 ## Pictures without a person: the demo hook
 

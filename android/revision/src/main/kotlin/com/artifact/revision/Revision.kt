@@ -3,6 +3,7 @@ package com.artifact.revision
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.util.Log
@@ -47,8 +48,8 @@ internal const val TAG = "Revision"
  * The feedback sheet's entry point.
  *
  * ```kotlin
- * Revision.configure(this, product = "menagerie")   // screenshots open the sheet from now on
- * Revision.present()                                // from your own button
+ * Revision.configure(this)   // screenshots open the sheet from now on; the relay is in the manifest
+ * Revision.present()         // from your own button
  * ```
  *
  * Call everything on the main thread.
@@ -103,25 +104,32 @@ object Revision {
     val isButtonShown: Boolean get() = button.shown
 
     /**
-     * Sets the product id the relay files under (a key of its `PRODUCTS`) and
-     * starts following the app's activities for the screenshot trigger. Call
-     * once at launch, from `Application.onCreate`; calling it again replaces
-     * the product and relay. Without a product, the relay finds the one that
-     * lists this app's package name in its `surfaces.packages`.
+     * Starts following the app's activities for the triggers. Call once at launch, from
+     * `Application.onCreate`; calling it again replaces the product and relay. The relay's URL
+     * comes from `revision.relay` in the manifest's `<meta-data>` and the product from
+     * `revision.product`; an argument overrides either. Without a product, the relay finds the
+     * one that lists this app's package name in its `surfaces.packages`. Without a relay,
+     * feedback stays off.
      */
     @JvmStatic
     @JvmOverloads
     fun configure(
         context: Context,
         product: String? = null,
-        relay: String = RevisionRelay.DEFAULT_URL,
+        relay: String? = null,
         tokenStore: RevisionTokenStore? = null,
     ) {
         val app = context.applicationContext as Application
-        configuration = Configuration(app, RevisionRelay(product ?: "app:${app.packageName}", relay), tokenStore ?: KeystoreTokenStore(app, relay))
+        val config = app.packageManager.getApplicationInfo(app.packageName, PackageManager.GET_META_DATA).metaData
+        val url = relay ?: RevisionRelay.urlOrNull(config?.getString("revision.relay")) ?: run {
+            Log.e(TAG, "Feedback is off: set revision.relay in the manifest's <meta-data> to the relay's URL, or pass relay to Revision.configure")
+            return
+        }
+        val name = product ?: config?.getString("revision.product")?.trim()?.ifEmpty { null } ?: "app:${app.packageName}"
+        configuration = Configuration(app, RevisionRelay(name, url), tokenStore ?: KeystoreTokenStore(app, url))
         button.loadPlacement(app)
         tracker.install(app)
-        Log.i(TAG, "configured product=${configuration?.relay?.product} relay=$relay screenshotTrigger=$screenshotTriggerAvailable shakeTrigger=$shakeTriggerAvailable")
+        Log.i(TAG, "configured product=${configuration?.relay?.product} relay=$url screenshotTrigger=$screenshotTriggerAvailable shakeTrigger=$shakeTriggerAvailable")
     }
 
     /**
@@ -175,7 +183,7 @@ object Revision {
     @JvmStatic
     fun presentSettings() {
         val config = configuration ?: run {
-            Log.e(TAG, "Revision.presentSettings() before Revision.configure(context, product)")
+            Log.e(TAG, "Revision.presentSettings() without a configured relay")
             return
         }
         val activity = currentActivity ?: run {

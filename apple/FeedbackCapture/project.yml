@@ -9,6 +9,8 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "6.0"
+    # The relay these builds use. Override it: xcodebuild REVISION_RELAY=https://review.example.com …
+    REVISION_RELAY: http://127.0.0.1:8787
     # Signed for running on this Mac only until distribution is decided (plan, Open 4).
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGN_STYLE: Manual
@@ -61,6 +63,7 @@ targets:
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.developer-tools
         ITSAppUsesNonExemptEncryption: false
+        RevisionRelay: $(REVISION_RELAY)
         NSScreenCaptureUsageDescription: Revision takes a picture of the window, region or screen you choose, only when you ask, to attach to your report.
         # A Debug build may point at the local relay (REVISION_RELAY), plain http on the loopback.
         NSAppTransportSecurity:

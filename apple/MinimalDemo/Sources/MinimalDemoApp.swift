@@ -5,13 +5,11 @@ import SwiftUI
 struct MinimalDemoApp: App {
     init() {
         #if DEBUG
-        // A local `wrangler dev` of the relay, unless REVISION_RELAY says otherwise.
-        let relay = ProcessInfo.processInfo.environment["REVISION_RELAY"].flatMap(URL.init(string:))
-            ?? URL(string: "http://127.0.0.1:8787")!
+        // REVISION_RELAY in the environment overrides Info.plist.
+        Revision.configure(relay: ProcessInfo.processInfo.environment["REVISION_RELAY"].flatMap(URL.init(string:)))
         #else
-        let relay = RevisionRelay.defaultURL
+        Revision.configure()
         #endif
-        Revision.configure(relay: relay)
     }
 
     var body: some Scene {

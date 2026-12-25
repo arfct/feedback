@@ -16,7 +16,7 @@ It's one Gradle build (AGP 9 with its built-in Kotlin) with a wrapper; it needs 
 
    ```kotlin
    // settings.gradle.kts
-   includeBuild("../feedback/android")
+   includeBuild("../revision/android")
    ```
 
    ```kotlin
@@ -30,7 +30,15 @@ It's one Gradle build (AGP 9 with its built-in Kotlin) with a wrapper; it needs 
 
 2. Register the app's product in the relay's `vars.PRODUCTS`, the same as for a website (see the root README). A native app sends no `Origin` header, and the relay accepts that.
 
-3. Configure it at launch, and add a way in:
+3. Name the relay in the manifest, inside `<application>`. There is no default: without one, feedback stays off and the log says so.
+
+   ```xml
+   <meta-data android:name="revision.relay" android:value="https://review.example.com" />
+   ```
+
+   `revision.product` names the product. An app needs it only when the relay can't tell the product from the package name, listed in the product's `surfaces.packages`.
+
+4. Configure it at launch, and add a way in:
 
    ```kotlin
    import com.artifact.revision.Revision
@@ -39,8 +47,8 @@ It's one Gradle build (AGP 9 with its built-in Kotlin) with a wrapper; it needs 
    class MyApp : Application() {
        override fun onCreate() {
            super.onCreate()
-           Revision.configure(this, product = "myapp")   // relay defaults to https://feedback.artifact.com
-           Revision.route = { Router.currentPath }         // optional: shows up in the issue's meta
+           Revision.configure(this)                  // the relay is in the manifest
+           Revision.route = { Router.currentPath }   // optional: shows up in the issue's meta
        }
    }
 
@@ -54,7 +62,7 @@ The library's manifest adds `INTERNET` and `DETECT_SCREEN_CAPTURE`. Both are nor
 
 | | |
 |---|---|
-| `Revision.configure(context, product, relay, tokenStore)` | Call once, from `Application.onCreate`. Without `product`, the relay finds the one that lists this app's package name in `surfaces.packages`. `relay` defaults to `RevisionRelay.DEFAULT_URL` (https://feedback.artifact.com). It registers activity lifecycle callbacks to follow the resumed activity. The GitHub token is kept encrypted with an Android Keystore key, one per relay host, unless you pass your own `RevisionTokenStore`. |
+| `Revision.configure(context, product, relay, tokenStore)` | Call once, from `Application.onCreate`. Only `context` is required: `relay` and `product` override `revision.relay` and `revision.product` in the manifest. With no relay, feedback stays off. Without `product`, the relay finds the one that lists this app's package name in `surfaces.packages`. It registers activity lifecycle callbacks to follow the resumed activity. The GitHub token is kept encrypted with an Android Keystore key, one per relay host, unless you pass your own `RevisionTokenStore`. |
 | `Revision.theme` | The accent that fills comment markers, the Send and Done buttons, the selected tool and the floating button, and the colour of the text and edge on it. Revision lime `#c6ff00` and ink `#0b0d12` by default. `Revision.theme = RevisionTheme(accent = Color(0xFF4F46E5), onAccent = Color.White)` changes both. The pen and the box stay red. |
 | `Revision.triggers` | The ways in the app offers. `setOf(RevisionTrigger.Screenshot, RevisionTrigger.Shake)` by default: a screenshot in the app opens the sheet (Android 14, API 34, and up), and a shake puts the floating feedback button over the app. Set `emptySet()` to open the sheet only from your own UI. Testers can turn either off for themselves in Feedback settings; `Revision.activeTriggers` is what's left. |
 | `Revision.showButton()`, `hideButton()`, `isButtonShown` | The floating feedback button, as a shake shows it. |

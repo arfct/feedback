@@ -301,21 +301,34 @@ iOS and Mac apps share a sign-in when each passes the same Keychain access group
 
 ### Native apps
 
-One line sets up an app whose bundle ID or package name the product lists:
+The app names its relay in its own config, and one line at launch turns feedback on. There is no default relay. On Apple platforms, in Info.plist:
+
+```xml
+<key>RevisionRelay</key>
+<string>https://review.example.com</string>
+```
 
 ```swift
-Revision.configure(relay: URL(string: "https://review.example.com")!)
+Revision.configure()
+```
+
+On Android, in the manifest's `<application>`:
+
+```xml
+<meta-data android:name="revision.relay" android:value="https://review.example.com" />
 ```
 
 ```kotlin
-Revision.configure(this, relay = "https://review.example.com")
+Revision.configure(this)
 ```
+
+The relay lists the app under its product:
 
 ```json
 "web": { "repo": "example-owner/web-app", "surfaces": { "bundleIds": ["com.example.app"], "packages": ["com.example.app"] } }
 ```
 
-When several products list one app, the relay answers 404 and the app passes `product`.
+When several products list one app, the relay answers 404 and the app names its product: `RevisionProduct` in Info.plist or `revision.product` in the manifest.
 
 ### Place the element yourself
 

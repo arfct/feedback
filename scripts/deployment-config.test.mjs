@@ -13,7 +13,8 @@ const templatePath = fileURLToPath(new URL("../wrangler.jsonc", import.meta.url)
 const targetPath = path.join(tmpdir(), "relay-deployment", "wrangler.json");
 
 test("deploy, dev and health share config precedence and retain Wrangler options", () => {
-  assert.deepEqual(selectConfig([], ""), { config: "wrangler.jsonc", forwarded: [] });
+  assert.throws(() => selectConfig([], ""), /Name the deployment/);
+  assert.deepEqual(selectConfig([], "", "wrangler.jsonc"), { config: "wrangler.jsonc", forwarded: [] });
   assert.deepEqual(selectConfig(["--dry-run"], "tenant.json"), { config: "tenant.json", forwarded: ["--dry-run"] });
   for (const option of [["--config", "override.json"], ["--config=override.json"], ["-c", "override.json"]]) {
     assert.deepEqual(selectConfig(["--local", ...option, "--port", "8788"], "tenant.json"), {

@@ -18,13 +18,11 @@ public struct URLSessionTransport: RevisionTransport {
 
 /// The relay's HTTP API for one product. Native apps send no `Origin`, which the relay accepts.
 public struct RevisionRelay: Sendable {
-    public static let defaultURL = URL(string: "https://feedback.artifact.com")!
-
     public let baseURL: URL
     public let product: String
     let transport: any RevisionTransport
 
-    public init(product: String, baseURL: URL = RevisionRelay.defaultURL, transport: any RevisionTransport = URLSessionTransport()) {
+    public init(product: String, baseURL: URL, transport: any RevisionTransport = URLSessionTransport()) {
         self.product = product
         self.baseURL = baseURL
         self.transport = transport

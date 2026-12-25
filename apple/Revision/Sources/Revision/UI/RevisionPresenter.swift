@@ -54,7 +54,7 @@ final class RevisionPresenter {
             return
         }
         guard let config = Revision.configuration else {
-            log.error("Revision.present() before Revision.configure(product:)")
+            log.error("Revision.present() without a configured relay")
             return
         }
         guard let key = WindowCapture.appWindow(), let scene = key.windowScene else {
@@ -81,7 +81,7 @@ final class RevisionPresenter {
             return
         }
         guard let config = Revision.configuration else {
-            log.error("Revision.presentScreenshots() before Revision.configure(product:)")
+            log.error("Revision.presentScreenshots() without a configured relay")
             return
         }
         guard let key = WindowCapture.appWindow(), let scene = key.windowScene else {
@@ -199,7 +199,7 @@ final class RevisionPresenter: NSObject, NSWindowDelegate {
             return
         }
         guard let config = Revision.configuration else {
-            log.error("Revision.present() before Revision.configure(product:)")
+            log.error("Revision.present() without a configured relay")
             return
         }
         guard let key = target ?? Self.windowToCapture() else {
@@ -229,7 +229,7 @@ final class RevisionPresenter: NSObject, NSWindowDelegate {
             return
         }
         guard let config = Revision.configuration else {
-            log.error("Revision.present(image:) before Revision.configure(product:)")
+            log.error("Revision.present(image:) without a configured relay")
             return
         }
         let tray = Revision.tray

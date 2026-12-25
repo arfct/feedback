@@ -217,4 +217,13 @@ class TokenStoreTests {
         assertEquals("com.artifact.revision.token.feedback.artifact.com", TokenScope.name("https://feedback.artifact.com"))
         assertEquals("com.artifact.revision.token.127.0.0.1:5184", TokenScope.name(RELAY_URL))
     }
+
+    @Test
+    fun relayUrlComesFromConfigOrNowhere() {
+        assertEquals("https://review.example.com", RevisionRelay.urlOrNull(" https://review.example.com "))
+        assertEquals("http://127.0.0.1:8787", RevisionRelay.urlOrNull("http://127.0.0.1:8787"))
+        for (text in listOf(null, "", "review.example.com", "ftp://review.example.com", "https://", "\${revisionRelay}")) {
+            assertEquals(null, RevisionRelay.urlOrNull(text), "$text")
+        }
+    }
 }

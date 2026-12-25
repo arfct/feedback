@@ -122,9 +122,9 @@ struct SettingsView: View {
                 }
             }
             Section("Relay") {
-                TextField("Relay", text: $model.relay, prompt: Text("https://feedback.artifact.com"))
+                TextField("Relay", text: $model.relay, prompt: Text(CaptureSettings.builtInRelay.absoluteString))
                     .onSubmit { model.saveRelay() }
-                Text("Leave empty for feedback.artifact.com. Press Return to save.")
+                Text("Leave empty for \(CaptureSettings.builtInRelay.absoluteString). Press Return to save.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }

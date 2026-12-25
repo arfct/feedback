@@ -66,7 +66,7 @@ internal class RevisionPresenter {
             return
         }
         val config = Revision.configuration ?: run {
-            Log.e(TAG, "Revision.present() before Revision.configure(context, product)")
+            Log.e(TAG, "Revision.present() without a configured relay")
             return
         }
         val activity = Revision.currentActivity ?: run {
@@ -111,7 +111,7 @@ internal class RevisionPresenter {
             return
         }
         val config = Revision.configuration ?: run {
-            Log.e(TAG, "Revision.presentScreenshots() before Revision.configure(context, product)")
+            Log.e(TAG, "Revision.presentScreenshots() without a configured relay")
             return
         }
         val activity = Revision.currentActivity ?: run {

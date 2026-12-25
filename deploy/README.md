@@ -65,7 +65,7 @@ jq '{name, routes, workers_dev, preview_urls, durable_objects, migrations, d1_da
 npm run deploy -- --dry-run
 ```
 
-`npm run dev`, `npm run deploy` and `npm run health` all select the explicit `--config` argument first, then `FEEDBACK_CONFIG`, then the checked-in `wrangler.jsonc`. For example, `npm run deploy -- --config "$FEEDBACK_CONFIG" --dry-run` validates the config used for the real deploy. For local emulation, run `npm run dev -- --local --port 8787` and fetch `http://127.0.0.1:8787/v1/health`. To exercise OAuth locally, use a separate app with a local callback and put its matching local secrets in a gitignored `.dev.vars` alongside the selected Wrangler config. The disk server exercises pins and discussion without GitHub credentials. [Local review instructions](../README.md)
+`npm run dev`, `npm run deploy` and `npm run health` select the explicit `--config` argument first, then `FEEDBACK_CONFIG`. With neither, `dev` uses the checked-in `wrangler.jsonc`, which is Artifact's deployment, and `deploy` and `health` stop. For example, `npm run deploy -- --config "$FEEDBACK_CONFIG" --dry-run` validates the config used for the real deploy. For local emulation, run `npm run dev -- --local --port 8787` and fetch `http://127.0.0.1:8787/v1/health`. To exercise OAuth locally, use a separate app with a local callback and put its matching local secrets in a gitignored `.dev.vars` alongside the selected Wrangler config. The disk server exercises pins and discussion without GitHub credentials. [Local review instructions](../README.md)
 
 ## 3. Check domain and Worker ownership
 
@@ -146,7 +146,7 @@ The supplied workflow runs checks on pull requests. For production it requires a
 - Set `FEEDBACK_CONFIG` to a Wrangler config path checked into the deployment checkout.
 - Set `FEEDBACK_DEPLOYMENT_JSON` to the entire **public** manifest. CI generates `.feedback/deployment/wrangler.json` and uses it for both deploy and health. If you also set `FEEDBACK_CONFIG`, that path is the generated output.
 
-With both unset, the workflow uses this repository's checked-in deployment. To deploy from an application repository, add a workflow there that checks out the pinned relay revision into a subdirectory, restores Node from its `.nvmrc`, runs `npm ci` there, and runs steps 2–4 with the application's manifest. The application owner controls the credentials, settings and cloud account.
+With both unset, the workflow names `wrangler.jsonc`, Artifact's deployment. A fork sets one of them. To deploy from an application repository, add a workflow there that checks out the pinned relay revision into a subdirectory, restores Node from its `.nvmrc`, runs `npm ci` there, and runs steps 2–4 with the application's manifest. The application owner controls the credentials, settings and cloud account.
 
 ## Roll back
 

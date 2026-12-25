@@ -57,7 +57,7 @@ The debug build sends to `http://10.0.2.2:8821`, the host as seen from the emula
 uv run android/capture/stub/stub_relay.py --port 8821 --out "$TMPDIR/capture-stub"
 ```
 
-It answers the device flow (approving on the second poll), `/v1/whoami`, `GET /v2/products` (demo with three destinations, menagerie with one, atlas with none listed), `GET /v2/products/resolve` and `POST /v2/reports`, validates the `report` part against `schema/report.v2.schema.json`, refuses a `routing.destination` the product doesn't have, checks that every listed attachment has its part, and writes each request to `--out`. The release build sends to `https://feedback.artifact.com`.
+It answers the device flow (approving on the second poll), `/v1/whoami`, `GET /v2/products` (demo with three destinations, menagerie with one, atlas with none listed), `GET /v2/products/resolve` and `POST /v2/reports`, validates the `report` part against `schema/report.v2.schema.json`, refuses a `routing.destination` the product doesn't have, checks that every listed attachment has its part, and writes each request to `--out`. The release build sends to `http://127.0.0.1:8787` unless Gradle gets `-Prevision.relay=https://review.example.com`.
 
 ## Verification, 2026-12-19
 

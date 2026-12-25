@@ -10,6 +10,8 @@ settings:
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "6.0"
+    # The relay these builds use. Override it: xcodebuild REVISION_RELAY=https://review.example.com …
+    REVISION_RELAY: http://127.0.0.1:8787
 packages:
   Revision:
     path: ../Revision
@@ -55,6 +57,9 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        RevisionRelay: $(REVISION_RELAY)
+        # This repo's own product in the relay's PRODUCTS.
+        RevisionProduct: feedback
         # Revision shows its microphone only when the app has this key.
         NSMicrophoneUsageDescription: Turns what you say into the text of your feedback. The audio stays on this device.
         UILaunchScreen: {}

@@ -21,7 +21,7 @@ struct SheetCloseTests {
         for _ in 0..<screens {
             tray.add(RevisionTray.Shot(image: NSImage(size: NSSize(width: 30, height: 60)), capturedAt: Date(), route: nil))
         }
-        return RevisionSheetModel(tray: tray, select: screens - 1, relay: RevisionRelay(product: "demo"), tokens: NoTokens(), route: nil, insets: NSEdgeInsetsZero, script: nil)
+        return RevisionSheetModel(tray: tray, select: screens - 1, relay: RevisionRelay(product: "demo", baseURL: relayURL), tokens: NoTokens(), route: nil, insets: NSEdgeInsetsZero, script: nil)
     }
 
     @Test func closingKeepsTheScreenshotsTheSheetStillDraws() {

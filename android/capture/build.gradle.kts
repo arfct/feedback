@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val relay: String? = providers.gradleProperty("revision.relay").orNull
+
 android {
     // A local placeholder until the identifier decision (plan, Open 3).
     namespace = "com.artifact.feedback.capture"
@@ -17,13 +19,14 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("String", "RELAY_URL", "\"https://feedback.artifact.com\"")
+        // The relay this build uses. Override it: ./gradlew -Prevision.relay=https://review.example.com
+        buildConfigField("String", "RELAY_URL", "\"${relay ?: "http://127.0.0.1:8787"}\"")
     }
 
     buildTypes {
         debug {
             // The stub relay on the host: android/capture/stub/stub_relay.py --port 8821.
-            buildConfigField("String", "RELAY_URL", "\"http://10.0.2.2:8821\"")
+            buildConfigField("String", "RELAY_URL", "\"${relay ?: "http://10.0.2.2:8821"}\"")
         }
         release {
             isMinifyEnabled = false

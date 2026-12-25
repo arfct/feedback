@@ -25,5 +25,7 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>RevisionRelay</key>
+	<string>$(REVISION_RELAY)</string>
 </dict>
 </plist>

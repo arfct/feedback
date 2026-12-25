@@ -11,6 +11,8 @@ settings:
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "6.0"
+    # The relay these builds use. Override it: xcodebuild REVISION_RELAY=https://review.example.com …
+    REVISION_RELAY: http://127.0.0.1:8787
     CODE_SIGN_STYLE: Automatic
 packages:
   Revision:
@@ -40,6 +42,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        RevisionRelay: $(REVISION_RELAY)
         UILaunchScreen: {}
         # REVISION_RELAY and the default point Debug builds at plain http on the loopback.
         NSAppTransportSecurity:
@@ -64,5 +67,6 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        RevisionRelay: $(REVISION_RELAY)
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

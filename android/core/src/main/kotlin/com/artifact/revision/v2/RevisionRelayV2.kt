@@ -133,7 +133,7 @@ object ProductOrder {
 
 /** The relay's version 2 endpoints that a system client uses. It never sets `Origin`. */
 class RevisionRelayV2(
-    val baseUrl: String = RevisionRelay.DEFAULT_URL,
+    val baseUrl: String,
     private val transport: RevisionTransport = UrlConnectionTransport(),
 ) {
     /**
