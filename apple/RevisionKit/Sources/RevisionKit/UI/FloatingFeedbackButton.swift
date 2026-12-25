@@ -14,6 +14,13 @@ enum FeedbackPreferences {
         set { defaults.set(newValue.rawValue, forKey: prefix + "disabledTriggers") }
     }
 
+    /// The microphone was on when the tester last chose, so drawing with
+    /// Apple Pencil turns it on again.
+    static var listens: Bool {
+        get { defaults.bool(forKey: prefix + "listens") }
+        set { defaults.set(newValue, forKey: prefix + "listens") }
+    }
+
     static var placement: FloatingButtonLayout.Placement {
         get {
             let fallback = FloatingButtonLayout.Placement.default

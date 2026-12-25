@@ -55,6 +55,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        # RevisionKit shows its microphone only when the app has this key.
+        NSMicrophoneUsageDescription: Turns what you say into the text of your feedback. The audio stays on this device.
         UILaunchScreen: {}
         # FEEDBACK_RELAY may point a Debug build at the local relay
         # (npm run review:local), which is plain http on the loopback.

@@ -1,4 +1,8 @@
+#if DEBUG
+@_spi(Debug) import RevisionKit
+#else
 import RevisionKit
+#endif
 import OSLog
 import SwiftUI
 
@@ -13,6 +17,10 @@ struct RevisionDemoApp: App {
         let relay = DebugHooks.relay ?? FeedbackRelay.defaultURL
         #else
         let relay = FeedbackRelay.defaultURL
+        #endif
+        Feedback.triggers = [.screenshot, .shake, .pencil]
+        #if DEBUG
+        if DebugHooks.flag("FEEDBACK_ANY_TOUCH") { Feedback.letAnyTouchDraw() }
         #endif
         // "feedback" is this repo's own product in the relay's PRODUCTS.
         Feedback.configure(product: "feedback", relay: relay)

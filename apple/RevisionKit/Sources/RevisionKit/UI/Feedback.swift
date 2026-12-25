@@ -25,6 +25,13 @@ public struct FeedbackTriggers: OptionSet, Sendable {
     /// collected, a shake opens the menu instead of capturing.
     /// On by default on iOS; macOS has no shake.
     public static let shake = FeedbackTriggers(rawValue: 1 << 1)
+
+    /// The tester draws on any screen with Apple Pencil. The screen is captured
+    /// as the stroke begins and the sheet opens on it with the drawing. Pencil
+    /// taps and holds still reach the app; Pencil drags no longer scroll it.
+    /// Text fields and `PKCanvasView` keep their Pencil input, and
+    /// `Feedback.pencilMayStart` excludes other views. Off by default; iOS only.
+    public static let pencil = FeedbackTriggers(rawValue: 1 << 2)
 }
 
 let log = Logger(subsystem: "com.artifact.revision", category: "RevisionKit")
@@ -55,7 +62,7 @@ public enum Feedback {
     /// only from your own UI. Testers can turn either off for themselves in Feedback settings
     /// (`activeTriggers`). On macOS no trigger fires: open it with `present()`.
     public static var triggers: FeedbackTriggers = [.screenshot, .shake] {
-        didSet { log.info("triggers screenshot=\(triggers.contains(.screenshot), privacy: .public) shake=\(triggers.contains(.shake), privacy: .public)") }
+        didSet { log.info("triggers screenshot=\(triggers.contains(.screenshot), privacy: .public) shake=\(triggers.contains(.shake), privacy: .public) pencil=\(triggers.contains(.pencil), privacy: .public)") }
     }
 
     /// `triggers` less the ones the tester turned off in Feedback settings.
@@ -117,6 +124,7 @@ public enum Feedback {
         observers.append(center.addObserver(forName: UIApplication.userDidTakeScreenshotNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { trigger(.screenshot, reason: "screenshot") }
         })
+        pencil.startObserving()
         #endif
     }
 
@@ -155,6 +163,11 @@ public struct FeedbackShakeScreenshot: @unchecked Sendable {
 
 extension Feedback {
     static let button = FloatingButtonController()
+    static let pencil = PencilStart()
+
+    /// Whether Apple Pencil may start feedback on a view, for apps with a
+    /// drawing surface of their own. nil allows every view.
+    public static var pencilMayStart: (@MainActor (UIView) -> Bool)?
 
     /// Whether the floating feedback button is over the app.
     public static var isButtonShown: Bool { button.shown }
@@ -227,6 +240,10 @@ public struct FeedbackDebugScript: Sendable {
     public var sampleSignIn = false
     /// Goes to the confirmation step and sends.
     public var autoSend = false
+    /// Words "heard" once the sheet is open, in seconds after it opened.
+    public var spoken: [SpokenWord] = []
+    /// Drawings made then, with when each began and ended.
+    public var ink: [(shape: FeedbackMarkup, start: TimeInterval, end: TimeInterval)] = []
     /// Opens on the sent step with this receipt. Nothing is sent.
     public var sentReceipt: FeedbackReceipt?
 
@@ -253,6 +270,9 @@ extension Feedback {
         log.info("simulating a shake")
         trigger(.shake, reason: "simulated shake")
     }
+
+    /// Lets any touch start the `.pencil` trigger. Call before `configure`.
+    public static func letAnyTouchDraw() { pencil.anyTouch = true }
 
     /// Shows the floating button with its menu open.
     public static func openButtonMenu() {

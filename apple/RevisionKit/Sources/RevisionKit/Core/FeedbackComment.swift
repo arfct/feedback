@@ -10,6 +10,12 @@ public struct FeedbackComment: Codable, Equatable, Sendable {
     public var text: String
     /// The 0-based index of the report's screenshot it's placed on; nil means screenshot 0.
     public var image: Int?
+    /// The drawing it was said about; kept on the device.
+    var mark: Int?
+    /// What that drawing covers, such as "circled “Team lunch”"; sent after the text.
+    var subject: String?
+
+    private enum CodingKeys: String, CodingKey { case x, y, w, h, text, image }
 
     public init(x: Double, y: Double, w: Double? = nil, h: Double? = nil, text: String, image: Int? = nil) {
         self.x = x

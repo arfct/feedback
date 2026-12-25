@@ -33,6 +33,15 @@ final class FeedbackSheetModel {
     /// Asks before closing a sheet that has comments or drawings.
     var confirmDiscard = false
     var onClose: () -> Void = {}
+    /// A stroke is under way on the canvas.
+    @ObservationIgnored var drawing = false
+    /// Waiting for the last words and reading the screenshots before the confirmation step.
+    private(set) var preparing = false
+    #if os(iOS)
+    var listener = FeedbackListener()
+    #endif
+    @ObservationIgnored private var settling: Task<Void, Never>?
+
     /// `Feedback.submit`: sends the report itself (a version 2 envelope) instead of
     /// `POST /v1/reports`, and every screenshot goes.
     var submit: Feedback.Submit? {
@@ -119,6 +128,7 @@ final class FeedbackSheetModel {
 
     /// Runs once the sheet is on screen.
     func start() async {
+        startSettling()
         options?.refresh(token: tokens.token())
         if let script { await run(script) }
         if let options {
@@ -182,9 +192,15 @@ final class FeedbackSheetModel {
             step = .sent(receipt)
             return
         }
+        if !script.spoken.isEmpty || !script.ink.isEmpty {
+            let origin = Self.now
+            for ink in script.ink { draft.addInk(ink.shape, start: origin + ink.start, end: origin + ink.end) }
+            draft.hear(script.spoken.map { SpokenWord($0.text, start: origin + $0.start, end: origin + $0.end) })
+            draft.settleSpeech(now: origin, all: true)
+        }
         if script.step == .confirm || script.autoSend {
             if script.autoSend { try? await Task.sleep(for: .seconds(1.5)) }
-            goToConfirm()
+            await prepareConfirm()
         }
         if script.autoSend {
             try? await Task.sleep(for: .seconds(1.5))
@@ -195,10 +211,67 @@ final class FeedbackSheetModel {
     // MARK: Steps
 
     func goToConfirm() {
+        Task { await prepareConfirm() }
+    }
+
+    func prepareConfirm() async {
+        guard !preparing else { return }
+        preparing = true
+        defer { preparing = false }
+        #if os(iOS)
+        await listener.finish()
+        #endif
+        draft.settleSpeech(now: Self.now, all: true)
         guard draft.prepareToSend() else { return }
+        for page in draft.pagesWithMarks where shots.indices.contains(page) {
+            guard let bitmap = shots[page].image.bitmap else { continue }
+            let words = await ScreenText.words(in: bitmap, markup: draft.pages[page].markup)
+            draft.describeMarks(page: page, words: words, aspect: CGFloat(bitmap.height) / CGFloat(max(1, bitmap.width)))
+        }
         error = nil
         withAnimation(.snappy) { step = .confirm }
     }
+
+    // MARK: Speaking
+
+    /// The clock of touches and spoken words: seconds since boot.
+    static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    /// Moves what was said into comments a moment after it is said.
+    private func startSettling() {
+        #if os(iOS)
+        listener.onWords = { [weak self] in self?.draft.hear($0) }
+        settling = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self else { return }
+                if step == .edit, !draft.speech.waiting.isEmpty { draft.settleSpeech(now: Self.now, drawing: drawing) }
+            }
+        }
+        #endif
+    }
+
+    private func stopListening() {
+        settling?.cancel()
+        #if os(iOS)
+        listener.cancel()
+        #endif
+    }
+
+    #if os(iOS)
+    func toggleListening() {
+        FeedbackPreferences.listens = !listener.isOn
+        if listener.isOn { Task { await listener.finish() } } else { listener.start() }
+    }
+
+    /// The words on their way to a comment, or why there are none.
+    var caption: String? {
+        if case .problem(let message) = listener.state { return message }
+        let words = [draft.speech.waiting, listener.unsettled].filter { !$0.isEmpty }.joined(separator: " ")
+        if !words.isEmpty { return words }
+        return listener.state == .starting ? "Starting the microphone…" : listener.state == .listening ? "Listening" : nil
+    }
+    #endif
 
     func backToEdit() {
         withAnimation(.snappy) { step = .edit }
@@ -208,6 +281,7 @@ final class FeedbackSheetModel {
     func close() {
         tray.clear()
         signInTask?.cancel()
+        stopListening()
         onClose()
     }
 
@@ -220,7 +294,9 @@ final class FeedbackSheetModel {
 
     /// "Add another": closes the sheet and keeps the draft with the tray, for the next screen.
     func addAnother() {
+        draft.settleSpeech(now: Self.now, all: true)
         guard draft.collapse() else { return }
+        stopListening()
         tray.draft = draft
         kept = true
         log.info("sheet closed to add another; tray=\(self.tray.count, privacy: .public) comments=\(self.draft.commentCount, privacy: .public)")

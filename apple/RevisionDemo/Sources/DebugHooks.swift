@@ -14,6 +14,8 @@ import SwiftUI
 ///   area's bubble open with the keyboard up), `pins-collapsed`, `markup` (a box, a pen
 ///   stroke and a redaction), `all`, or `multi` (with FEEDBACK_SCREENS: a pin on the
 ///   first screenshot, a pin and a box on the third, the first selected).
+/// - FEEDBACK_SAMPLE=spoken: a circle, an underline and words said with each, on the Today tab.
+/// - FEEDBACK_ANY_TOUCH=1: a finger starts feedback by drawing, as Apple Pencil does.
 /// - FEEDBACK_MODE: pins or markup, overriding the relay's settings.
 /// - FEEDBACK_STEP=confirm: opens on the confirmation step.
 /// - FEEDBACK_MESSAGE: the whole-screen message.
@@ -155,13 +157,29 @@ enum DebugHooks {
     static func script() -> FeedbackDebugScript {
         var script = FeedbackDebugScript()
         let sample = env["FEEDBACK_SAMPLE"] ?? ""
-        if !sample.isEmpty { script.draft = draft(sample) }
+        if sample == "spoken" { speak(&script) } else if !sample.isEmpty { script.draft = draft(sample) }
         script.mode = env["FEEDBACK_MODE"].flatMap(FeedbackReviewMode.init(rawValue:))
         if env["FEEDBACK_STEP"] == "confirm" { script.step = .confirm }
         script.message = env["FEEDBACK_MESSAGE"]
         script.sampleSignIn = flag("FEEDBACK_SAMPLE_SIGNIN")
         script.autoSend = flag("FEEDBACK_AUTOSEND")
         return script
+    }
+
+    /// What a tester drawing and talking on the Today tab leaves behind.
+    static func speak(_ script: inout FeedbackDebugScript) {
+        func say(_ text: String, at start: Double) {
+            script.spoken += text.split(separator: " ").enumerated().map { SpokenWord(String($1), start: start + Double($0) * 0.3, end: start + Double($0) * 0.3 + 0.28) }
+        }
+        let circle = (0...24).map { step -> CGPoint in
+            let angle = Double(step) / 24 * 2 * .pi
+            return CGPoint(x: 0.26 + 0.2 * cos(angle), y: 0.385 + 0.03 * sin(angle))
+        }
+        script.ink.append((FeedbackMarkup(tool: .pen, points: circle), 0, 1.4))
+        say("um this should come before the review.", at: 0.6)
+        script.ink.append((FeedbackMarkup(tool: .pen, points: (0...10).map { CGPoint(x: 0.12 + 0.03 * Double($0), y: 0.46) }), 5, 5.8))
+        say("and this name is wrong.", at: 6)
+        say("overall the list feels slow to open.", at: 14)
     }
 
     static func draft(_ sample: String) -> FeedbackDraft {

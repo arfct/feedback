@@ -125,10 +125,17 @@ struct FeedbackConfirmView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     CommentBadge(number: item.number, size: 22)
                         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
-                    Text(comment.text)
-                        .font(.body)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(comment.text)
+                            .font(.body)
+                        if let subject = comment.subject {
+                            Text(subject.prefix(1).uppercased() + subject.dropFirst())
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.vertical, 10)
                 .padding(.horizontal, 14)

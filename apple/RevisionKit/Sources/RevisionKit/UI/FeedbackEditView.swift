@@ -48,6 +48,7 @@ struct FeedbackEditView: View {
     /// The part of the screen the bars leave free, in window coordinates.
     @State private var free: CGRect?
     @State private var pencilSeen = false
+    @State private var strokeStart: TimeInterval?
     @FocusState private var editing: Bool
 
     static let dragThreshold: CGFloat = 8
@@ -109,9 +110,11 @@ struct FeedbackEditView: View {
                 }
             }
             .offset(y: -lift)
-            if let status = draft.status, draft.focused == nil {
+            if let status = notice, draft.focused == nil {
                 Text(status)
                     .font(.footnote)
+                    .lineLimit(2)
+                    .truncationMode(.head)
                     .padding(.horizontal, 12).padding(.vertical, 6)
                     .background(.regularMaterial, in: Capsule())
                     .frame(width: layout.free.width)
@@ -119,6 +122,15 @@ struct FeedbackEditView: View {
                     .allowsHitTesting(false)
             }
         }
+    }
+
+    /// What the line above the tools says: a limit, or the words being heard.
+    var notice: String? {
+        #if os(iOS)
+        draft.status ?? model.caption
+        #else
+        draft.status
+        #endif
     }
 
     /// Before the first measurement: the window's safe area less a bar at each end.
@@ -197,6 +209,8 @@ struct FeedbackEditView: View {
             case .comment:
                 liveRegion = moved && draft.focused == nil ? rect(a, b) : nil
             case .draw(let tool):
+                if strokeStart == nil { strokeStart = FeedbackSheetModel.now }
+                model.drawing = true
                 guard moved || liveMarkup != nil else { return }
                 if tool == .pen {
                     var shape = liveMarkup ?? FeedbackMarkup(tool: .pen, points: [a])
@@ -213,14 +227,23 @@ struct FeedbackEditView: View {
             case .comment:
                 if moved { model.draft.drag(from: a, to: b) } else { model.draft.tap(x: a.x, y: a.y) }
             case .draw:
-                if let shape = liveMarkup { model.draft.addMarkup(shape) } else { collapse() }
+                collapse()
+                if let shape = liveMarkup {
+                    let now = FeedbackSheetModel.now
+                    model.draft.addInk(shape, start: strokeStart ?? now, end: now)
+                }
             }
-            liveRegion = nil
-            liveMarkup = nil
+            endStroke()
         } onCancelled: {
-            liveRegion = nil
-            liveMarkup = nil
+            endStroke()
         }
+    }
+
+    func endStroke() {
+        liveRegion = nil
+        liveMarkup = nil
+        strokeStart = nil
+        model.drawing = false
     }
 
     func tool(for touch: CanvasTouches.Touch) -> FeedbackDraft.Tool {
@@ -371,6 +394,7 @@ struct FeedbackEditView: View {
                 collapse()
                 model.goToConfirm()
             }
+            .disabled(model.preparing)
             .buttonStyle(.glassProminent)
             .tint(.feedbackAccent)
             .foregroundStyle(Color.feedbackOnAccent)
@@ -386,6 +410,17 @@ struct FeedbackEditView: View {
             Button("Undo", systemImage: "arrow.uturn.backward") { model.draft.undo() }
                 .disabled(!draft.canUndo)
         }
+        #if os(iOS)
+        if FeedbackListener.isOffered {
+            ToolbarSpacer(.fixed, placement: Self.toolsPlacement)
+            ToolbarItem(placement: Self.toolsPlacement) {
+                let on = model.listener.isOn
+                Button { model.toggleListening() } label: { toolGlyph(on ? "microphone.fill" : "microphone", selected: on) }
+                    .accessibilityLabel("Speak while you draw")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        #endif
     }
 
     func toolButton(_ tool: FeedbackDraft.Tool, symbol: String, label: String) -> some View {
@@ -394,20 +429,24 @@ struct FeedbackEditView: View {
             model.draft.select(tool)
             editing = model.draft.focused != nil
         } label: {
-            // A plain image, not a Label: the toolbar drops a Label's background, and the
-            // selected tool is the glyph on an accent disc.
-            Image(systemName: symbol)
-                .foregroundStyle(selected ? Color.feedbackOnAccent : Color.primary)
-                .frame(width: 36, height: 36)
-                .background {
-                    if selected {
-                        Circle().fill(Color.feedbackAccent)
-                            .overlay(Circle().strokeBorder(Color.feedbackOnAccent, lineWidth: 1.5))
-                    }
-                }
+            toolGlyph(symbol, selected: selected)
         }
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// A plain image, not a Label: the toolbar drops a Label's background, and the
+    /// selected tool is the glyph on an accent disc.
+    func toolGlyph(_ symbol: String, selected: Bool) -> some View {
+        Image(systemName: symbol)
+            .foregroundStyle(selected ? Color.feedbackOnAccent : Color.primary)
+            .frame(width: 36, height: 36)
+            .background {
+                if selected {
+                    Circle().fill(Color.feedbackAccent)
+                        .overlay(Circle().strokeBorder(Color.feedbackOnAccent, lineWidth: 1.5))
+                }
+            }
     }
 }
 
