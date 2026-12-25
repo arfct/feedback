@@ -2,7 +2,7 @@
 //
 //   <script async src="https://feedback.example.com/v1/embed.js"></script>
 //
-// It draws a Feedback button and loads the sheet (feedback.js, with its screenshot library)
+// It draws a Feedback button and loads the sheet (feedback.js and its screenshot library)
 // the first time someone asks for it. The relay knows the product from the page's origin;
 // name it with data-product when several products share one, as on localhost.
 //
@@ -24,6 +24,8 @@ const page = /** @type {any} */ (window);
 let loading = null;
 
 function sheet() {
+  // The sheet captures as it opens. Fetch the screenshot library beside it, not after it.
+  if (!loading && local === undefined) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: `${relay}/v1/screenshot.js` }));
   loading ??= import(`${relay}/v1/feedback.js`).then(() => {
     const widget = /** @type {Sheet} */ (document.createElement("feedback-widget"));
     widget.setAttribute("relay", relay);
@@ -52,8 +54,9 @@ function drawButton() {
   const root = host.attachShadow({ mode: "open" });
   // A constructed stylesheet works under a Content-Security-Policy that refuses inline styles.
   const style = new CSSStyleSheet();
+  const side = position === "left" ? "left" : "right";
   style.replaceSync(`
-    button { position: fixed; ${position === "left" ? "left" : "right"}: max(16px, env(safe-area-inset-${position === "left" ? "left" : "right"})); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 2147483000;
+    button { position: fixed; ${side}: max(16px, env(safe-area-inset-${side})); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 2147483000;
       min-height: 44px; padding: 0 18px; border: 1.5px solid var(--revision-on-accent, #0b0d12); border-radius: 22px; cursor: pointer;
       background: var(--revision-accent, #c6ff00); color: var(--revision-on-accent, #0b0d12); font: 600 15px/1 system-ui, -apple-system, sans-serif; }
     button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

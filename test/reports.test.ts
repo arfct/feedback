@@ -168,9 +168,11 @@ describe("settings", () => {
     const res = await SELF.fetch("https://relay.example.test/v1/settings?product=menagerie");
     expect(await res.json()).toEqual({ product: "menagerie", reviewMode: "pins", webReview: true, assignee: "triage-bot", destination: "github", maxScreenshots: 5 });
     expect((await SELF.fetch("https://relay.example.test/v1/settings?product=nope")).status).toBe(404);
-    const env = { ORG_DEFAULTS: JSON.stringify({ "example-owner": { reviewMode: "markup" } }) } as Env;
+    const env = { GITHUB_OAUTH_CLIENT_ID: "client", ORG_DEFAULTS: JSON.stringify({ "example-owner": { reviewMode: "markup" } }) } as Env;
     const product = { id: "web", repo: "Example-Owner/app", origins: [] };
     expect(productSettings(env, product)).toEqual({ reviewMode: "markup", webReview: true, destination: "github" });
+    // A relay with no GitHub OAuth app offers no sign-in.
+    expect(productSettings({ ...env, GITHUB_OAUTH_CLIENT_ID: "" }, product).signIn).toBe(false);
     expect(productSettings(env, { ...product, reviewMode: "pins" })).toEqual({ reviewMode: "pins", webReview: true, destination: "github" });
     expect(productSettings(env, { ...product, repo: "other/app" })).toEqual({ reviewMode: "pins", webReview: true, destination: "github" });
   });

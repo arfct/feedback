@@ -211,7 +211,7 @@ A pin review's record names the attachment URL and the SHA-256 of the uploaded b
 | `POST /v1/auth/confirm`, `POST /v1/auth/exchange` | The person's agreement to an app's sign-in, and the app's exchange of `{ code, verifier }` for its grant. |
 | `POST /v1/auth/signout` | Ends the [shared sign-in](#one-sign-in-for-an-organizations-products) the presented grant belongs to. |
 | `GET /inbox`, `/v1/inbox` | The [inbox](#inbox) page and triage API. |
-| `GET /v1/embed.js`, `GET /v1/feedback.js`, `GET /v1/health` | The one-line script, the web component and deployment health. |
+| `GET /v1/embed.js`, `GET /v1/feedback.js`, `GET /v1/screenshot.js`, `GET /v1/health` | The one-line script, the web component, the screenshot library it loads to capture, and deployment health. |
 | `POST /v2/reports` | Accepts a [version 2 report](#version-2-reports): the envelope in `schema/report.v2.schema.json`, as JSON or as multipart with a `report` part and one part per attachment, named by the attachment's `id`. |
 | `GET /v2/reports?product=&status=&iteration=&since=&cursor=&limit=` | Lists a product's reports, newest first. Push access on the product's repo. |
 | `GET /v2/reports/<id>`, `GET /v2/reports/<id>/attachments/<attachment>` | One report with its envelope, deliveries, thread and attachments, or one attachment's bytes. Push access, or the reporter's status token in `X-Feedback-Status-Token`. |
@@ -261,7 +261,7 @@ A destination with `audience: "developer"` takes only reports from people signed
 ]
 ```
 
-`ORG_DEFAULTS.<owner>.destinations` sets the list for every product of an owner that has none. Set `signIn: false` on a product whose users have no GitHub login: the sheet then leaves the sign-in row out, and developers sign in through `Revision.signIn()`.
+`ORG_DEFAULTS.<owner>.destinations` sets the list for every product of an owner that has none. Set `signIn: false` on a product whose users have no GitHub login: the sheet then leaves the sign-in row out, and developers sign in through `Revision.signIn()`. A relay with no `GITHUB_OAUTH_CLIENT_ID` answers `signIn: false` for every product.
 
 #### Send to an agent's chat
 
@@ -279,7 +279,7 @@ One line adds a Feedback button and the sheet to any page:
 <script async src="https://review.example.com/v1/embed.js"></script>
 ```
 
-The relay knows the product from the page's origin, so the origin has to be in its `PRODUCTS` first. The script is 2 KB; the sheet and its screenshot library load on the first click. Optional attributes:
+The relay knows the product from the page's origin, so the origin has to be in its `PRODUCTS` first. The script is 2 KB; the sheet (33 KB) and its screenshot library (24 KB) load on the first click. Optional attributes:
 
 | Attribute | Effect |
 | --- | --- |
@@ -332,7 +332,7 @@ When several products list one app, the relay answers 404 and the app names its 
 
 ### Place the element yourself
 
-The web sheet's source is `client/feedback.js`, with types in `client/feedback.d.ts`. The relay serves it at `GET /v1/feedback.js`, bundled with `modern-screenshot` and pointed at the relay it was loaded from:
+The web sheet's source is `client/feedback.js`, with types in `client/feedback.d.ts`. The relay serves it at `GET /v1/feedback.js`, pointed at the relay it was loaded from. The sheet imports `modern-screenshot` from `/v1/screenshot.js` when it first captures, so a page that sets `capture` never downloads it:
 
 ```html
 <script type="module" src="https://review.example.com/v1/feedback.js"></script>

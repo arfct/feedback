@@ -3,8 +3,8 @@ import { pageBackground, pageTheme } from "./page-theme.js";
 //
 // The feedback sheet for web pages. Two ways in:
 //
-// - A site with no bundler loads the copy the relay serves, which has
-//   `modern-screenshot` bundled in and points at that relay by default:
+// - A site with no bundler loads the copy the relay serves, which points at
+//   that relay by default and loads /v1/screenshot.js when it first captures:
 //     <script type="module" src="https://feedback.example.com/v1/feedback.js"></script>
 //   One line without the element, and with a button: embed.js beside this file.
 // - An app with a bundler copies this file in unchanged except for paths and
