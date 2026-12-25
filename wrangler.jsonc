@@ -54,6 +54,12 @@
       "exo-space": {
         "repo": "arfct/exo-space",
         "origins": ["https://exospace.fyi", "https://www.exospace.fyi", "http://localhost:*", "http://127.0.0.1:*"]
+      },
+      // Visor for iPhone sends no Origin. arfct/visor is public and a picture of the
+      // board names people's work, so its reports go to a private repo.
+      "visor": {
+        "repo": "arfct/internal",
+        "origins": []
       }
     }
   }
