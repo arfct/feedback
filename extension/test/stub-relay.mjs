@@ -155,15 +155,16 @@ export function startStub({ port = 8811, products = {}, readable = [{ id: "menag
   });
 
   return new Promise((resolve) => {
-    server.listen(port, "127.0.0.1", () =>
+    server.listen(port, "127.0.0.1", () => {
+      ({ port } = /** @type {import("node:net").AddressInfo} */ (server.address()));
       resolve({
         port,
         reports,
         url: `http://127.0.0.1:${port}`,
         failNext: (/** @type {number} */ n) => { failNext = n; },
         close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }),
-      }),
-    );
+      });
+    });
   });
 }
 

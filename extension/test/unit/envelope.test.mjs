@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildEnvelope, MAX_SCREENSHOTS } from "../../src/lib/envelope.js";
+import { addressed, buildEnvelope, MAX_SCREENSHOTS } from "../../src/lib/envelope.js";
 import { productList } from "../../src/lib/products.js";
 import { validator } from "../stub-relay.mjs";
 
@@ -43,6 +43,25 @@ function fixedInputs() {
 
 test("the encoder reproduces fixtures/v2/report-extension.json from fixed inputs", () => {
   assert.deepEqual(buildEnvelope(fixedInputs()), fixture);
+});
+
+test("the encoder reproduces fixtures/local/report-extension.json, as the local relay gets it", () => {
+  const local = JSON.parse(readFileSync(join(here, "../../../fixtures/local/report-extension.json"), "utf8"));
+  const built = buildEnvelope({
+    id: local.id, createdAt: "2026-12-25T18:11:02.300Z", kind: "bug", message: local.message, version: "0.2.0", notify: null,
+    shots: [{ bytes: /** @type {any} */ (undefined), width: 2880, height: 1634, scale: 2, route: "/animals/new", capturedAt: "2026-12-25T18:10:44Z" }],
+    notes: [{ shot: 0, x: 0.81244, y: 0.90312, text: "Still grey after the error clears.", target: fixedInputs().notes[0].target }],
+    context: {
+      app: { sha: "5264906", branch: "main", channel: "dev" },
+      origin: "http://localhost:5173",
+      page: { url: "http://localhost:5173/animals/new", route: "/animals/new", title: "New animal", viewport: { width: 1440, height: 817, scale: 2 } },
+      device: { platform: "web", locale: "en-US", timezone: "America/Los_Angeles", appearance: "light" },
+      console: { entries: [{ at: "2026-12-25T18:10:31Z", level: "error", text: "TypeError: Cannot read properties of undefined (reading 'valid')", source: "form.js:88" }] },
+    },
+  });
+  const report = addressed(built, { relay: "local", product: "menagerie", local: { root: "/Users/ada/Code/menagerie", signal: "port", relay: "b3f1c2d4-0a6e-4c1b-9f57-2d8e4a6b1c90" } });
+  assert.deepEqual(report, local);
+  assert.ok(validate(report), JSON.stringify(validate.errors));
 });
 
 test("the fixture and the encoder's output validate against the schema", () => {

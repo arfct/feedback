@@ -31,6 +31,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .close { min-width: 36px; padding: 0; border: none; font-size: 22px; line-height: 1; }
 .hint { margin: 0; color: var(--fb-muted); font-size: 13px; }
 .tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.tools button { padding-inline: 10px; }
 .tools .sep { width: 1px; align-self: stretch; background: var(--fb-line); margin: 0 2px; }
 textarea { width: 100%; height: 88px; resize: none; font: inherit; color: inherit; background: transparent; border: 1px solid var(--fb-line); border-radius: 8px; padding: 8px 10px; }
 .row { display: flex; gap: 8px; align-items: center; }
@@ -40,7 +41,7 @@ textarea { width: 100%; height: 88px; resize: none; font: inherit; color: inheri
 .note-editor textarea { height: 64px; }
 .note-editor .target { margin: 0; font: 12px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--fb-muted); overflow-wrap: anywhere; }
 .editor-actions { display: flex; gap: 8px; }
-.note-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.note-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; }
 .note-list li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .num { flex: none; display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 12px; border: 1.5px solid var(--fb-note-edge); background: var(--fb-note); color: var(--fb-note-edge); font-weight: 700; font-size: 13px; }
 .num.area { border-radius: 3px; }
@@ -64,14 +65,22 @@ details ul { margin: 6px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
 .toggle { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
 .toggle input { margin: 3px 0 0; }
 .toggle small { display: block; color: var(--fb-muted); font-size: 12px; }
-.sender { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--fb-muted); font-size: 13px; }
-.sender button { font-size: 13px; min-height: 30px; }
+.to { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 12px; border-top: 1px solid var(--fb-line); }
+.to label:not(.toggle) { flex: none; width: 5em; }
+.to select { flex: 1; min-width: 0; }
+.exports button { flex: 1; }
+.sender { display: grid; gap: 8px; color: var(--fb-muted); font-size: 13px; }
+.sender div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sender button { flex: none; font-size: 13px; min-height: 30px; }
 .primary { background: var(--fb-accent); color: var(--fb-accent-fg); border-color: var(--fb-accent); padding: 10px; font-weight: 600; min-height: 44px; }
 .status { margin: 0; font-size: 13px; color: var(--fb-muted); }
 .status.error { color: #d70015; }
 .status:empty { display: none; }
 .done { grid-area: panel; display: flex; flex-direction: column; gap: 12px; padding: 8px 16px 16px; }
 .done p { margin: 0; }
+.results, .result { display: grid; gap: 8px; }
+.result + .result { padding-top: 8px; border-top: 1px solid var(--fb-line); }
+.row:empty, .hint:empty { display: none; }
 .done a { color: inherit; font-weight: 600; text-underline-offset: 2px; }
 .away { pointer-events: auto; margin: 0 auto; width: max-content; max-width: calc(100vw - 32px); display: flex; gap: 8px; align-items: center; padding: 8px 8px 8px 16px; border-radius: 14px; background: var(--fb-bg); box-shadow: 0 6px 24px rgb(0 0 0 / 0.3); border: 1px solid var(--fb-line); }
 .away p { margin: 0; font-size: 14px; }

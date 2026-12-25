@@ -1,9 +1,11 @@
-// Options page: GitHub device-flow sign-in through the relay (POST /v1/auth/device and
-// /v1/auth/device/poll), the sites with recording on, the outbox, and the relay address.
+// Options page: the local relay and pairing, the hosted relay and GitHub device-flow
+// sign-in through it (POST /v1/auth/device and /v1/auth/device/poll), the sites with
+// recording on, and the outbox. The service worker makes the local relay's requests.
 
 import { ext } from "./lib/shim.js";
-import { pending } from "./lib/outbox.js";
-import { DEFAULT_RELAY, account, forget, read, relayOrigin, write } from "./lib/settings.js";
+import { originPattern } from "./lib/net.js";
+import { discard, pending } from "./lib/outbox.js";
+import { account, forget, isLoopback, localPattern, localSettings, read, relayOrigin, write } from "./lib/settings.js";
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
@@ -17,6 +19,20 @@ async function relayPost(path, body) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok && !data.error) throw new Error(`The relay answered ${res.status}.`);
   return data;
+}
+
+/** @param {string} type @param {Record<string, unknown>} [data] */
+async function call(type, data = {}) {
+  const answer = await ext.runtime.sendMessage({ type, ...data });
+  if (!answer?.ok) throw new Error(answer?.error ?? "The extension did not answer.");
+  return answer.value;
+}
+
+/** @param {HTMLElement} parent @param {string} text @param {() => unknown} onClick */
+function button(parent, text, onClick) {
+  const el = Object.assign(document.createElement("button"), { type: "button", textContent: text });
+  el.addEventListener("click", () => void onClick());
+  parent.append(el);
 }
 
 const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
@@ -75,14 +91,66 @@ async function signIn() {
 
 async function signOut() {
   await forget(["token", "login"]);
-  // Product choices and the resolve cache belong to the account that made them.
+  // The product lists belong to the account and relay that made them.
   const all = await ext.storage.local.get(null);
-  await forget(Object.keys(all).filter((k) => k.startsWith("resolve:") || k.startsWith("choice:")));
+  await forget(Object.keys(all).filter((k) => k.startsWith("resolve:")));
   await render();
 }
 
+// ---- the local relay
+
+let pairing = false;
+/** Shows the code and asks for the token every 2 seconds, until it is approved or expires. */
+async function pair() {
+  if (pairing) return;
+  pairing = true;
+  let message = "";
+  try {
+    const code = (await call("local")).code ?? (await call("pair")).code;
+    $("pairing-code").textContent = code;
+    $("pairing-command").textContent = `node local/relay.mjs approve ${code}`;
+    $("pairing").hidden = false;
+    $("local-state").textContent = "Waiting for you to approve this code:";
+    $("pair").hidden = true;
+    let state = "pending";
+    while (state === "pending") {
+      await sleep(2000);
+      ({ state } = await call("pollPairing"));
+    }
+    if (state === "expired") message = "The code expired. Pair again.";
+    if (state === "untrusted") message = "The answer did not come from a relay that can prove itself. Pair again.";
+  } catch (e) {
+    message = /** @type {Error} */ (e).message;
+  } finally {
+    pairing = false;
+    $("pairing").hidden = true;
+  }
+  await renderLocal();
+  if (message) $("local-state").textContent = message;
+}
+
+/** Asks Chrome for the relay's address and port, and nothing wider. @param {number} port */
+const allowPort = (port) => ext.permissions.request({ origins: [localPattern(port)] });
+
+async function renderLocal() {
+  const { port } = await localSettings();
+  /** @type {HTMLInputElement} */ ($("port")).value = String(port);
+  const { state, text, code } = await call("local");
+  $("local-state").textContent = text;
+  $("local-on").hidden = state !== "off";
+  $("local-off").hidden = state === "off";
+  $("local-check").hidden = state !== "down";
+  $("pair").hidden = pairing || !["unpaired", "untrusted"].includes(state);
+  $("unpair").hidden = state !== "ready" && state !== "untrusted";
+  if (code && state !== "off") void pair();
+}
+
+// ---- the page
+
 async function render() {
-  const { token, login } = await account();
+  const [relay, { token, login }] = await Promise.all([relayOrigin(), account()]);
+  /** @type {HTMLInputElement} */ ($("relay")).value = relay ?? "";
+  $("account").hidden = !relay;
   $("account-state").textContent = token ? (login ? `Signed in as ${login}.` : "Signed in.") : "Not signed in.";
   $("sign-in").hidden = Boolean(token);
   $("sign-out").hidden = !token;
@@ -93,45 +161,76 @@ async function render() {
   const sites = Array.isArray(recording) ? recording : [];
   if (!sites.length) list.append(Object.assign(document.createElement("li"), { textContent: "None." }));
   for (const origin of sites) {
-    const item = document.createElement("li");
-    item.textContent = origin;
-    const stop = Object.assign(document.createElement("button"), { type: "button", textContent: "Stop" });
-    stop.addEventListener("click", async () => {
-      await ext.runtime.sendMessage({ type: "stopRecording", origin });
-      await render();
-    });
-    item.append(stop);
+    const item = Object.assign(document.createElement("li"), { textContent: origin });
+    button(item, "Stop", () => call("stopRecording", { origin }));
     list.append(item);
   }
 
-  const box = Object.values(await pending());
-  $("outbox-state").textContent = box.length ? `${box.length} report${box.length === 1 ? "" : "s"} not sent yet. The last error: ${box[0].lastError ?? "none yet"}.` : "Nothing waiting.";
+  const box = Object.entries(await pending());
+  const waiting = $("outbox-list");
+  waiting.replaceChildren();
+  if (!box.length) waiting.append(Object.assign(document.createElement("li"), { textContent: "None." }));
+  for (const [id, { envelope, to }] of box) {
+    const sends = Object.entries(to).filter(([, target]) => target.state !== "sent")
+      .map(([where, target]) => `${target.product} ${where === "local" ? "on this computer" : "on the hosted relay"}: ${target.error ?? "not tried yet."}`);
+    const item = Object.assign(document.createElement("li"), { textContent: `${envelope.message ?? "A report with no message"} (${sends.join(" ")})` });
+    button(item, "Discard", () => discard(id));
+    waiting.append(item);
+  }
   $("retry").hidden = box.length === 0;
-
-  /** @type {HTMLInputElement} */ ($("relay")).value = await relayOrigin();
-  $("relay-hint").textContent = `Default ${DEFAULT_RELAY}. Another address needs its host permission, which Chrome asks for when you save.`;
 }
 
 $("sign-in").addEventListener("click", () => void signIn());
 $("sign-out").addEventListener("click", () => void signOut());
-$("retry").addEventListener("click", async () => {
-  await ext.runtime.sendMessage({ type: "retry" });
-  await render();
+$("retry").addEventListener("click", () => void call("retry"));
+$("pair").addEventListener("click", () => void pair());
+$("local-check").addEventListener("click", () => void renderLocal());
+$("unpair").addEventListener("click", async () => { await call("unpair"); await renderLocal(); });
+$("local-off").addEventListener("click", async () => {
+  const { port } = await localSettings();
+  await write({ localOn: false });
+  await ext.permissions.remove({ origins: [localPattern(port)] }).catch(() => false);
+  await renderLocal();
+});
+$("local-on").addEventListener("click", async () => {
+  // Chrome asks only during the click, so the port comes from the form, not from storage.
+  const port = Number(/** @type {HTMLInputElement} */ ($("port")).value);
+  if (await allowPort(port)) await write({ localOn: true, localPort: port });
+  await renderLocal();
+});
+$("port-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const port = Number(/** @type {HTMLInputElement} */ ($("port")).value);
+  if ($("local-on").hidden && !(await allowPort(port))) return;
+  await write({ localPort: port });
+  await renderLocal();
 });
 $("relay-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const value = /** @type {HTMLInputElement} */ ($("relay")).value.trim().replace(/\/+$/, "");
-  const url = new URL(value);
-  if (url.origin !== new URL(DEFAULT_RELAY).origin) {
-    const granted = await ext.permissions.request({ origins: [`${url.protocol}//${url.hostname}/*`] });
-    if (!granted) {
-      $("relay-hint").textContent = "Chrome did not allow that address.";
+  const hint = $("relay-hint");
+  hint.textContent = "";
+  const value = /** @type {HTMLInputElement} */ ($("relay")).value.trim();
+  const origin = value ? new URL(value).origin : "";
+  if (origin) {
+    if (!origin.startsWith("https://") && !isLoopback(origin)) {
+      hint.textContent = "The address must start with https://.";
+      return;
+    }
+    if (!(await ext.permissions.request({ origins: [originPattern(origin)] }))) {
+      hint.textContent = "Chrome did not allow that address.";
+      return;
+    }
+    // A GitHub token must never go to a local relay, on any port.
+    if (isLoopback(origin) && await fetch(`${origin}/.well-known/revision-local`).then((res) => res.ok, () => false)) {
+      hint.textContent = "That is a local relay. Turn it on above instead.";
       return;
     }
   }
-  await write({ relay: url.origin });
-  await forget(["token", "login"]);
-  await render();
+  if (origin === ((await relayOrigin()) ?? "")) return;
+  await write({ relay: origin });
+  // The sign-in belongs to the relay it was made through.
+  await signOut();
 });
-ext.storage.onChanged.addListener(() => void render());
+ext.storage.onChanged.addListener((_changes, area) => { if (area === "local") void render(); });
 void render();
+void renderLocal();

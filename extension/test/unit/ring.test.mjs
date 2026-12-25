@@ -68,5 +68,5 @@ test("origins", () => {
   assert.equal(originOf("https://menagerie.fyi/animals/new?x=1"), "https://menagerie.fyi");
   assert.equal(originOf("chrome://extensions"), null);
   assert.equal(originOf("file:///tmp/a.html"), null);
-  assert.equal(originPattern("http://127.0.0.1:8812"), "http://127.0.0.1/*");
+  assert.equal(originPattern("http://127.0.0.1:8812"), "http://127.0.0.1:8812/*");
 });

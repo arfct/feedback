@@ -8,38 +8,23 @@
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ARTIFACTS, EXTENSION, PAGES, setUp } from "./harness.mjs";
+import { ARTIFACTS, EXTENSION, OVERLAY, PAGES, RECORDED, inOverlay, setUp } from "./harness.mjs";
 import { validator } from "../stub-relay.mjs";
 
 /** @type {Awaited<ReturnType<typeof setUp>>} */
 let env;
 const validate = validator();
-const OVERLAY = "revision-overlay";
 
 before(async () => {
-  mkdirSync(ARTIFACTS, { recursive: true });
   env = await setUp({ signedIn: false });
 });
 after(async () => {
   await env?.tearDown();
 });
 
-/** Clicks the extension's toolbar action for a page, as a person would. @param {import("playwright").Page} page */
-async function invoke(page) {
-  const browser = /** @type {import("playwright").Browser} */ (env.context.browser());
-  const cdp = await browser.newBrowserCDPSession();
-  const { targetInfos } = await cdp.send("Target.getTargets", { filter: [{ type: "tab" }] });
-  const tab = targetInfos.find((t) => t.url === page.url());
-  assert.ok(tab, "the page's tab target");
-  await page.bringToFront();
-  await cdp.send(/** @type {any} */ ("Extensions.triggerAction"), { id: env.extensionId, targetId: tab.targetId });
-  await cdp.detach();
-}
-
-/** @param {import("playwright").Page} page @param {string} selector */
-const inOverlay = (page, selector) => page.locator(`${OVERLAY} ${selector}`);
+const invoke = (/** @type {import("playwright").Page} */ page) => env.invoke(page);
 
 /** The page rectangle of an element's text (not its box), in CSS pixels. @param {import("playwright").Page} page @param {string} selector */
 function textRect(page, selector) {
@@ -115,12 +100,12 @@ test("places a pin on a button, sends, and the relay receives a valid report", a
   await inOverlay(page, "#fb-kind").selectOption("bug");
   await inOverlay(page, "#fb-message").fill("The Save button stays disabled after I fix the name field.");
   await page.mouse.move(5, 5);
-  await page.screenshot({ path: join(ARTIFACTS, "overlay-pin.png") });
+  await page.screenshot({ path: join(ARTIFACTS, "overlay.png") });
 
   await inOverlay(page, '[data-action="send"]').click();
   await inOverlay(page, ".done-text").filter({ hasText: "Sent" }).waitFor({ timeout: 15_000 });
   assert.equal(await inOverlay(page, ".done-link").innerText(), "Open the issue");
-  await page.screenshot({ path: join(ARTIFACTS, "overlay-sent.png") });
+  await page.screenshot({ path: join(ARTIFACTS, "sent.png") });
 
   assert.equal(env.stub.reports.length, 1);
   const { envelope, parts, valid, errors, headers } = env.stub.reports[0];
@@ -196,21 +181,23 @@ test("a failed send is kept and retried with the same id", async () => {
 
 test("an origin with no product opens a picker and remembers the choice", async () => {
   const page = await env.context.newPage();
-  // Another origin for the same pages: localhost instead of 127.0.0.1.
-  const url = `${PAGES.replace("127.0.0.1", "localhost")}/table.html`;
+  // Another origin for the same pages.
+  const url = `${PAGES.replace("localhost", "other.localhost")}/table.html`;
   await page.goto(url);
+  // Without this, the product the last report went to is preselected.
+  await env.worker.evaluate(() => chrome.storage.local.remove("choice:last"));
   await invoke(page);
   const picker = inOverlay(page, "#fb-product");
   await picker.waitFor();
-  assert.deepEqual(await picker.locator("option").allInnerTexts(), ["Product…", "Menagerie", "Difference Engine"]);
+  assert.deepEqual(await picker.locator("option").allInnerTexts(), ["Choose…", "Menagerie", "Difference Engine", "Nowhere, only copy or save"]);
   assert.ok(await inOverlay(page, '[data-action="send"]').isDisabled());
-  await picker.selectOption("difference-engine");
+  await picker.selectOption("hosted:difference-engine");
   await inOverlay(page, "#fb-message").fill("Years are right-aligned.");
   await inOverlay(page, '[data-action="close"]').first().click();
   await page.waitForFunction((tag) => !document.querySelector(tag), OVERLAY);
   await invoke(page);
   await inOverlay(page, "#fb-product").waitFor();
-  assert.equal(await inOverlay(page, "#fb-product").inputValue(), "difference-engine");
+  assert.equal(await inOverlay(page, "#fb-product").inputValue(), "hosted:difference-engine");
   await inOverlay(page, "#fb-message").fill("Years are right-aligned.");
   await inOverlay(page, '[data-action="send"]').click();
   await inOverlay(page, ".done-text").filter({ hasText: "Sent" }).waitFor({ timeout: 15_000 });
@@ -250,4 +237,23 @@ test("the recorder keeps bounded console and request lines inside the page", asy
   assert.deepEqual(lines, [["POST", "/api/validate", 422], ["GET", "/missing", 404]]);
   assert.ok(!JSON.stringify(snapshot).includes("secret body"));
   await page.close();
+});
+
+test("recording is registered for one origin and port, and stops", async () => {
+  const options = await env.context.newPage();
+  await options.goto(`chrome-extension://${env.extensionId}/src/options.html`);
+  const send = (/** @type {object} */ message) => options.evaluate((m) => chrome.runtime.sendMessage(m), message);
+  assert.deepEqual((await send({ type: "startRecording", origin: RECORDED })).value, { ok: true });
+  const page = await env.context.newPage();
+  await page.goto(`${RECORDED}/form.html`);
+  await invoke(page);
+  await inOverlay(page, "#fb-product").waitFor();
+  await inOverlay(page, "#fb-product").selectOption("hosted:menagerie");
+  await inOverlay(page, '[data-action="send"]').click();
+  await inOverlay(page, ".done-text").filter({ hasText: "Sent" }).waitFor();
+  assert.match(env.stub.reports.at(-1)?.envelope.context.console.entries[0].text, /Cannot read properties/);
+  await send({ type: "stopRecording", origin: RECORDED });
+  assert.deepEqual(await env.worker.evaluate(() => chrome.scripting.getRegisteredContentScripts()), []);
+  await page.close();
+  await options.close();
 });

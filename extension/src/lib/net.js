@@ -35,9 +35,7 @@ export function originOf(url) {
   }
 }
 
-/** The match pattern that covers one origin, for permissions and content-script registration. @param {string} origin */
+/** The match pattern that covers one origin and its port, for permissions and content-script registration. @param {string} origin */
 export function originPattern(origin) {
-  const { protocol, hostname } = new URL(origin);
-  // Match patterns cannot name a port; the host pattern covers every port of that host.
-  return `${protocol}//${hostname}/*`;
+  return new URL(origin).origin + "/*";
 }

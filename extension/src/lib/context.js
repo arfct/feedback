@@ -58,6 +58,26 @@ export function declaredApp(doc) {
   return { app: Object.keys(app).length ? app : undefined, custom: Object.keys(custom).length ? custom : undefined };
 }
 
+/**
+ * What the page says about where its reports go: `<meta name="revision:product">` and
+ * embed scripts. These are hints. Any page can write them.
+ * @param {Document} doc
+ * @returns {import("./detect.js").Hints}
+ */
+export function pageHints(doc) {
+  const product = doc.querySelector('meta[name="revision:product"]')?.getAttribute("content") ?? undefined;
+  const embeds = Array.from(doc.querySelectorAll("script[src]"), (el) => {
+    const script = /** @type {HTMLScriptElement} */ (el);
+    try {
+      const { origin, pathname } = new URL(script.src);
+      return pathname.endsWith("/v1/embed.js") ? { relay: origin, product: script.dataset.product } : null;
+    } catch {
+      return null;
+    }
+  }).filter((embed) => embed !== null);
+  return { product, embeds };
+}
+
 /** Everything the overlay sends about the page and the browser, read at capture time. @param {Window & typeof globalThis} win */
 export function collectContext(win) {
   const { location, document: doc, navigator: nav, performance: perf } = win;

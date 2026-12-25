@@ -1,18 +1,24 @@
 // Service worker. Opens the overlay on a user gesture (toolbar button, context menu,
 // Alt+Shift+F), captures the visible tab, answers the overlay, builds the envelope and
-// sends it, and retries reports that did not arrive.
+// sends it, and retries reports that did not arrive. It also makes every request to the
+// local relay, and passes captures and page context between this browser and the Mac app.
 
 import { ext } from "./lib/shim.js";
+import { detect, projectList } from "./lib/detect.js";
 import { buildEnvelope, MAX_SCREENSHOTS } from "./lib/envelope.js";
-import { dataUrlToBlob, flush, sendReport, sha256Hex } from "./lib/outbox.js";
+import { answerContext, connect, contextRequest, currentPairing, explain, pollPairing, requestCapture, startPairing, unpair } from "./lib/local.js";
+import { dataUrlToBlob, deliver, flush, queue, sha256Hex } from "./lib/outbox.js";
 import { originOf, originPattern } from "./lib/net.js";
-import { RelayError, productsFor, rememberChoice } from "./lib/products.js";
+import { RelayError, productsFor } from "./lib/products.js";
 import { account, read, relayOrigin, write } from "./lib/settings.js";
 
 const MENU_ID = "send-feedback";
 const COMMAND = "send-feedback";
 const VERSION = ext.runtime.getManifest().version;
 const RETRY_DELAYS_MIN = [0.5, 2, 10, 30];
+
+// Storage holds the relays' tokens. Scripts in pages, the overlay included, can't read it.
+void ext.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 
 ext.runtime.onInstalled.addListener(() => {
   ext.contextMenus.create({ id: MENU_ID, title: "Send feedback on this page", contexts: ["page", "selection", "link", "image", "frame"] }, () => void ext.runtime.lastError);
@@ -29,18 +35,14 @@ ext.commands.onCommand.addListener((command, tab) => { if (command === COMMAND &
 // every invocation. The step lives in session storage, which outlives the worker.
 const RETRY_ALARM = "outbox-retry";
 let flushing = false;
-async function retrySoon() {
+async function retrySoon(options = {}) {
   if (flushing) return;
   flushing = true;
   try {
-    const results = await flush().catch(() => ({}));
-    const left = Object.values(results).filter((state) => state === "queued").length;
-    if (left === 0) {
-      await ext.alarms.clear(RETRY_ALARM);
-      await ext.storage.session.set({ retryStep: 0 });
-      return;
-    }
-    await scheduleRetry();
+    // A failure here says nothing about the reports, so they count as waiting.
+    if (await flush(options).catch(() => 1)) return await scheduleRetry();
+    await ext.alarms.clear(RETRY_ALARM);
+    await ext.storage.session.set({ retryStep: 0 });
   } finally {
     flushing = false;
   }
@@ -81,56 +83,127 @@ async function capture(windowId) {
 }
 
 /**
- * Opens the overlay on a tab, or closes it when it is already open.
+ * One click. It answers the Mac app when that waits for this page's address. Otherwise it
+ * opens the overlay, or closes it when it is open, or hands the page to the Mac app when
+ * Chrome keeps extensions out of it.
  * @param {chrome.tabs.Tab} tab
  */
 async function invoke(tab) {
-  void retrySoon();
   if (tab.id === undefined) return;
   const origin = originOf(tab.url);
-  if (!origin) {
-    await badge(tab.id, "This page can't be reported on: only http and https pages.");
-    return;
-  }
-  const state = await overlayOpen(tab.id);
+  const relay = await connect();
+  const wanted = relay.state === "ready" ? await contextRequest(relay).catch(() => null) : null;
+  if (wanted) await sendContext(relay, wanted, tab, origin);
+  else if (!origin || !(await toggleOverlay(tab))) await handOver(relay, tab);
+  void retrySoon();
+}
+
+/** Returns false on a page that Chrome keeps extensions out of. @param {chrome.tabs.Tab} tab */
+async function toggleOverlay(tab) {
+  const id = /** @type {number} */ (tab.id);
+  const state = await overlayOpen(id);
   if (state === "open") {
-    await ext.tabs.sendMessage(tab.id, { type: "close" });
-    return;
+    await ext.tabs.sendMessage(id, { type: "close" });
+    return true;
   }
   // The screenshot is taken before the overlay is injected, so it never shows the overlay.
   let shot;
   try {
     shot = await capture(tab.windowId);
   } catch (e) {
-    await badge(tab.id, "Chrome refused the screenshot: " + /** @type {Error} */ (e).message);
-    return;
+    await tell(id, "Chrome refused the screenshot", /** @type {Error} */ (e).message);
+    return true;
   }
-  await ext.action.setBadgeText({ tabId: tab.id, text: "" });
-  await ext.action.setTitle({ tabId: tab.id, title: "" });
-  if (state === "absent") {
-    await ext.scripting.executeScript({ target: { tabId: tab.id }, files: ["build/overlay.js"] });
-  }
+  if (state === "absent" && !(await inject(id))) return false;
+  await badge(id, "", "");
   const { debugOpenShadow } = await read("debugOpenShadow");
-  await ext.tabs.sendMessage(tab.id, { type: "open", shot, capturedAt: new Date().toISOString(), openShadow: debugOpenShadow === true });
+  await ext.tabs.sendMessage(id, { type: "open", shot, capturedAt: new Date().toISOString(), openShadow: debugOpenShadow === true });
+  return true;
 }
 
-/** @param {number} tabId @param {string} message */
-async function badge(tabId, message) {
-  await ext.action.setBadgeText({ tabId, text: "!" });
-  await ext.action.setTitle({ tabId, title: message });
+/** Loads the overlay's script. False where Chrome refuses it, such as the Web Store. @param {number} tabId */
+function inject(tabId) {
+  return ext.scripting.executeScript({ target: { tabId }, files: ["build/overlay.js"] }).then(() => true, () => false);
 }
 
-/** The overlay's view of the account, the product choice and recording for an origin. @param {string} origin */
-async function stateFor(origin) {
-  const { token, login } = await account();
-  const recording = await recordingOn(origin);
-  if (!token) return { signedIn: false, login: null, products: null, recording };
+/** @param {number} tabId @param {string} text @param {string} title */
+async function badge(tabId, text, title) {
+  await ext.action.setBadgeText({ tabId, text });
+  await ext.action.setTitle({ tabId, title });
+}
+
+/** Says something on the toolbar button, and in a popup under it where Chrome can open one. @param {number} tabId @param {string} title @param {string} text */
+async function tell(tabId, title, text) {
+  await badge(tabId, "!", `${title}. ${text}`);
   try {
-    return { signedIn: true, login, products: await productsFor(origin), recording };
+    await ext.action.setPopup({ tabId, popup: "src/notice.html?" + new URLSearchParams({ title, text }) });
+    await ext.action.openPopup();
+  } catch { /* Chrome before 127: the badge and title stay. */ }
+  // The next click must reach onClicked again.
+  await ext.action.setPopup({ tabId, popup: "" });
+}
+
+// ---- the Mac app
+
+const REFUSED = "Chrome doesn't let extensions capture this page. Revision for Mac can.";
+
+/** @param {import("./lib/local.js").LocalRelay} relay @param {chrome.tabs.Tab} tab */
+async function handOver(relay, tab) {
+  const id = /** @type {number} */ (tab.id);
+  if (relay.state !== "ready") return tell(id, "This page can't be captured here", `${REFUSED} ${explain(relay)}`);
+  if (!relay.capabilities?.includes("handoff")) return tell(id, "This page can't be captured here", `${REFUSED} Your local relay can't pass the page to it.`);
+  try {
+    await requestCapture(relay, tab);
+    await badge(id, "", "Revision for Mac is capturing this window");
   } catch (e) {
-    if (e instanceof RelayError && e.status === 401) return { signedIn: false, login: null, products: null, recording, error: "Your sign-in has expired. Sign in again." };
-    return { signedIn: true, login, products: null, recording, error: /** @type {Error} */ (e).message };
+    const { code, message } = /** @type {any} */ (e);
+    if (code === "no_consumer") await tell(id, "Revision for Mac isn't running", `${REFUSED} Open it, then click again.`);
+    else await tell(id, "This page can't be captured here", message);
   }
+}
+
+/** Gives the Mac app this page's address and the elements under its pins. @param {import("./lib/local.js").LocalRelay} relay @param {any} wanted @param {chrome.tabs.Tab} tab @param {string | null} origin */
+async function sendContext(relay, wanted, tab, origin) {
+  const id = /** @type {number} */ (tab.id);
+  if (!origin || !((await overlayOpen(id)) !== "absent" || (await inject(id)))) {
+    return tell(id, "Revision for Mac is waiting for a page", "Chrome doesn't let extensions read this one. Type its address in Revision for Mac.");
+  }
+  try {
+    const page = await ext.tabs.sendMessage(id, { type: "context", points: wanted.points ?? [] });
+    const projects = await localProjects(relay, origin);
+    const products = projects.filter((p) => p.signals.length).map((p) => ({ product: p.product, relay: "local", evidence: p.signals }));
+    await answerContext(relay, wanted.id, { ...page, products });
+    await badge(id, "✓", "Sent this page's address to Revision for Mac");
+    setTimeout(() => void badge(id, "", "").catch(() => {}), 4000);
+  } catch (e) {
+    await tell(id, "Revision for Mac did not get this page", /** @type {Error} */ (e).message);
+  }
+}
+
+// ---- where a report can go
+
+/** @param {import("./lib/local.js").LocalRelay} relay @param {string} origin */
+async function localProjects(relay, origin) {
+  const [resolved, registered] = await Promise.all([relay.call(`/v2/products/resolve?origin=${encodeURIComponent(origin)}`), relay.call("/local/v1/projects")]);
+  return projectList(resolved.products ?? [], registered.projects ?? []);
+}
+
+/** The overlay's view of both relays, the choice and recording for an origin. @param {string} origin @param {import("./lib/detect.js").Hints} hints */
+async function stateFor(origin, hints) {
+  const [localRelay, relay, person, recording, stored] = await Promise.all([connect(), relayOrigin(), account(), recordingOn(origin), read([`choice:${origin}`, "choice:last"])]);
+  /** @type {{ state: string, text: string, error?: string }} */
+  const local = { state: localRelay.state, text: explain(localRelay) };
+  /** @type {{ relay: string | null, signedIn: boolean, login: string | null, error?: string }} */
+  const hosted = { relay, signedIn: Boolean(relay && person.token), login: person.login };
+  const [projects, products] = await Promise.all([
+    localRelay.state === "ready" ? localProjects(localRelay, origin).catch((e) => { local.error = e.message; }) : undefined,
+    hosted.signedIn ? productsFor(origin).catch((e) => {
+      if (e instanceof RelayError && e.status === 401) Object.assign(hosted, { signedIn: false, error: "Your sign-in has expired. Sign in again." });
+      else hosted.error = e.message;
+    }) : undefined,
+  ]);
+  const found = detect({ projects: projects || [], ...products, relay, hints, remembered: stored[`choice:${origin}`], last: stored["choice:last"] });
+  return { ...found, local, hosted, recording };
 }
 
 /** @param {string} origin */
@@ -172,10 +245,8 @@ async function stopRecording(origin) {
   const { recording } = await read("recording");
   const list = (Array.isArray(recording) ? recording : []).filter((o) => o !== origin);
   await write({ recording: list });
-  // Keep the permission if another recorded origin shares the host pattern.
-  if (!list.some((o) => originPattern(o) === originPattern(origin))) {
-    await ext.permissions.remove({ origins: [originPattern(origin)] }).catch(() => false);
-  }
+  // A hosted relay on this origin still needs the permission.
+  if (origin !== (await relayOrigin())) await ext.permissions.remove({ origins: [originPattern(origin)] }).catch(() => false);
   return { ok: true };
 }
 
@@ -211,17 +282,16 @@ function reactTarget(nonce) {
 }
 
 /**
- * Builds the envelope from the overlay's draft and sends it.
+ * Builds the envelope from the overlay's draft and keeps it for sending. The overlay then
+ * asks for each send with "deliver".
  * @param {any} draft
  */
-async function send(draft) {
+async function prepare(draft) {
   const shots = draft.shots.slice(0, MAX_SCREENSHOTS);
   const blobs = shots.map((/** @type {{ dataUrl: string }} */ s) => dataUrlToBlob(s.dataUrl));
   const hashes = await Promise.all(blobs.map(sha256Hex));
-  const { login } = await account();
   const envelope = buildEnvelope({
     id: draft.id,
-    product: draft.product,
     createdAt: new Date(),
     kind: draft.kind,
     message: draft.message,
@@ -242,20 +312,27 @@ async function send(draft) {
     keepQuery: draft.keepQuery === true,
   });
   const parts = shots.map((/** @type {any} */ s, /** @type {number} */ i) => ({ id: `shot-${i + 1}`, mediaType: blobs[i].type, dataUrl: s.dataUrl }));
-  const outcome = await sendReport(envelope, parts);
-  if (outcome.state === "queued") void scheduleRetry();
-  return { ...outcome, login };
+  const { project, product } = draft.to;
+  const waiting = /** @type {const} */ ({ state: "queued", tries: 0 });
+  await queue(envelope, parts, {
+    ...(project && { local: { ...waiting, product: project.product, root: project.root, signal: project.signals[0], register: !project.registered } }),
+    ...(product && { hosted: { ...waiting, product: product.id, destination: draft.to.adapter, relay: await relayOrigin() ?? undefined } }),
+  });
+  await write({ "choice:last": { local: project?.root, hosted: product?.id, adapter: draft.to.adapter } });
+  // Also covers a worker that stops between here and the send.
+  await ext.alarms.create(RETRY_ALARM, { delayInMinutes: RETRY_DELAYS_MIN[0] });
 }
 
 /** @type {Record<string, (msg: any, sender: chrome.runtime.MessageSender) => Promise<unknown>>} */
 const handlers = {
-  async state(msg) { return stateFor(msg.origin); },
+  async state(msg) { return stateFor(msg.origin, msg.hints); },
   async capture(_msg, sender) {
     if (!sender.tab?.windowId) throw new Error("No tab");
     return { shot: await capture(sender.tab.windowId), capturedAt: new Date().toISOString() };
   },
-  async choose(msg) { await rememberChoice(msg.origin, msg.product); return { ok: true }; },
-  async send(msg) { return send(msg.draft); },
+  async choose(msg) { await write({ [`choice:${msg.origin}`]: msg.choice }); },
+  async prepare(msg) { await prepare(msg.draft); },
+  async deliver(msg) { return deliver(msg.id, msg.where); },
   async react(msg, sender) {
     if (sender.tab?.id === undefined) return null;
     const [result] = await ext.scripting.executeScript({ target: { tabId: sender.tab.id, frameIds: [sender.frameId ?? 0] }, world: "MAIN", func: reactTarget, args: [msg.nonce] });
@@ -267,14 +344,25 @@ const handlers = {
     await ext.windows.create({ url, type: "popup", width: 420, height: 360 });
     return { ok: true };
   },
-  async startRecording(msg) { return startRecording(msg.origin); },
   async stopRecording(msg) { return stopRecording(msg.origin); },
-  async relay() { return { relay: await relayOrigin() }; },
-  async retry() { await retrySoon(); return { ok: true }; },
+};
+
+/** For the extension's own pages only. A page's script that got hold of the overlay's channel can't pair or grant. @type {typeof handlers} */
+const pageHandlers = {
+  async startRecording(msg) { return startRecording(msg.origin); },
+  async retry() { await retrySoon({ failed: true }); },
+  async local() {
+    const relay = await connect();
+    return { state: relay.state, text: explain(relay), code: (await currentPairing())?.code };
+  },
+  async pair() { return startPairing(); },
+  async pollPairing() { return pollPairing(); },
+  async unpair() { await unpair(); },
 };
 
 ext.runtime.onMessage.addListener((msg, sender, reply) => {
-  const handler = handlers[msg?.type];
+  const own = sender.url?.startsWith(ext.runtime.getURL(""));
+  const handler = handlers[msg?.type] ?? (own ? pageHandlers[msg?.type] : undefined);
   if (!handler) return false;
   handler(msg, sender).then(
     (value) => reply({ ok: true, value }),

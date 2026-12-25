@@ -79,8 +79,8 @@ function customBlock(custom) {
  *   device?: Record<string, unknown>, uptime?: number,
  *   console?: { entries: any[], truncated?: boolean }, network?: { entries: any[], truncated?: boolean },
  *   custom?: Record<string, unknown> }} Context
- * @typedef {{ id: string, product: string, createdAt: Date | string, kind?: string, message?: string,
- *   version: string, notify?: "none" | "status" | "github", reporterName?: string,
+ * @typedef {{ id: string, product?: string, createdAt: Date | string, kind?: string, message?: string,
+ *   version: string, notify?: "none" | "status" | "github" | null, reporterName?: string,
  *   shots?: Shot[], notes?: Note[], context?: Context, keepQuery?: boolean }} Inputs
  */
 
@@ -98,6 +98,39 @@ function deviceBlock(device) {
     appearance: device.appearance === "dark" || device.appearance === "light" ? device.appearance : undefined,
   });
   return out;
+}
+
+/** What a report says about the page. The Mac app gets the same blocks when it asks. @param {Context} ctx */
+export function pageBlocks(ctx) {
+  const page = compact({
+    url: ctx.page?.url ? clip(ctx.page.url, 2000) : undefined,
+    route: line(ctx.page?.route),
+    title: line(ctx.page?.title),
+    viewport: sizeOf(ctx.page?.viewport),
+  });
+  return compact({
+    app: appBlock(ctx.app),
+    surface: ctx.origin ? { kind: "web", origin: clip(ctx.origin, 300) } : undefined,
+    page: Object.keys(page).length ? page : undefined,
+  });
+}
+
+/**
+ * One report's envelope for one relay. Local facts are added only here, and removed from
+ * anything that goes to a hosted relay.
+ * @param {Record<string, any>} envelope
+ * @param {{ relay: "local" | "hosted", product: string, destination?: string, local?: { root: string, signal?: string, relay?: string } }} to
+ */
+export function addressed(envelope, { relay, product, destination, local }) {
+  const context = { ...envelope.context };
+  delete context["x-local"];
+  if (relay === "local" && local) context["x-local"] = compact({ ...local });
+  return compact({
+    ...envelope,
+    product,
+    routing: relay === "local" ? { destination: "agent" } : destination ? { destination } : undefined,
+    context: Object.keys(context).length ? context : undefined,
+  });
 }
 
 /**
@@ -144,19 +177,8 @@ export function buildEnvelope(input) {
       });
     });
 
-  const page = ctx.page
-    ? compact({
-        url: ctx.page.url ? clip(ctx.page.url, 2000) : undefined,
-        route: line(ctx.page.route),
-        title: line(ctx.page.title),
-        viewport: sizeOf(ctx.page.viewport),
-      })
-    : undefined;
-
   const context = compact({
-    app: appBlock(ctx.app),
-    surface: ctx.origin ? { kind: "web", origin: clip(ctx.origin, 300) } : undefined,
-    page: page && Object.keys(page).length ? page : undefined,
+    ...pageBlocks(ctx),
     device: deviceBlock(ctx.device),
     session: typeof ctx.uptime === "number" && ctx.uptime >= 0 ? { uptime: Math.round(ctx.uptime) } : undefined,
     console: boundBlock(ctx.console, LIMITS.consoleEntries, consoleEntry),
@@ -167,7 +189,7 @@ export function buildEnvelope(input) {
   });
 
   const message = (input.message ?? "").trim().slice(0, MAX_MESSAGE);
-  const reporter = compact({ name: line(input.reporterName), notify: input.notify ?? "status" });
+  const reporter = input.notify === null ? undefined : compact({ name: line(input.reporterName), notify: input.notify ?? "status" });
 
   return compact({
     schema: "feedback.report/2",
@@ -182,10 +204,4 @@ export function buildEnvelope(input) {
     annotations: annotations.length ? annotations : undefined,
     context: Object.keys(context).length ? context : undefined,
   });
-}
-
-/** The title an issue would get, for the overlay's sent state. @param {string} message */
-export function shortTitle(message) {
-  const first = message.trim().split("\n")[0] ?? "";
-  return first.length > 80 ? first.slice(0, 79) + "…" : first;
 }

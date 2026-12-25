@@ -14,5 +14,6 @@ await build({
   format: "iife",
   target: "chrome116",
   legalComments: "none",
+  banner: { js: "/* eslint-disable */" },
   logLevel: "warning",
 });
