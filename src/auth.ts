@@ -1,6 +1,7 @@
 import { GITHUB_USER_AGENT, InvalidToken, login, repo } from "./github";
 import { failure, json, senderToken } from "./http";
-import { findProduct, returnUrlAllowed } from "./products";
+import { findProduct, productOwner, returnUrlAllowed } from "./products";
+import { endSession, grant, openSession, sessionCookie, sessionFor } from "./session";
 
 const DEVICE_CODE_URL = "https://github.com/login/device/code";
 const ACCESS_TOKEN_URL = "https://github.com/login/oauth/access_token";
@@ -44,14 +45,28 @@ interface State {
 
 const callbackUrl = (env: Env, url: URL) => new URL("/auth/callback", env.PUBLIC_ORIGIN ?? url.origin).href;
 
-/** Sends a web app's user to GitHub; the callback returns them to `return` with the token in the fragment. */
-export async function startWeb(url: URL, env: Env): Promise<Response> {
+/**
+ * Signs a web app's user in. A browser already signed in to this product's organization goes
+ * straight back with a grant for this product; any other goes to GitHub first.
+ */
+export async function startWeb(request: Request, url: URL, env: Env): Promise<Response> {
   const product = findProduct(env, url.searchParams.get("product"));
   if (!product) return failure(400, "unknown_product", "Unknown product.");
   const returnUrl = url.searchParams.get("return") ?? "";
   const back = URL.canParse(returnUrl) ? new URL(returnUrl) : null;
   const relayPage = back?.origin === new URL(callbackUrl(env, url)).origin && (back.pathname === "/review" || back.pathname === "/inbox") && !back.username && !back.password && back.searchParams.get("product") === product.id;
   if (!relayPage && !returnUrlAllowed(product, returnUrl)) return failure(400, "bad_return", "The return URL isn't one of this product's origins.");
+  const session = await sessionFor(request, env, productOwner(product));
+  if (session) {
+    try {
+      const who = await login(session.token);
+      return redirectWith(back!, { feedback_token: await grant(env, session.id, product.id), feedback_login: who });
+    } catch (e) {
+      if (!(e instanceof InvalidToken)) throw e;
+      // Revoked at GitHub since: start over.
+      await endSession(env, session.id);
+    }
+  }
   const state: State = { product: product.id, returnUrl, nonce: crypto.randomUUID(), expires: Date.now() + STATE_TTL_SECONDS * 1000 };
   const authorize = new URL(AUTHORIZE_URL);
   authorize.search = new URLSearchParams({
@@ -81,6 +96,8 @@ export async function callback(request: Request, url: URL, env: Env): Promise<Re
     });
   }
   const back = new URL(state.returnUrl);
+  const product = findProduct(env, state.product);
+  if (!product) return redirectWith(back, { feedback_error: "unknown_product" });
   const code = url.searchParams.get("code");
   if (!code) return redirectWith(back, { feedback_error: url.searchParams.get("error") ?? "no_code" });
 
@@ -94,16 +111,20 @@ export async function callback(request: Request, url: URL, env: Env): Promise<Re
       redirect_uri: callbackUrl(env, url),
     }),
   });
-  const grant = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string };
-  if (!grant.access_token) return redirectWith(back, { feedback_error: grant.error ?? "exchange_failed" });
-  const who = await login(grant.access_token).catch(() => null);
-  return redirectWith(back, { feedback_token: grant.access_token, ...(who ? { feedback_login: who } : {}) });
+  const exchanged = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string };
+  if (!exchanged.access_token) return redirectWith(back, { feedback_error: exchanged.error ?? "exchange_failed" });
+  const who = await login(exchanged.access_token).catch(() => null);
+  if (!who) return redirectWith(back, { feedback_error: "login_failed" });
+  // The page never sees the GitHub token, which has `repo` scope: it gets a grant for its product.
+  const owner = productOwner(product);
+  const session = await openSession(env, owner, who, exchanged.access_token);
+  return redirectWith(back, { feedback_token: await grant(env, session.id, product.id), feedback_login: who }, sessionCookie(owner, session.secret));
 }
 
-/** The token travels in the fragment, which browsers never send to a server. */
-function redirectWith(back: URL, fragment: Record<string, string>): Response {
+/** The grant travels in the fragment, which browsers never send to a server. */
+function redirectWith(back: URL, fragment: Record<string, string>, setCookie?: string): Response {
   back.hash = new URLSearchParams(fragment).toString();
-  return new Response(null, {
+  const response = new Response(null, {
     status: 302,
     headers: {
       Location: back.href,
@@ -112,13 +133,15 @@ function redirectWith(back: URL, fragment: Record<string, string>): Response {
       "Referrer-Policy": "no-referrer",
     },
   });
+  if (setCookie) response.headers.append("Set-Cookie", setCookie);
+  return response;
 }
 
 /** Who a sender token belongs to, and whether issues it files in the product's repo will be its own. */
 export async function whoami(request: Request, url: URL, env: Env): Promise<Response> {
   const product = findProduct(env, url.searchParams.get("product"));
   if (!product) return failure(400, "unknown_product", "Unknown product.");
-  const token = senderToken(request);
+  const token = senderToken(request, product.id);
   if (!token) return failure(401, "no_token", "Send Authorization: token <GitHub token>.");
   try {
     const who = await login(token);

@@ -376,7 +376,7 @@ export async function handleReview(request: Request, env: Env): Promise<Response
   const origin = request.headers.get("Origin");
   if (origin && origin !== new URL(env.PUBLIC_ORIGIN ?? url.origin).origin && !productAllowsOrigin(product, origin))
     return failure(403, "origin_not_allowed", "This site's origin cannot open this product.", privateHeaders);
-  const token = senderToken(request);
+  const token = senderToken(request, product.id);
   if (!token) return failure(401, "no_token", "Sign in with GitHub to open this review.", privateHeaders);
   const issuePath = `/repos/${product.repo}/issues/${number}`;
   const response = await api(token, issuePath);

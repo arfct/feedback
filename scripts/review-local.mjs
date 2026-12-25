@@ -314,7 +314,7 @@ export async function startLocal({ directory = ".feedback/reviews", port = 5184,
       const pathname = url.pathname;
       const originHeader = req.headers.origin;
       const workspaceRoute = pathname === "/v1/studio" || pathname.startsWith("/v1/studio/");
-      const script = pathname === "/v1/feedback.js" || pathname === "/v1/studio.js";
+      const script = pathname === "/v1/embed.js" || pathname === "/v1/feedback.js" || pathname === "/v1/studio.js";
       const sheetRoute = script || workspaceRoute || pathname === "/v1/reports";
       if (originHeader && originHeader !== origin && !(sheetRoute && allowed.has(originHeader))) fail(403, "Origin is not allowed.");
       // Browsers send Origin with every POST, so a report without one comes from a

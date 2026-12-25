@@ -2,7 +2,7 @@
 // products whose repo the token's login can read.
 import { destinationsFor } from "../destinations";
 import { InvalidToken, login, repo } from "../github";
-import { failure, json, senderToken } from "../http";
+import { failure, json, senderToken, tokenScope } from "../http";
 import { configuredProducts, findProduct, originMatches, type Product } from "../products";
 
 const NO_STORE = { "Cache-Control": "private, no-store", Vary: "Authorization" };
@@ -35,9 +35,10 @@ export function surfaceMatches(product: Product, query: { origin?: string | null
 
 export async function handleProducts(request: Request, env: Env, url: URL): Promise<Response> {
   if (request.method !== "GET") return failure(405, "method_not_allowed", "Method not allowed.");
-  const token = senderToken(request);
+  const scope = tokenScope(request);
+  const token = senderToken(request, scope);
   if (!token) return failure(401, "no_credential", "Sign in with GitHub.");
-  const all = Object.keys(configuredProducts(env)).map((id) => findProduct(env, id)!);
+  const all = Object.keys(configuredProducts(env)).filter((id) => scope === null || id === scope).map((id) => findProduct(env, id)!);
   try {
     await login(token);
     if (url.pathname === "/v2/products/resolve") {

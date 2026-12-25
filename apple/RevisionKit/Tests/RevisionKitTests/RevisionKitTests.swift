@@ -204,6 +204,8 @@ final class Clock: @unchecked Sendable {
     @Test func keychainServiceIsScopedToTheRelay() {
         #expect(KeychainTokenStore(relay: URL(string: "https://feedback.artifact.com")!).service == "com.artifact.revision.token.feedback.artifact.com")
         #expect(KeychainTokenStore(relay: relayURL).service == "com.artifact.revision.token.127.0.0.1:5184")
+        #expect(KeychainTokenStore(relay: relayURL).query[kSecAttrAccessGroup as String] == nil)
+        #expect(KeychainTokenStore(relay: relayURL, accessGroup: "TEAM.example").query[kSecAttrAccessGroup as String] as? String == "TEAM.example")
     }
 }
 

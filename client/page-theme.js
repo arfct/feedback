@@ -13,3 +13,12 @@ export function pageTheme() {
   if (scheme === "dark" || scheme === "light") return scheme;
   return scheme.includes("dark") && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
+
+// What the browser paints behind the whole page: the root's background, else the body's, else white.
+export function pageBackground() {
+  for (const element of [document.documentElement, document.body]) {
+    const { backgroundColor } = getComputedStyle(element);
+    if (backgroundColor !== "transparent" && backgroundColor !== "rgba(0, 0, 0, 0)") return backgroundColor;
+  }
+  return "#fff";
+}

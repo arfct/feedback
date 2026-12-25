@@ -15,13 +15,24 @@ public protocol FeedbackTokenStore: Sendable {
 public struct KeychainTokenStore: FeedbackTokenStore {
     let service: String
     let account = "github-token"
+    let accessGroup: String?
 
-    public init(relay: URL) {
+    /// - Parameter accessGroup: A Keychain access group, such as `TEAMID.com.example.feedback`, that
+    ///   every app of your organization lists in its Keychain Sharing entitlement. One sign-in on the
+    ///   device then serves all of them. nil keeps the token to this app.
+    public init(relay: URL, accessGroup: String? = nil) {
+        self.accessGroup = accessGroup
         service = "com.artifact.revision.token.\(relay.host ?? "relay")\(relay.port.map { ":\($0)" } ?? "")"
     }
 
     var query: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
+        var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
+        if let accessGroup {
+            q[kSecAttrAccessGroup as String] = accessGroup
+            // macOS supports access groups only in the data protection keychain.
+            q[kSecUseDataProtectionKeychain as String] = true
+        }
+        return q
     }
 
     public func token() -> String? {

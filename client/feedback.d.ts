@@ -28,8 +28,10 @@ export type FeedbackSent =
       assigned?: boolean;
     }
   | {
-      /** The product's destination is the relay's inbox: stored, no GitHub issue yet. */
+      /** Kept by the relay, with no GitHub issue to link. */
       as: "inbox";
+      /** Where it went when that isn't the relay's inbox, such as "discord". */
+      adapter?: string;
       /** The inbox entry's ID. */
       entry: string;
       /** The per-product report number. */
@@ -52,6 +54,8 @@ export declare class FeedbackWidget extends HTMLElement {
   /** Merged over the default meta (platform, user agent, locale, route, uptime). */
   meta: FeedbackMeta | (() => FeedbackMeta) | null;
   open(): Promise<void>;
+  /** Opens GitHub sign-in, for a developer menu when the product's `signIn` setting is false. */
+  signIn(): Promise<void>;
   close(): void;
 }
 

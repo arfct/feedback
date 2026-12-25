@@ -5,14 +5,15 @@ import { copyFileSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
 
 mkdirSync("src/generated", { recursive: true });
-for (const [entry, file, module] of [
+for (const [entry, file, module, format = "esm"] of [
   ["client/feedback.js", "feedback", "client"],
+  ["client/embed.js", "embed", "embed-client", "iife"],
   ["client/studio/index.js", "studio", "studio-client"],
 ]) {
   const result = await build({
     entryPoints: [entry],
     bundle: true,
-    format: "esm",
+    format,
     target: "es2022",
     minify: true,
     legalComments: "eof",

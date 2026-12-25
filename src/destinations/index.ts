@@ -1,6 +1,6 @@
 // Destinations: where a stored report goes. A product lists them in order; the first is
 // the primary and runs before the response, the rest run after it and are retried.
-import { findProduct, productDestinations, type DestinationConfig, type Product } from "../products";
+import { findProduct, productDestinations, type Audience, type DestinationConfig, type Product } from "../products";
 import {
   getReport, listDeliveries, recordDelivery, dueDeliveries,
   type DeliveryRow, type ReportEvent, type StoredReport,
@@ -9,6 +9,7 @@ import { github } from "./github";
 import { inbox } from "./inbox";
 import { webhook } from "./webhook";
 import { discord, slack } from "./chat";
+import { agent } from "./agent";
 
 export type { DestinationConfig } from "../products";
 
@@ -22,7 +23,7 @@ export interface DestinationAdapter {
   mirror?(report: StoredReport, event: ReportEvent, delivery: Delivery, config: DestinationConfig, env: Env): Promise<void>;
 }
 
-export const ADAPTERS: Record<string, DestinationAdapter> = { github, inbox, webhook, slack, discord };
+export const ADAPTERS: Record<string, DestinationAdapter> = { github, inbox, webhook, slack, discord, agent };
 
 /** Attempts in total, the first included, before a delivery is left failed. */
 export const MAX_ATTEMPTS = 6;
@@ -38,9 +39,17 @@ export function destinationsFor(env: Env, product: Product): DestinationConfig[]
   return productDestinations(env, product).filter((d) => Object.hasOwn(ADAPTERS, d.adapter));
 }
 
-/** The relay's public origin for links in messages. */
+/** A destination that takes a report, with its place in the product's full list: how a delivery finds its configuration again. */
+export interface Route { adapter: string; position: number }
+
+/** The destinations for a report from this audience, in order. Empty means the report is only stored. */
+export function routesFor(env: Env, product: Product, audience: Audience): Route[] {
+  return destinationsFor(env, product).flatMap((d, position) => (d.audience === undefined || d.audience === audience ? [{ adapter: d.adapter, position }] : []));
+}
+
+/** The relay's public origin for links in messages. src/index.ts fills it from the request; the Cron needs the variable set. */
 export function publicOrigin(env: Env): string {
-  return env.PUBLIC_ORIGIN ?? "https://feedback.artifact.com";
+  return env.PUBLIC_ORIGIN ?? "";
 }
 
 /** A Worker secret or var by name, for adapter configuration that names one. */
@@ -95,11 +104,11 @@ export async function deliverPrimary(env: Env, report: StoredReport): Promise<vo
   if (primary && primary.state === "pending") await attempt(env, report, primary);
 }
 
-/** Every destination after the primary, for ctx.waitUntil after the response. */
+/** Every destination not tried yet, for ctx.waitUntil after the response. */
 export async function deliverSecondaries(env: Env, reportId: string): Promise<void> {
   const report = await getReport(env, reportId);
   if (!report) return;
-  for (const row of (await listDeliveries(env, reportId)).slice(1)) {
+  for (const row of await listDeliveries(env, reportId)) {
     if (row.state === "pending" && row.attempts === 0) await attempt(env, report, row);
   }
 }

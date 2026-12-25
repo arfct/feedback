@@ -4,8 +4,8 @@ import { mirrorInboxStatus } from "./store";
 import { store, type Image, type Stored } from "./assets";
 import { body, defuseMentions, title, type Meta } from "./body";
 import { api, createIssue, ensureLabel, InvalidToken, login, repo, type Repo } from "./github";
-import { failure, json, senderToken } from "./http";
-import { findProduct, productSettings, type Product } from "./products";
+import { failure, json, senderToken, tokenScope } from "./http";
+import { findProduct, productOwner, productSettings, type Product } from "./products";
 import { existingIssue } from "./promotion";
 import { imageIndex, postReviewLinks, readComments, reviewBody, reviewUrl, screenshotParts, sha256Hex, type Point, type Shot } from "./review";
 
@@ -137,7 +137,7 @@ export function webhookFor(env: Env, product: Product): string | null {
   try {
     const map: unknown = JSON.parse(env.INBOX_WEBHOOK);
     if (!map || typeof map !== "object" || Array.isArray(map)) return null;
-    const owner = product.repo.split("/")[0].toLowerCase();
+    const owner = productOwner(product);
     const url = Object.hasOwn(map, owner) ? (map as Record<string, unknown>)[owner] : null;
     return typeof url === "string" && URL.canParse(url) && new URL(url).protocol === "https:" ? url : null;
   } catch {
@@ -209,7 +209,8 @@ function summary(row: Row) {
 }
 
 /** The triager's view of the product's repo; null with a response when they may not triage. */
-async function pushAccess(token: string, product: Product): Promise<Repo | Response> {
+async function pushAccess(token: string, product: Product, scope: string | null): Promise<Repo | Response> {
+  if (scope !== null && scope !== product.id) return problem(401, "invalid_token", "This sign-in is for another product. Sign in again.");
   try {
     const target = await repo(token, product.repo);
     if (!target?.canPush) return problem(403, "no_push", "Only someone who can push to the product's repository can open its inbox.");
@@ -233,7 +234,8 @@ export async function handleInbox(request: Request, env: Env): Promise<Response>
   const url = new URL(request.url);
   const [, , , id, extra, ...more] = url.pathname.split("/");
   if (more.length || (extra !== undefined && extra !== "image") || id === "") return problem(404, "not_found", "No such endpoint.");
-  const token = senderToken(request);
+  const scope = tokenScope(request);
+  const token = senderToken(request, scope);
   if (!token) return problem(401, "no_token", "Sign in with GitHub to open the inbox.");
   if (!env.DB || !env.CAPTURES) return problem(503, "inbox_unavailable", "This relay has no inbox storage.");
 
@@ -241,7 +243,7 @@ export async function handleInbox(request: Request, env: Env): Promise<Response>
     if (request.method !== "GET") return problem(405, "method_not_allowed", "Method not allowed.");
     const product = findProduct(env, url.searchParams.get("product"));
     if (!product) return problem(400, "unknown_product", "Choose a configured product.");
-    const access = await pushAccess(token, product);
+    const access = await pushAccess(token, product, scope);
     if (access instanceof Response) return access;
     const status = url.searchParams.get("status") ?? "new";
     if (status !== "all" && !(STATUSES as readonly string[]).includes(status)) return problem(400, "bad_status", "Status is new, accepted, declined, duplicate or all.");
@@ -263,7 +265,7 @@ export async function handleInbox(request: Request, env: Env): Promise<Response>
   const row = await readRow(env, id);
   const product = row && findProduct(env, row.product);
   if (!row || !product) return problem(404, "no_entry", "No such inbox entry.");
-  const access = await pushAccess(token, product);
+  const access = await pushAccess(token, product, scope);
   if (access instanceof Response) return access;
 
   if (extra === "image") {

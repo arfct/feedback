@@ -3,14 +3,16 @@ import { failure, json, preflight, withCors } from "./http";
 import studioClient from "./generated/studio-client";
 import { handleStudio } from "./studio";
 import client from "./generated/client";
+import embed from "./generated/embed-client";
 import reviewPage from "./generated/review-page";
 import inboxPage from "./generated/inbox-page";
 import { useGitHubStub } from "./github";
 import { handleInbox, sweep } from "./inbox";
-import { productSettings, findProduct } from "./products";
+import { findProduct, productForOrigin, productSettings } from "./products";
 import { handleReview, MAX_SCREENSHOTS } from "./review";
 import { handleReport } from "./reports";
 import { retryDeliveries } from "./destinations";
+import { admit, signOut, sweepSessions } from "./session";
 import { releaseExpiredClaims, sweepReportAttachments } from "./store";
 import { handleKeys } from "./v2/keys";
 import { handlePostReport, handleReadReports, serveSchema } from "./v2/reports";
@@ -67,26 +69,29 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
     case "GET /v2/schema/report.json":
       return serveSchema();
     case "POST /v1/reports":
-      return handleReport(request, env);
+      return handleReport(request, env, ctx);
     case "POST /v1/auth/device":
       return startDevice(env);
     case "POST /v1/auth/device/poll":
       return pollDevice(request, env);
     case "GET /v1/auth/start":
-      return startWeb(url, env);
+      return startWeb(request, url, env);
     case "GET /auth/callback":
       return callback(request, url, env);
     case "GET /v1/whoami":
       return whoami(request, url, env);
+    case "GET /v1/embed.js":
+      return serveClient(embed);
     case "GET /v1/feedback.js":
       return serveClient(client);
     case "GET /v1/studio.js":
       return serveClient(studioClient);
     case "GET /v1/settings": {
-      const product = findProduct(env, url.searchParams.get("product"));
-      if (!product) return failure(404, "unknown_product", "Unknown product.");
+      const named = url.searchParams.get("product");
+      const product = named ? findProduct(env, named) : productForOrigin(env, request.headers.get("Origin"));
+      if (!product) return failure(404, "unknown_product", named ? "Unknown product." : "No single product lists this origin. Name the product.");
       // maxScreenshots tells a client this relay files every `image` of a report.
-      return json({ ...productSettings(env, product), maxScreenshots: MAX_SCREENSHOTS }, 200, { "Cache-Control": "no-store" });
+      return json({ product: product.id, ...productSettings(env, product), maxScreenshots: MAX_SCREENSHOTS }, 200, { "Cache-Control": "no-store" });
     }
     case "GET /review":
       return new Response(reviewPage, { headers: PAGE_HEADERS });
@@ -104,11 +109,15 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
 }
 
 export default {
-  async fetch(request, env, ctx): Promise<Response> {
+  async fetch(request, bindings, ctx): Promise<Response> {
+    // Links point at the host that was asked unless the deployment names a canonical one.
+    const env: Env = { ...bindings, PUBLIC_ORIGIN: bindings.PUBLIC_ORIGIN ?? new URL(request.url).origin };
     if (request.method === "OPTIONS") return preflight(env, request);
     useGitHubStub(githubStub(env, request));
     try {
-      return withCors(env, request, await route(request, env, ctx));
+      if (request.method === "POST" && new URL(request.url).pathname === "/v1/auth/signout") return withCors(env, request, await signOut(request, env));
+      const admitted = await admit(request, env);
+      return withCors(env, request, admitted instanceof Response ? admitted : await route(admitted, env, ctx));
     } catch (e) {
       console.log(JSON.stringify({ event: "error", path: new URL(request.url).pathname, message: e instanceof Error ? e.message : String(e) }));
       return withCors(env, request, failure(502, "upstream_failed", "Something upstream failed. Try again later."));
@@ -120,6 +129,7 @@ export default {
     ctx.waitUntil(retryDeliveries(env, controller.scheduledTime).then(() => undefined));
     ctx.waitUntil(releaseExpiredClaims(env, controller.scheduledTime).then(() => undefined));
     if (controller.cron !== "*/5 * * * *") {
+      ctx.waitUntil(sweepSessions(env, controller.scheduledTime));
       ctx.waitUntil(sweep(env).then(() => undefined));
       ctx.waitUntil(sweepReportAttachments(env, controller.scheduledTime).then(() => undefined));
     }

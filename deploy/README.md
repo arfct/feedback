@@ -42,6 +42,8 @@ npx wrangler d1 migrations apply DB --remote --config "$FEEDBACK_CONFIG"
 
 Version 2 reports (migration `0003_reports.sql`) use the same database and bucket for every product, whatever its destination, and a second Cron Trigger runs every 5 minutes to retry deliveries and release expired claims. A product may list ordered `destinations`, for example `[{ "adapter": "github" }, { "adapter": "webhook", "url": "https://hooks.example.com/feedback", "secret": "MENAGERIE_WEBHOOK_SECRET" }, { "adapter": "slack", "secret": "MENAGERIE_SLACK_URL" }]`. Each `secret` names a Worker secret: the webhook's signing key, or the chat adapter's incoming webhook URL. Add those secrets to the secrets file in step 4. `generate-config.mjs` refuses an unknown adapter, a webhook without an https `url` and a `secret`, and a chat URL in the public config.
 
+Shared sign-in (migration `0004_sessions.sql`) uses the same database. Apply it before deploying: web sign-in fails without its tables. The generated config sets `PUBLIC_ORIGIN` to the manifest's hostname.
+
 To be told about new inbox reports, add the optional Worker secret `INBOX_WEBHOOK` to the secrets file in step 4: JSON mapping a lowercase owner to a Discord or Slack incoming webhook URL. Set `destination: "inbox"` on a product, or on `ORG_DEFAULTS.<owner>`, to use the inbox.
 
 ## 2. Generate and inspect the config

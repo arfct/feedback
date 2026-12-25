@@ -41,7 +41,7 @@ describe("web sign-in", () => {
     expect(res.status).toBe(400);
   });
 
-  it("returns the token in the fragment, never the query", async () => {
+  it("returns a grant in the fragment, never the query and never the GitHub token", async () => {
     const { state, nonce } = await start();
     const router = new FetchRouter()
       .json("exchange", github("/login/oauth/access_token"), { access_token: "gho_new", token_type: "bearer", scope: "repo" })
@@ -54,7 +54,8 @@ describe("web sign-in", () => {
     const back = new URL(res.headers.get("Location")!);
     expect(back.origin + back.pathname).toBe(`${MENAGERIE}/settings`);
     expect(back.search).toBe("");
-    expect(new URLSearchParams(back.hash.slice(1)).get("feedback_token")).toBe("gho_new");
+    expect(new URLSearchParams(back.hash.slice(1)).get("feedback_token")).toMatch(/^rvs_[\w-]{43}$/);
+    expect(back.href).not.toContain("gho_new");
     expect(new URLSearchParams(back.hash.slice(1)).get("feedback_login")).toBe("tester");
     router.assertAllUsed();
     const exchange = new URLSearchParams(router.calls[0].body ?? "");

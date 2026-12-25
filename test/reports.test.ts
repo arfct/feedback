@@ -166,7 +166,7 @@ describe("filing", () => {
 describe("settings", () => {
   it("resolves reviewMode from the product, then the owner's defaults, then pins", async () => {
     const res = await SELF.fetch("https://relay.example.test/v1/settings?product=menagerie");
-    expect(await res.json()).toEqual({ reviewMode: "pins", webReview: true, assignee: "triage-bot", destination: "github", maxScreenshots: 5 });
+    expect(await res.json()).toEqual({ product: "menagerie", reviewMode: "pins", webReview: true, assignee: "triage-bot", destination: "github", maxScreenshots: 5 });
     expect((await SELF.fetch("https://relay.example.test/v1/settings?product=nope")).status).toBe(404);
     const env = { ORG_DEFAULTS: JSON.stringify({ "example-owner": { reviewMode: "markup" } }) } as Env;
     const product = { id: "web", repo: "Example-Owner/app", origins: [] };

@@ -96,11 +96,10 @@ Workspace issues link back to the captured page. Continue the conversation on th
 
 ## Hosted relay settings
 
-One relay can serve several product repositories. Its operator sets `vars.PRODUCTS` in the deployment's Wrangler config. Each product app loads the widget from that relay and supplies its product ID:
+One relay can serve several product repositories. Its operator sets `vars.PRODUCTS` in the deployment's Wrangler config. Each product app adds [one line](#use-it-on-another-site):
 
 ```html
-<script type="module" src="https://feedback.example.com/v1/feedback.js"></script>
-<feedback-widget product="web"></feedback-widget>
+<script async src="https://feedback.example.com/v1/embed.js"></script>
 ```
 
 An operator can keep a non-secret deployment manifest in the consuming project or in a separate infrastructure repo. It names the Worker and domain and maps product IDs to GitHub repos and allowed browser origins:
@@ -202,15 +201,16 @@ A pin review's record names the attachment URL and the SHA-256 of the uploaded b
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /v1/settings?product=…` | Returns the resolved `reviewMode`, `webReview`, `destination`, `maxScreenshots` (`5`) and, when set, `assignee`. A client sends more than one screenshot only to a relay that returns `maxScreenshots`. |
+| `GET /v1/settings?product=…` | Without `product`, finds the one product that lists the request's `Origin`, or answers 404. Returns the `product` ID, `signIn` when it is `false`, and the resolved `reviewMode`, `webReview`, `destination`, `maxScreenshots` (`5`) and, when set, `assignee`. A client sends more than one screenshot only to a relay that returns `maxScreenshots`. |
 | `POST /v1/reports` | Files an issue. Multipart `product`, `message` (up to 5000 characters), optional `image` (PNG/JPEG, up to 10 MB each) repeated once per screenshot, up to five and 25 MB together (a sixth is `400 too_many_images`, more bytes `413 too_large`), JSON `meta`, and optional JSON `shots` with one `{route, capturedAt}` per image. `review=1` with JSON `pins` files a pin review and requires an image: up to 20 comments, each `{x,y,text}` for a point or `{x,y,w,h,text}` for a region, normalized to 0–1 and inside the image, with an optional `image`, the 0-based index of its screenshot (default `0`), and 3,000 characters in total across the report. The message may be empty only when there is at least one comment. An optional `Authorization: token <t>` identifies the sender. |
 | `GET /review` | Review viewer. `product` and `issue` for a GitHub review; `local` on the disk server. |
 | `GET /v1/review`, `GET /v1/review/image?index=0` | The discussion and original screenshots of a GitHub review, one per `index`. |
 | `POST /v1/review/events` | Adds a comment or point, replies, or changes a point's status. |
 | `POST /v1/auth/device`, `POST /v1/auth/device/poll` | Starts native sign-in and polls the device grant. |
 | `GET /v1/auth/start`, `GET /auth/callback`, `GET /v1/whoami` | Web OAuth and sender identification. |
+| `POST /v1/auth/signout` | Ends the [shared sign-in](#one-sign-in-for-an-organizations-products) the presented grant belongs to. |
 | `GET /inbox`, `/v1/inbox` | The [inbox](#inbox) page and triage API. |
-| `GET /v1/feedback.js`, `GET /v1/health` | Bundled web component and deployment health. |
+| `GET /v1/embed.js`, `GET /v1/feedback.js`, `GET /v1/health` | The one-line script, the web component and deployment health. |
 | `POST /v2/reports` | Accepts a [version 2 report](#version-2-reports): the envelope in `schema/report.v2.schema.json`, as JSON or as multipart with a `report` part and one part per attachment, named by the attachment's `id`. |
 | `GET /v2/reports?product=&status=&iteration=&since=&cursor=&limit=` | Lists a product's reports, newest first. Push access on the product's repo. |
 | `GET /v2/reports/<id>`, `GET /v2/reports/<id>/attachments/<attachment>` | One report with its envelope, deliveries, thread and attachments, or one attachment's bytes. Push access, or the reporter's status token in `X-Feedback-Status-Token`. |
@@ -242,13 +242,63 @@ Every report is stored in D1 (`migrations/0003_reports.sql`) with its attachment
 | `github` | none | Files the issue with the relay's token, as version 1 does, with a hidden marker so a retry finds the first issue. Mirrors replies as comments and closes the issue on `fixed`. |
 | `inbox` | none | Writes the [inbox](#inbox) entry with the report's id and number. Inbox decisions set the report's status. |
 | `webhook` | `url` (https), `secret` (the name of a Worker secret) | POSTs `{ event, report }` with `X-Feedback-Event`, `X-Feedback-Delivery` and `X-Feedback-Signature: sha256=<HMAC-SHA256 of the body>`. Events are `report.created`, `report.status` and `report.reply`. |
-| `slack`, `discord` | `secret` (the name of a Worker secret holding the incoming webhook URL) | Posts the title (as in the GitHub issue title), the reporter's login, a link to the first screenshot and a link to the report. Never the full message. Discord mentions are disabled. |
+| `slack`, `discord` | `secret` (the name of a Worker secret holding the incoming webhook URL) | Posts the title (as in the GitHub issue title), the reporter's login, a link to the first screenshot and a link to the report. Discord mentions are disabled. |
+| `discord` with `content: "full"` | The same, and optionally `thread` (a thread ID in the webhook's channel) | Posts the message, the comments and the screenshots themselves, for a channel whose members can't open the relay. |
+| `agent` | `url` (https), `secret` (the name of a Worker secret), optional `target` | POSTs `{ event_type, target, prompt, report }` to an agent's webhook, signed with `X-Webhook-Timestamp` and `X-Webhook-Signature-V2: <HMAC-SHA256 of "timestamp.body">`. `prompt` marks the sender's words as data. |
+
+There is no database adapter: D1 already holds every report. To copy reports to a database of your own, point `webhook` at it.
+
+#### Developers and users
+
+A destination with `audience: "developer"` takes only reports from people signed in with GitHub who can push to the product's repo. `audience: "user"` takes only everyone else's. Without `audience` it takes both. Position still sets the primary: the first destination that takes the report runs before the response.
+
+```json
+"destinations": [
+  { "adapter": "github", "audience": "developer" },
+  { "adapter": "agent", "audience": "developer", "url": "https://agent.example.com/webhooks/feedback", "secret": "AGENT_KEY", "target": "123456789012345678" },
+  { "adapter": "discord", "audience": "user", "secret": "FEEDBACK_DISCORD", "content": "full" }
+]
+```
+
+`ORG_DEFAULTS.<owner>.destinations` sets the list for every product of an owner that has none. Set `signIn: false` on a product whose users have no GitHub login: the sheet then leaves the sign-in row out, and developers sign in through `Revision.signIn()`.
+
+#### Send to an agent's chat
+
+In Hermes, add a webhook route with the same secret, `prompt: "{prompt}"`, `deliver: "discord"` and `deliver_extra: { "chat_id": "{target}" }`. `target` is then the ID of the channel or thread the agent answers in.
 
 A product without `destinations` uses its `destination`: `"github"` or `"inbox"`.
 
-`POST /v1/reports` keeps its fields, checks and responses. Each accepted version 1 report is also stored as a version 2 envelope (client `feedback-v1`, screenshots `shot-1` and on, pins as annotations, `meta` as context) with one delivery for the path it took, so `/v2/reports` lists it. `fixtures/v2/from-v1.json` is the envelope for `fixtures/report-multi.json`.
+`POST /v1/reports` keeps its fields, checks and responses. Each accepted version 1 report is also stored as a version 2 envelope (client `feedback-v1`, screenshots `shot-1` and on, pins as annotations, `meta` as context) with one delivery for each destination, so `/v2/reports` lists it. `fixtures/v2/from-v1.json` is the envelope for `fixtures/report-multi.json`.
 
 ## Use it on another site
+
+One line adds a Feedback button and the sheet to any page:
+
+```html
+<script async src="https://review.example.com/v1/embed.js"></script>
+```
+
+The relay knows the product from the page's origin, so the origin has to be in its `PRODUCTS` first. The script is 2 KB; the sheet and its screenshot library load on the first click. Optional attributes:
+
+| Attribute | Effect |
+| --- | --- |
+| `data-product="web"` | Names the product, when several list the same origin. |
+| `data-trigger="#feedback"` | Opens from the page's own elements that match the selector, and draws no button. |
+| `data-position="left"` | Puts the button in the left corner. |
+| `data-version`, `data-build` | Sent with each report. |
+| `data-local` | Uses the local review server. |
+
+`Revision.open()` opens the sheet, `Revision.signIn()` opens GitHub sign-in, and `Revision.meta` is an object, or a function returning one, added to each report's `meta`.
+
+A page with a Content-Security-Policy needs the relay in `script-src` and `connect-src`, and `blob:` and `data:` in `img-src`. In Chromium the automatic screenshot also needs `'unsafe-inline'` in `style-src`. Without it the sheet opens with no screenshot and still sends.
+
+### One sign-in for an organization's products
+
+A browser that has signed in to one product is signed in to every product of the same owner on that relay, without GitHub's page: "Sign in with GitHub" returns at once. The owner is the repo's owner, or the product's `org`. The relay keeps the GitHub token encrypted in D1 for 90 days and gives each page a grant that works only on this relay and only for that product. Signing out of one signs out of all. Rotating `GITHUB_OAUTH_CLIENT_SECRET` signs everyone out.
+
+iOS and Mac apps share a sign-in when each passes the same Keychain access group: `KeychainTokenStore(relay: relayURL, accessGroup: "TEAMID.com.example.feedback")`. The apps need one Apple team and that group in their Keychain Sharing entitlement. A browser and an app don't share a sign-in, and neither do two Android apps.
+
+### Place the element yourself
 
 The web sheet's source is `client/feedback.js`, with types in `client/feedback.d.ts`. The relay serves it at `GET /v1/feedback.js`, bundled with `modern-screenshot` and pointed at the relay it was loaded from:
 
@@ -274,7 +324,7 @@ The site's origin and repo have to be in the relay's `PRODUCTS` first. An app wi
 
 ## Adding a product
 
-Register the GitHub repository and its browser origins in the relay's `vars.PRODUCTS`. A trailing `:*` matches any port on a development origin. Give the relay's filing token access to the repo. Sharing an existing relay also shares its Cloudflare account and GitHub OAuth app; web sign-in requests GitHub's `repo` scope.
+Register the GitHub repository and its browser origins in the relay's `vars.PRODUCTS`. A product can have no repo if it names an `org` and lists `destinations` other than `github` and `inbox`; all its senders are then users. A trailing `:*` matches any port on a development origin. Give the relay's filing token access to the repo. Sharing an existing relay also shares its Cloudflare account and GitHub OAuth app; web sign-in requests GitHub's `repo` scope.
 
 ### Private origins
 
