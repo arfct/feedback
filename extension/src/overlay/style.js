@@ -74,7 +74,7 @@ details ul { margin: 6px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
 .sender button { flex: none; font-size: 13px; min-height: 30px; }
 .primary { background: var(--fb-accent); color: var(--fb-accent-fg); border-color: var(--fb-accent); padding: 10px; font-weight: 600; min-height: 44px; }
 /* Send stays in view while the panel scrolls. */
-.panel > .primary { flex: none; position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 8px var(--fb-bg); }
+.panel > .primary { flex: none; position: sticky; bottom: 0; z-index: 1; box-shadow: 0 8px 0 8px var(--fb-bg); }
 .status { margin: 0; font-size: 13px; color: var(--fb-muted); }
 .status.error { color: #d70015; }
 .status:empty { display: none; }
