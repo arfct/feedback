@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -111,13 +112,14 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.artifact.revisionkit.v2.ReportDestination
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** The root: the edit screen, then the confirmation step, then the receipt. */
+/** The root: the edit screen, then the confirmation step, then the receipt or what a local destination did. */
 @Composable
 internal fun FeedbackSheet(model: FeedbackSheetModel) {
     LaunchedEffect(Unit) { model.start() }
@@ -143,6 +145,7 @@ internal fun FeedbackSheet(model: FeedbackSheetModel) {
                 FeedbackSheetModel.Step.Edit -> FeedbackEditScreen(model)
                 FeedbackSheetModel.Step.Confirm -> FeedbackConfirmScreen(model)
                 is FeedbackSheetModel.Step.Sent -> FeedbackSentScreen(model, step.receipt)
+                is FeedbackSheetModel.Step.Finished -> FeedbackLocalScreen(model, step.result)
             }
         }
     }
@@ -682,7 +685,7 @@ internal fun FeedbackConfirmScreen(model: FeedbackSheetModel) {
                         CircularProgressIndicator(color = FeedbackOnAccent, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
                     }
-                    Text(if (model.sending) "Sending…" else "Send", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                    Text(model.sendTitle, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
                 }
             }
         },
@@ -739,21 +742,33 @@ internal fun FeedbackConfirmScreen(model: FeedbackSheetModel) {
                     }
                 }
             }
-            TextField(
-                value = draft.message,
-                onValueChange = { v -> model.edit { message = v } },
-                placeholder = { Text(if (listed.isEmpty()) "What happened?" else "Anything about the whole screen?") },
-                minLines = 3,
-                maxLines = 8,
-                shape = RoundedCornerShape(12.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = SheetColors.card(),
-                    unfocusedContainerColor = SheetColors.card(),
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            model.options?.let { FeedbackOptionsRows(model, it) }
+            if (model.isLocal) {
+                // A local destination takes the picture alone, so anything written stays behind.
+                if (draft.hasContent) {
+                    Text(
+                        "Only the picture and its drawings are included, not the written comments.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                TextField(
+                    value = draft.message,
+                    onValueChange = { v -> model.edit { message = v } },
+                    placeholder = { Text(if (listed.isEmpty()) "What happened?" else "Anything about the whole screen?") },
+                    minLines = 3,
+                    maxLines = 8,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = SheetColors.card(),
+                        unfocusedContainerColor = SheetColors.card(),
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Sender(model)
         }
     }
@@ -798,7 +813,9 @@ private fun Sender(model: FeedbackSheetModel) {
             }
             else -> {
                 val login = model.login
-                if (login != null) {
+                if (login != null && model.isLocal) {
+                    // A local destination has no sender.
+                } else if (login != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(buildAnnotatedString {
                             append("Sending as ")
@@ -810,7 +827,8 @@ private fun Sender(model: FeedbackSheetModel) {
                 } else {
                     OutlinedButton(onClick = { model.startSignIn() }) { Text("Sign in with GitHub") }
                     Text(
-                        "Replies reach you through GitHub only when you're signed in.",
+                        if (model.options == null) "Replies reach you through GitHub only when you're signed in."
+                        else "Sending to a product needs a sign-in. Sharing and saving don't.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -824,6 +842,39 @@ private fun Sender(model: FeedbackSheetModel) {
 /** After sending: "Sent." and the issue link, or the inbox text when there is no issue yet. */
 @Composable
 internal fun FeedbackSentScreen(model: FeedbackSheetModel, receipt: FeedbackReceipt) {
+    FinishedScreen(model, "Sent.") {
+        val issue = receipt.issue
+        if (receipt.isInbox || issue == null) {
+            // No issue yet: the report waits in the relay's inbox, or went to one adapter that files none.
+            val adapter = model.sentAdapter
+            val inbox = if (adapter != null && adapter != "inbox") "Report ${receipt.number}, for ${ReportDestination.adapterName(adapter)}."
+            else FeedbackCopy.inboxSent(receipt.number, model.signedIn)
+            Text(inbox, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
+        } else {
+            TextButton(onClick = { model.openUrl(issue) }) {
+                Text(if (receipt.isLocal) "Review #${receipt.number} (local)" else "Issue #${receipt.number}", fontWeight = FontWeight.Medium, fontSize = 17.sp)
+                Spacer(Modifier.width(6.dp))
+                Icon(FeedbackIcons.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+        }
+        receipt.title?.let {
+            Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
+        }
+    }
+}
+
+/** After a local destination: what happened, with no report number. */
+@Composable
+internal fun FeedbackLocalScreen(model: FeedbackSheetModel, result: LocalResult) {
+    FinishedScreen(model, result.title) {
+        Text(result.detail, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
+        if (result.canReturn) TextButton(onClick = { model.returnToConfirm() }) { Text("Back to the report", fontSize = 17.sp) }
+    }
+}
+
+/** The last step: a check mark, what happened, and Done. */
+@Composable
+private fun FinishedScreen(model: FeedbackSheetModel, title: String, detail: @Composable ColumnScope.() -> Unit) {
     BackHandler { model.close() }
     Column(
         Modifier
@@ -838,21 +889,8 @@ internal fun FeedbackSentScreen(model: FeedbackSheetModel, receipt: FeedbackRece
             Modifier.size(64.dp).background(FeedbackAccent, CircleShape).border(2.dp, FeedbackOnAccent, CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Filled.Check, contentDescription = null, tint = FeedbackOnAccent, modifier = Modifier.size(32.dp)) }
-        Text("Sent.", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-        val issue = receipt.issue
-        if (receipt.isInbox || issue == null) {
-            // No issue yet: the report waits in the relay's inbox.
-            Text(FeedbackCopy.inboxSent(receipt.number, model.signedIn), fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
-        } else {
-            TextButton(onClick = { model.openUrl(issue) }) {
-                Text(if (receipt.isLocal) "Review #${receipt.number} (local)" else "Issue #${receipt.number}", fontWeight = FontWeight.Medium, fontSize = 17.sp)
-                Spacer(Modifier.width(6.dp))
-                Icon(FeedbackIcons.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-        }
-        receipt.title?.let {
-            Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
-        }
+        Text(title, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        detail()
         Spacer(Modifier.weight(1f))
         AccentButton(
             onClick = { model.close() },

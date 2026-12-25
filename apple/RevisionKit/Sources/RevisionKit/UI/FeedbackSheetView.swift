@@ -182,6 +182,15 @@ struct FeedbackSheetView: View {
             case .sent(let receipt):
                 FeedbackSentView(model: model, receipt: receipt)
                     .transition(.opacity)
+            case .finished(let result):
+                FeedbackFinishedView(model: model, title: result.title) {
+                    Text(result.detail)
+                        .font(.body)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 32)
+                }
+                .transition(.opacity)
             }
         }
         // Unfilled controls take the label colour: the accent is only ever a fill.

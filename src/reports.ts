@@ -6,6 +6,7 @@ import { storeEntry } from "./inbox";
 import { findProduct, productAllowsOrigin, productSettings, type Product } from "./products";
 import { MAX_SCREENSHOTS, parsePoints, postReviewLinks, reviewBody, reviewUrl, screenshotParts, type Point, type Shot } from "./review";
 import { limitReports } from "./ratelimit";
+import { finishV1, storeV1, type V1Report } from "./v2/reports";
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 /** All of a report's screenshots together; each one is also held to MAX_IMAGE_BYTES. */
@@ -20,6 +21,11 @@ interface Sender {
   token: string;
 }
 
+/**
+ * POST /v1/reports. The form keeps its validation and responses; every accepted report is
+ * also stored as a version 2 envelope (src/v2/reports.ts fromV1) with a deliveries row for
+ * the path it took, so /v2/reports and agents see version 1 reports too.
+ */
 export async function handleReport(request: Request, env: Env): Promise<Response> {
   const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
   const limit = await limitReports(env, address);
@@ -85,10 +91,22 @@ export async function handleReport(request: Request, env: Env): Promise<Response
   const senderRepo = sender ? await repo(sender.token, product.repo).catch(() => null) : null;
   // The inbox branch. A signed-in sender who can push files directly, since they could open
   // the issue by hand anyway; Send and assign keeps its path. Everyone else goes to the inbox.
+  const v1: V1Report = { product, message, images, shots, pins: review?.pins ?? [], meta, origin, assign: !!assignee };
   if (productSettings(env, product).destination === "inbox" && !assignee && !senderRepo?.canPush) {
-    return storeEntry(env, product, { message, images, shots, pins: review?.pins ?? [], meta, sender: sender?.login ?? null, origin });
+    const kept = await storeEntry(env, product, { message, images, shots, pins: review?.pins ?? [], meta, sender: sender?.login ?? null, origin });
+    if (kept.status === 201) {
+      // The inbox entry and the report share an id and a number; the screenshots stay under the entry's keys.
+      const { entry, number } = await kept.clone().json() as { entry: string; number: number };
+      const { results } = await env.DB.prepare("SELECT key FROM entry_images WHERE entry_id = ?1 ORDER BY idx").bind(entry).all<{ key: string }>();
+      const report = await storeV1(env, { ...v1, id: entry }, sender?.login ?? null, "inbox", { number, keys: results.map((r) => r.key) });
+      await finishV1(env, report, "inbox", kept);
+    }
+    return kept;
   }
-  return file(env, product, message, images, shots, meta, sender, senderRepo, review, assignee);
+  const report = await storeV1(env, v1, sender?.login ?? null, "github");
+  const filed = await file(env, product, message, images, shots, meta, sender, senderRepo, review, assignee);
+  await finishV1(env, report, "github", filed);
+  return filed;
 }
 
 /** `web` is false when the product keeps its pin reviews on GitHub only: no viewer record and no link comment. */

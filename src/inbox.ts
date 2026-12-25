@@ -1,3 +1,4 @@
+import { mirrorInboxStatus } from "./store";
 // The inbox destination (docs/plans/2026-12-07-inbox.md): a report kept in D1 (record)
 // and R2 (screenshot) until someone who can push to the product's repo accepts it.
 import { store, type Image, type Stored } from "./assets";
@@ -333,7 +334,21 @@ async function decide(env: Env, row: Row, actor: string, status: "declined" | "d
     event(env, row.id, now, actor, status, { ...(note ? { note } : {}), ...(duplicateOf ? { of: duplicateOf } : {}) }),
   ]);
   if (!result.meta.changes) return problem(409, "already_accepted", "This entry is already a GitHub issue. Continue on the issue.");
+  await mirror(env, row.id, status, actor, { duplicateOf, note });
   return updated(env, row.id);
+}
+
+/**
+ * An entry and its version 2 report share an id: every decision here is mirrored onto the
+ * report row (src/store.ts mirrorInboxStatus), so /v2/reports and agents read the same status.
+ * A failure is logged and never fails the inbox action.
+ */
+async function mirror(env: Env, id: string, status: "new" | "accepted" | "declined" | "duplicate", actor: string, options: { duplicateOf?: string | null; note?: string | null } = {}): Promise<void> {
+  try {
+    await mirrorInboxStatus(env, id, status, actor, options);
+  } catch (e) {
+    console.log(JSON.stringify({ event: "inbox_mirror", outcome: "failed", message: e instanceof Error ? e.message : String(e) }));
+  }
 }
 
 async function reopen(env: Env, row: Row, actor: string): Promise<Response> {
@@ -344,6 +359,7 @@ async function reopen(env: Env, row: Row, actor: string): Promise<Response> {
     env.DB.prepare("UPDATE entries SET status = 'new', note = NULL, duplicate_of = NULL, decided_by = NULL, decided_at = NULL WHERE id = ?1 AND status IN ('declined', 'duplicate')").bind(row.id),
     event(env, row.id, now, actor, "reopened", { from: row.status }),
   ]);
+  await mirror(env, row.id, "new", actor);
   return updated(env, row.id);
 }
 
@@ -389,6 +405,7 @@ async function markAccepted(env: Env, row: Row, actor: string, issue: { url: str
       .bind(row.id, issue.url, issue.number, actor, now),
     event(env, row.id, now, actor, "accepted", { issue: issue.number, ...detail }),
   ]);
+  await mirror(env, row.id, "accepted", actor);
   return updated(env, row.id);
 }
 
@@ -487,6 +504,7 @@ export async function sweep(env: Env, now = new Date()): Promise<{ deleted: stri
       event(env, r.id, at, "relay", "declined", { note: COPY.expired }),
     ]));
   }
+  for (const r of old) await mirror(env, r.id, "declined", "relay", { note: COPY.expired });
   console.log(JSON.stringify({ event: "inbox_sweep", deleted: deleted.length, expired: old.length }));
   return { deleted, expired: old.length };
 }

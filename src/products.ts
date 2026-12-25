@@ -18,11 +18,36 @@ export interface FeedbackSettings {
   destination: "github" | "inbox";
 }
 
+/** One entry of a product's ordered destinations. The first is the primary. */
+export interface DestinationConfig {
+  adapter: string;
+  /** The webhook adapter's endpoint, or the chat adapters' incoming webhook when not in a secret. */
+  url?: string;
+  /** The name of a Worker secret: the webhook's signing key, or the chat adapters' webhook URL. */
+  secret?: string;
+}
+
+/** What system-level clients may report on, for GET /v2/products/resolve. */
+export interface SurfaceConfig {
+  origins?: string[];
+  bundleIds?: string[];
+  packages?: string[];
+}
+
 export interface ProductConfig extends Partial<FeedbackSettings> {
   /** Setting an iteration enables a persistent workspace for this product. */
   workspaceIteration?: string;
   repo: string;
   origins: string[];
+  /** Ordered destinations; replaces `destination` when set. */
+  destinations?: DestinationConfig[];
+  surfaces?: SurfaceConfig;
+  /** Refuse /v1/reports requests that carry no key, token or allowed origin. */
+  requireKey?: boolean;
+  /** Keep query strings on captured network URLs. */
+  keepQuery?: boolean;
+  /** false hides the product's reports from agents (MCP). */
+  agents?: boolean;
 }
 
 export interface Product extends ProductConfig {
@@ -111,4 +136,15 @@ export function productSettings(env: Env, product: Product): FeedbackSettings {
 /** A GitHub login: letters, digits and single hyphens, 39 characters at most. */
 function validLogin(value: unknown): string | undefined {
   return typeof value === "string" && /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(value) ? value : undefined;
+}
+
+/**
+ * The product's destinations in order. `destinations` wins; otherwise the resolved
+ * `destination` string: "github" is [{ adapter: "github" }], "inbox" is [{ adapter: "inbox" }].
+ */
+export function productDestinations(env: Env, product: Product): DestinationConfig[] {
+  if (Array.isArray(product.destinations) && product.destinations.length) {
+    return product.destinations.filter((d): d is DestinationConfig => !!d && typeof d === "object" && typeof d.adapter === "string");
+  }
+  return [{ adapter: productSettings(env, product).destination }];
 }
