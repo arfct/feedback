@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import com.artifact.revisionkit.v2.ReportDestination
 import com.artifact.revisionkit.v2.ReportedApp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -359,6 +360,25 @@ internal class FeedbackSheetModel(
         signIn = SignIn.Starting
         signInJob = scope.launch {
             try {
+                // A browser sign-in is good for one product, so a sheet that offers several, or an app with
+                // a token store of its own, takes GitHub's code.
+                val app = Feedback.configuration?.app?.packageName
+                if (options == null && sender == null && tokens is KeystoreTokenStore && app != null && FeedbackBrowserRequest.supports(app) && relay.offersBrowserSignIn(app)) {
+                    val request = FeedbackBrowserRequest(app)
+                    val returned = CompletableDeferred<String>()
+                    FeedbackSignInActivity.waiting = returned
+                    openUrl(request.startUrl(relay))
+                    val (token, who) = try {
+                        relay.exchangeCode(returned.await(), request.verifier)
+                    } finally {
+                        if (FeedbackSignInActivity.waiting === returned) FeedbackSignInActivity.waiting = null
+                    }
+                    tokens.save(token, who)
+                    login = who ?: "GitHub user"
+                    signIn = SignIn.Idle
+                    Log.i(TAG, "signed in through the browser")
+                    return@launch
+                }
                 val code = relay.startDeviceFlow()
                 signIn = SignIn.Code(code)
                 Log.i(TAG, "device code issued; waiting for GitHub")
@@ -386,6 +406,7 @@ internal class FeedbackSheetModel(
     }
 
     fun signOut() {
+        tokens.token()?.let { token -> scope.launch { relay.endSignIn(token) } }
         tokens.clear()
         login = null
         refreshProducts()

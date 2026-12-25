@@ -106,21 +106,22 @@ object Feedback {
      * Sets the product id the relay files under (a key of its `PRODUCTS`) and
      * starts following the app's activities for the screenshot trigger. Call
      * once at launch, from `Application.onCreate`; calling it again replaces
-     * the product and relay.
+     * the product and relay. Without a product, the relay finds the one that
+     * lists this app's package name in its `surfaces.packages`.
      */
     @JvmStatic
     @JvmOverloads
     fun configure(
         context: Context,
-        product: String,
+        product: String? = null,
         relay: String = FeedbackRelay.DEFAULT_URL,
         tokenStore: FeedbackTokenStore? = null,
     ) {
         val app = context.applicationContext as Application
-        configuration = Configuration(app, FeedbackRelay(product, relay), tokenStore ?: KeystoreTokenStore(app, relay))
+        configuration = Configuration(app, FeedbackRelay(product ?: "app:${app.packageName}", relay), tokenStore ?: KeystoreTokenStore(app, relay))
         button.loadPlacement(app)
         tracker.install(app)
-        Log.i(TAG, "configured product=$product relay=$relay screenshotTrigger=$screenshotTriggerAvailable shakeTrigger=$shakeTriggerAvailable")
+        Log.i(TAG, "configured product=${configuration?.relay?.product} relay=$relay screenshotTrigger=$screenshotTriggerAvailable shakeTrigger=$shakeTriggerAvailable")
     }
 
     /**

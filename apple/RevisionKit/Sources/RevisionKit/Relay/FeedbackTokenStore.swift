@@ -25,6 +25,15 @@ public struct KeychainTokenStore: FeedbackTokenStore {
         service = "com.artifact.revision.token.\(relay.host ?? "relay")\(relay.port.map { ":\($0)" } ?? "")"
     }
 
+    /// Whether other apps can read this item: an access group, or a Mac app outside the sandbox.
+    var isShared: Bool {
+        #if os(macOS)
+        accessGroup != nil || ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] == nil
+        #else
+        accessGroup != nil
+        #endif
+    }
+
     var query: [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
         if let accessGroup {

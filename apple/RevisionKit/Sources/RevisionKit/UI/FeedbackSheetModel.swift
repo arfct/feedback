@@ -460,6 +460,19 @@ final class FeedbackSheetModel {
         signIn = .starting
         signInTask = Task {
             do {
+                // A browser sign-in is good for one product, so an app that offers several, or keeps
+                // its sign-in in a store of its own choosing, takes GitHub's code instead.
+                if options == nil, (tokens as? KeychainTokenStore)?.isShared == false, await relay.offersBrowserSignIn(app: FeedbackRelay.appID) {
+                    let granted = try await FeedbackBrowserSignIn().signIn(relay: relay, app: FeedbackRelay.appID)
+                    let me = try? await relay.whoami(token: granted.token)
+                    try Task.checkCancellation()
+                    tokens.save(token: granted.token, login: granted.login)
+                    login = granted.login ?? "GitHub user"
+                    canWrite = me?.canWrite ?? false
+                    signIn = .idle
+                    log.info("signed in through the browser")
+                    return
+                }
                 let code = try await relay.startDeviceFlow()
                 signIn = .code(code)
                 log.info("device code issued; waiting for GitHub")
@@ -488,6 +501,7 @@ final class FeedbackSheetModel {
     }
 
     func signOut() {
+        if let token = tokens.token() { Task { [relay] in await relay.endSignIn(token: token) } }
         tokens.clear()
         login = nil
         canWrite = false

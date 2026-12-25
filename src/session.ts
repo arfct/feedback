@@ -69,6 +69,10 @@ export async function grant(env: Env, sessionId: string, product: string, now = 
   return value;
 }
 
+export async function sessionExists(env: Env, id: string, now = Date.now()): Promise<boolean> {
+  return !!(await env.DB.prepare("SELECT 1 FROM sessions WHERE id = ?1 AND expires_at > ?2").bind(id, now).first());
+}
+
 export async function endSession(env: Env, id: string): Promise<void> {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM session_grants WHERE session_id = ?1").bind(id),

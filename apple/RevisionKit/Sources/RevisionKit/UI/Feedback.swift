@@ -99,6 +99,12 @@ public enum Feedback {
         log.info("configured product=\(product, privacy: .public) relay=\(relay.absoluteString, privacy: .public)")
     }
 
+    /// The one-line setup: the relay finds the product that lists this app's bundle ID
+    /// in its `surfaces.bundleIds`.
+    public static func configure(relay: URL, tokenStore: (any FeedbackTokenStore)? = nil) {
+        configure(product: FeedbackRelay.productForThisApp, relay: relay, tokenStore: tokenStore)
+    }
+
     /// Captures the key window into the report's screenshots and opens the
     /// sheet over it, with the new capture selected. With five already
     /// collected it opens on those without capturing.

@@ -11,7 +11,7 @@ struct MinimalDemoApp: App {
         #else
         let relay = FeedbackRelay.defaultURL
         #endif
-        Feedback.configure(product: "demo", relay: relay)
+        Feedback.configure(relay: relay)
     }
 
     var body: some Scene {

@@ -26,7 +26,7 @@ object DebugHooks {
 
     fun run(context: Context, intent: Intent) {
         intent.getStringExtra("feedback_relay")?.let { relay ->
-            Feedback.configure(context.applicationContext, product = "demo", relay = relay)
+            Feedback.configure(context.applicationContext, relay = relay)
             Log.i(TAG, "relay=$relay")
         }
         val sent = intent.getStringExtra("feedback_sent")

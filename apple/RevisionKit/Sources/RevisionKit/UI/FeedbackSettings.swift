@@ -22,7 +22,7 @@ final class FeedbackSettingsModel {
         buttonShown = Feedback.isButtonShown
         tokens = config.tokens
         login = config.tokens.token() == nil ? nil : config.tokens.login()
-        product = config.relay.product
+        product = config.relay.product.hasPrefix("app:") ? String(config.relay.product.dropFirst(4)) : config.relay.product
         relayHost = config.relay.baseURL.host ?? config.relay.baseURL.absoluteString
     }
 

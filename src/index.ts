@@ -1,4 +1,4 @@
-import { callback, pollDevice, startDevice, startWeb, whoami } from "./auth";
+import { callback, confirm, exchange, pollDevice, startDevice, startWeb, whoami } from "./auth";
 import { failure, json, preflight, withCors } from "./http";
 import studioClient from "./generated/studio-client";
 import { handleStudio } from "./studio";
@@ -8,7 +8,7 @@ import reviewPage from "./generated/review-page";
 import inboxPage from "./generated/inbox-page";
 import { useGitHubStub } from "./github";
 import { handleInbox, sweep } from "./inbox";
-import { findProduct, productForOrigin, productSettings } from "./products";
+import { appIds, findProduct, productForOrigin, productSettings } from "./products";
 import { handleReview, MAX_SCREENSHOTS } from "./review";
 import { handleReport } from "./reports";
 import { retryDeliveries } from "./destinations";
@@ -78,6 +78,10 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       return startWeb(request, url, env);
     case "GET /auth/callback":
       return callback(request, url, env);
+    case "POST /v1/auth/confirm":
+      return confirm(request, env);
+    case "POST /v1/auth/exchange":
+      return exchange(request, env);
     case "GET /v1/whoami":
       return whoami(request, url, env);
     case "GET /v1/embed.js":
@@ -91,7 +95,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       const product = named ? findProduct(env, named) : productForOrigin(env, request.headers.get("Origin"));
       if (!product) return failure(404, "unknown_product", named ? "Unknown product." : "No single product lists this origin. Name the product.");
       // maxScreenshots tells a client this relay files every `image` of a report.
-      return json({ product: product.id, ...productSettings(env, product), maxScreenshots: MAX_SCREENSHOTS }, 200, { "Cache-Control": "no-store" });
+      // appSignIn answers an app that asks whether it can sign in through the browser.
+      const app = url.searchParams.get("app");
+      return json({ product: product.id, ...productSettings(env, product), maxScreenshots: MAX_SCREENSHOTS, ...(app ? { appSignIn: appIds(product).includes(app) } : {}) }, 200, { "Cache-Control": "no-store" });
     }
     case "GET /review":
       return new Response(reviewPage, { headers: PAGE_HEADERS });

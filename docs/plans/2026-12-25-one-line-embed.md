@@ -14,6 +14,9 @@ Any site adds Revision with one script tag. The relay decides where each report 
 8. **Sign-in is shared by a redirect, not by a hidden frame.** Browsers block third-party cookies, so a second product still needs one click on "Sign in with GitHub". It doesn't show GitHub's page.
 9. **A product may have no repo.** It then names its `org` and its destinations, and has no developers.
 
+10. **Native apps name nothing either.** An app sends `app:` and its bundle ID or package name, and the relay finds the product whose `surfaces` list it. Nothing proves the ID, as nothing proved the product name before.
+11. **Apps sign in through the system browser.** That shares the relay's cookie with the owner's websites and other apps. A person confirms on the relay's page, because any app can claim a URL scheme, and PKCE keeps a code from any app but the one that asked. Apps with a shared Keychain group keep the device code: a grant is for one product and that store serves several.
+
 ## Compatibility
 
 - `<feedback-widget>`, `/v1/reports` and the older `destination` setting work as before. Native apps and personal tokens still send GitHub tokens directly.
@@ -22,6 +25,5 @@ Any site adds Revision with one script tag. The relay decides where each report 
 
 ## Open
 
-1. Android apps don't share a sign-in. Android has no shared keychain; it needs an account authenticator or a browser sign-in through the relay's cookie.
-2. A browser and a native app don't share a sign-in.
-3. Chromium's automatic screenshot fails on a page whose `style-src` refuses inline styles. The cause is in `modern-screenshot`.
+1. On Android, if the system destroys the app's activity while the browser is open, the sheet closes and the draft is lost. Seen with "Don't keep activities" on.
+2. Chromium's automatic screenshot fails on a page whose `style-src` refuses inline styles. The cause is in `modern-screenshot`.

@@ -162,7 +162,7 @@ struct FeedbackConfirmView: View {
             case .starting:
                 HStack(spacing: 8) {
                     ProgressView()
-                    Text("Asking GitHub for a code…").foregroundStyle(.secondary)
+                    Text("Signing in…").foregroundStyle(.secondary)
                 }
             case .idle, .failed:
                 if model.login != nil, isLocal {

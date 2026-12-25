@@ -201,13 +201,14 @@ A pin review's record names the attachment URL and the SHA-256 of the uploaded b
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /v1/settings?product=…` | Without `product`, finds the one product that lists the request's `Origin`, or answers 404. Returns the `product` ID, `signIn` when it is `false`, and the resolved `reviewMode`, `webReview`, `destination`, `maxScreenshots` (`5`) and, when set, `assignee`. A client sends more than one screenshot only to a relay that returns `maxScreenshots`. |
+| `GET /v1/settings?product=…` | Without `product`, finds the one product that lists the request's `Origin`, or answers 404. `product=app:<app ID>` finds the one that lists the app, here and in every other call. With `app=<app ID>`, returns `appSignIn`: whether that app can sign in through the browser. Returns the `product` ID, `signIn` when it is `false`, and the resolved `reviewMode`, `webReview`, `destination`, `maxScreenshots` (`5`) and, when set, `assignee`. A client sends more than one screenshot only to a relay that returns `maxScreenshots`. |
 | `POST /v1/reports` | Files an issue. Multipart `product`, `message` (up to 5000 characters), optional `image` (PNG/JPEG, up to 10 MB each) repeated once per screenshot, up to five and 25 MB together (a sixth is `400 too_many_images`, more bytes `413 too_large`), JSON `meta`, and optional JSON `shots` with one `{route, capturedAt}` per image. `review=1` with JSON `pins` files a pin review and requires an image: up to 20 comments, each `{x,y,text}` for a point or `{x,y,w,h,text}` for a region, normalized to 0–1 and inside the image, with an optional `image`, the 0-based index of its screenshot (default `0`), and 3,000 characters in total across the report. The message may be empty only when there is at least one comment. An optional `Authorization: token <t>` identifies the sender. |
 | `GET /review` | Review viewer. `product` and `issue` for a GitHub review; `local` on the disk server. |
 | `GET /v1/review`, `GET /v1/review/image?index=0` | The discussion and original screenshots of a GitHub review, one per `index`. |
 | `POST /v1/review/events` | Adds a comment or point, replies, or changes a point's status. |
 | `POST /v1/auth/device`, `POST /v1/auth/device/poll` | Starts native sign-in and polls the device grant. |
-| `GET /v1/auth/start`, `GET /auth/callback`, `GET /v1/whoami` | Web OAuth and sender identification. |
+| `GET /v1/auth/start`, `GET /auth/callback`, `GET /v1/whoami` | Web OAuth and sender identification. An app passes `return=revision.<app ID>://signin` and a PKCE `challenge`. |
+| `POST /v1/auth/confirm`, `POST /v1/auth/exchange` | The person's agreement to an app's sign-in, and the app's exchange of `{ code, verifier }` for its grant. |
 | `POST /v1/auth/signout` | Ends the [shared sign-in](#one-sign-in-for-an-organizations-products) the presented grant belongs to. |
 | `GET /inbox`, `/v1/inbox` | The [inbox](#inbox) page and triage API. |
 | `GET /v1/embed.js`, `GET /v1/feedback.js`, `GET /v1/health` | The one-line script, the web component and deployment health. |
@@ -296,7 +297,25 @@ A page with a Content-Security-Policy needs the relay in `script-src` and `conne
 
 A browser that has signed in to one product is signed in to every product of the same owner on that relay, without GitHub's page: "Sign in with GitHub" returns at once. The owner is the repo's owner, or the product's `org`. The relay keeps the GitHub token encrypted in D1 for 90 days and gives each page a grant that works only on this relay and only for that product. Signing out of one signs out of all. Rotating `GITHUB_OAUTH_CLIENT_SECRET` signs everyone out.
 
-iOS and Mac apps share a sign-in when each passes the same Keychain access group: `KeychainTokenStore(relay: relayURL, accessGroup: "TEAMID.com.example.feedback")`. The apps need one Apple team and that group in their Keychain Sharing entitlement. A browser and an app don't share a sign-in, and neither do two Android apps.
+iOS and Mac apps share a sign-in when each passes the same Keychain access group: `KeychainTokenStore(relay: relayURL, accessGroup: "TEAMID.com.example.feedback")`. The apps need one Apple team and that group in their Keychain Sharing entitlement. Other iOS and Android apps sign in on the relay's page in the system browser, so they use the same sign-in as the owner's websites. The page names the app and asks the person to continue, because any app can claim a URL scheme. The app gets a grant for its one product, never the GitHub token. This needs the app's ID in the product's `surfaces`; without it, or with a relay that predates it, the app uses GitHub's device code. Apps that set an access group or their own token store, unsandboxed Mac apps, and Android packages with capitals or `_` in the name also use the code.
+
+### Native apps
+
+One line sets up an app whose bundle ID or package name the product lists:
+
+```swift
+Feedback.configure(relay: URL(string: "https://review.example.com")!)
+```
+
+```kotlin
+Feedback.configure(this, relay = "https://review.example.com")
+```
+
+```json
+"web": { "repo": "example-owner/web-app", "surfaces": { "bundleIds": ["com.example.app"], "packages": ["com.example.app"] } }
+```
+
+When several products list one app, the relay answers 404 and the app passes `product`.
 
 ### Place the element yourself
 

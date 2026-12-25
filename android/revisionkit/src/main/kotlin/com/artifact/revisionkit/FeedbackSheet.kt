@@ -809,7 +809,9 @@ private fun Sender(model: FeedbackSheetModel) {
             FeedbackSheetModel.SignIn.Starting -> Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Asking GitHub for a code…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Signing in…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { model.cancelSignIn() }) { Text("Cancel") }
             }
             else -> {
                 val login = model.login

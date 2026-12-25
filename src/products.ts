@@ -106,9 +106,21 @@ export function extraOrigins(env: Env): Record<string, string[]> {
   }
 }
 
+/** A native app that doesn't name its product sends `app:` and its bundle ID or package name. */
+const APP_PREFIX = "app:";
+
+/** The bundle IDs and package names a product lists. */
+export function appIds(product: ProductConfig): string[] {
+  return [...(product.surfaces?.bundleIds ?? []), ...(product.surfaces?.packages ?? [])];
+}
+
 export function findProduct(env: Env, id: string | null | undefined): Product | undefined {
   if (!id) return undefined;
   const config = configuredProducts(env);
+  if (id.startsWith(APP_PREFIX)) {
+    const matches = Object.keys(config).filter((key) => appIds(config[key]).includes(id.slice(APP_PREFIX.length)));
+    return matches.length === 1 ? findProduct(env, matches[0]) : undefined;
+  }
   if (!Object.hasOwn(config, id)) return undefined;
   return { ...config[id], id, repo: config[id].repo ?? "" };
 }

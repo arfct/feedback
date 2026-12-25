@@ -107,7 +107,7 @@ internal object FeedbackSettingsPresenter {
             shakeAvailable = Feedback.shakeTriggerAvailable,
             buttonShown = Feedback.isButtonShown,
             login = if (config.tokens.token() == null) null else config.tokens.login(),
-            product = config.relay.product,
+            product = config.relay.product.removePrefix("app:"),
             relayHost = runCatching { Uri.parse(config.relay.baseUrl).host }.getOrNull() ?: config.relay.baseUrl,
             onTriggers = { disabled ->
                 FeedbackPreferences.setDisabledTriggers(config.app, disabled)

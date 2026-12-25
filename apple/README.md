@@ -78,6 +78,7 @@ Known limits: `cacheDisplay(in:to:)` doesn't draw Liquid Glass or other vibrancy
 
 | | |
 |---|---|
+| `Feedback.configure(relay:tokenStore:)` | The setup without a product: the relay finds the one that lists this app's bundle ID in `surfaces.bundleIds`. |
 | `Feedback.configure(product:relay:tokenStore:)` | Call once at launch. `relay` defaults to `FeedbackRelay.defaultURL` (https://feedback.artifact.com). The GitHub token goes in the Keychain, one per relay host. |
 | `Feedback.theme` | The accent that fills comment markers, the Send and Done buttons, the selected tool and the floating button, and the colour of the text and edge on it. Revision lime `#c6ff00` and ink `#0b0d12` by default. `Feedback.theme = FeedbackTheme(accent: .indigo, onAccent: .white)` changes both; set it before the sheet first shows. The pen and the box stay red. |
 | `Feedback.triggers` | What opens the sheet by itself. `[.screenshot]` by default: taking a screenshot in the app opens it (iOS only). Set `[]` to open it only from your own UI. `.pencil` (off by default, iOS only) opens it when Apple Pencil starts drawing on any screen; see [Draw and speak](#draw-and-speak). |
@@ -102,7 +103,7 @@ Known limits: `cacheDisplay(in:to:)` doesn't draw Liquid Glass or other vibrancy
    - Apple Pencil draws with the pen while Comment is selected, and with the selected tool otherwise; a finger uses the selected tool. The pen shows the Apple Pencil symbol on iPad, when the system prefers Pencil-only drawing, and after the first Pencil touch.
    - Up to 20 comments and 3000 characters, like the web sheet.
 3. **Confirm.** Send opens a summary: the screenshot shrunk, with its markers and drawings; the numbered comments in order; an optional message about the whole screen; the sender row; and the final Send. Back returns to editing.
-   - Signed out, the sender row shows "Sign in with GitHub" and "Replies reach you through GitHub only when you're signed in." Sign-in uses GitHub's device flow through the relay (`/v1/auth/device` and `/v1/auth/device/poll`), honouring `interval` and `slow_down`: the sheet shows the code and opens github.com/login/device.
+   - Signed out, the sender row shows "Sign in with GitHub" and "Replies reach you through GitHub only when you're signed in." Sign-in opens the relay's page in the system's browser sheet when the product lists the app's bundle ID (see [one sign-in](../README.md#one-sign-in-for-an-organizations-products)). Otherwise it uses GitHub's device flow through the relay (`/v1/auth/device` and `/v1/auth/device/poll`), honouring `interval` and `slow_down`: the sheet shows the code and opens github.com/login/device.
    - Signed in, it shows "Sending as @login" and Sign out.
    - If the relay answers `401 invalid_token`, the sheet signs out and offers to send without it.
 4. **Sent.** It shows "Sent." and the issue link. When the relay kept the report in its inbox (the receipt's `as` is `"inbox"`, with `entry` and no `issue`), it shows "Report N." for an anonymous sender, or "Report N. If it becomes an issue, you are mentioned there." for a signed-in one instead. That text lives in `FeedbackCopy` (`Core/FeedbackCopy.swift`).

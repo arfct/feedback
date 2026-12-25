@@ -171,6 +171,9 @@ internal class FeedbackPresenter {
         Log.i(TAG, "sheet closed")
     }
 
+    /** The task of the activity the sheet is over. */
+    val hostTaskId: Int? get() = host?.taskId
+
     fun hostDestroyed(activity: Activity) {
         if (host === activity) dismiss()
     }

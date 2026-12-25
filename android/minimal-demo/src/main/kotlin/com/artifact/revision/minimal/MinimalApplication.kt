@@ -9,7 +9,7 @@ const val LOCAL_RELAY = "http://127.0.0.1:8787"
 class MinimalApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        // Product "demo" has destination "inbox" in the local relay's config.
-        Feedback.configure(this, product = "demo", relay = LOCAL_RELAY)
+        // The local relay's config lists this package under product "demo".
+        Feedback.configure(this, relay = LOCAL_RELAY)
     }
 }

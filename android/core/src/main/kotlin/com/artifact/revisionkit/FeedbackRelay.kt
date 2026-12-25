@@ -132,6 +132,31 @@ class FeedbackRelay(
         return FeedbackIdentity(login, canWrite)
     }
 
+    /** Whether the relay can sign [app] in through the browser. False from relays that predate it. */
+    suspend fun offersBrowserSignIn(app: String): Boolean = try {
+        bool(json(perform(FeedbackRequest("GET", url("/v1/settings", mapOf("product" to product, "app" to app)), timeoutMillis = 5_000)))["appSignIn"]) ?: false
+    } catch (_: FeedbackError) {
+        false
+    }
+
+    /** `POST /v1/auth/exchange`: the grant for a browser sign-in's code, and the login. */
+    suspend fun exchangeCode(code: String, verifier: String): Pair<String, String?> {
+        val body = JsonObject(mapOf("code" to JsonPrimitive(code), "verifier" to JsonPrimitive(verifier))).toString().toByteArray()
+        val response = perform(FeedbackRequest("POST", url("/v1/auth/exchange"), mapOf("Content-Type" to "application/json"), body))
+        val obj = json(response)
+        val token = JsonText.string(obj["token"]) ?: throw FeedbackError.BadResponse(response.status)
+        return token to JsonText.string(obj["login"])
+    }
+
+    /** Ends a browser sign-in at the relay, for every product that shares it. GitHub tokens are left alone. */
+    suspend fun endSignIn(token: String) {
+        if (!token.startsWith("rvs_")) return
+        try {
+            perform(FeedbackRequest("POST", url("/v1/auth/signout"), mapOf("Authorization" to "token $token")))
+        } catch (_: FeedbackError) {
+        }
+    }
+
     // Plumbing
 
     internal fun url(path: String, query: Map<String, String> = emptyMap()): String {
