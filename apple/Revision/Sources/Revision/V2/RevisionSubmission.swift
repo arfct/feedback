@@ -18,8 +18,10 @@ public struct RevisionSubmission: Sendable {
     public var app: ReportedApp?
     public var pageURL: URL?
     public var destination: ReportDestination?
+    /// The page's context from the browser extension, when the person's address is still that page's.
+    public var page: PageContext?
 
-    public init(message: String, comments: [RevisionComment], screenshots: [ReportEnvelope.Screenshot], assign: Bool = false, token: String? = nil, app: ReportedApp? = nil, pageURL: URL? = nil, destination: ReportDestination? = nil) {
+    public init(message: String, comments: [RevisionComment], screenshots: [ReportEnvelope.Screenshot], assign: Bool = false, token: String? = nil, app: ReportedApp? = nil, pageURL: URL? = nil, destination: ReportDestination? = nil, page: PageContext? = nil) {
         self.message = message
         self.comments = comments
         self.screenshots = screenshots
@@ -28,6 +30,7 @@ public struct RevisionSubmission: Sendable {
         self.app = app
         self.pageURL = pageURL
         self.destination = destination
+        self.page = page
     }
 }
 

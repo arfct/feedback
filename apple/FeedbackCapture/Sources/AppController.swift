@@ -9,6 +9,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var tokens: any RevisionTokenStore
     lazy var account = Account(relay: settings.relay, tokens: tokens)
     lazy var sender = ReportSender { [unowned self] in self.relay }
+    lazy var handoffs = Handoffs(relay: sender.local)
+    private var outboxTimer: Timer?
     let capturer = ScreenCapturer()
     let chooser = ModeChooser()
     let permission = PermissionFlow()
@@ -44,6 +46,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         configureKit()
         Revision.onAddAnother = { [weak self] in self?.hotkeyPressed() }
         sender.onSent = { [weak self] envelope, receipt in self?.recordSent(envelope, receipt) }
+        sender.token = { [weak self] in self?.tokens.token() }
+        handoffs.start { [weak self] page in await self?.captureForExtension(page) }
+        startOutbox()
         observeWindows()
         log.info("started relay=\(self.settings.relay.absoluteString, privacy: .public)")
     }
@@ -54,6 +59,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { throw .invalidReport("Revision quit.") }
             return try await self.sender.submit(submission)
         }
+    }
+
+    /// Tries the waiting reports at launch and every 30 seconds. With none, it only reads a folder.
+    private func startOutbox() {
+        outboxTimer = .scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sendWaiting(all: false) }
+        }
+        sendWaiting(all: false)
+    }
+
+    private func sendWaiting(all: Bool) {
+        Task { await sender.flush(all: all) }
     }
 
     // MARK: Status item and menu
@@ -111,6 +128,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         recents.submenu = submenu
         menu.addItem(recents)
+        let waiting = sender.outbox.entries
+        if !waiting.isEmpty { menu.addItem(waitingItem(waiting)) }
         menu.addItem(.separator())
 
         account.refresh()
@@ -128,6 +147,41 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         let quit = NSMenuItem(title: "Quit Revision", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
+    }
+
+    /// The outbox: why each report waits, and a way to send or discard it.
+    private func waitingItem(_ entries: [Outbox.Entry]) -> NSMenuItem {
+        let item = NSMenuItem(title: "Waiting Reports (\(entries.count))", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        let send = NSMenuItem(title: "Send Now", action: #selector(sendWaitingNow), keyEquivalent: "")
+        send.target = self
+        submenu.addItem(send)
+        submenu.addItem(.separator())
+        for entry in entries {
+            let reason = entry.problem ?? (entry.isLocal ? "Waiting for the local relay" : "Not sent yet")
+            let report = NSMenuItem(title: "\(entry.envelope.product): \(reason)", action: nil, keyEquivalent: "")
+            let discard = NSMenuItem(title: "Discard…", action: #selector(discardWaiting(_:)), keyEquivalent: "")
+            discard.representedObject = entry.key
+            discard.target = self
+            report.submenu = NSMenu()
+            report.submenu?.addItem(discard)
+            submenu.addItem(report)
+        }
+        item.submenu = submenu
+        return item
+    }
+
+    @objc func sendWaitingNow() { sendWaiting(all: true) }
+
+    @objc func discardWaiting(_ item: NSMenuItem) {
+        guard let key = item.representedObject as? String, let entry = sender.outbox.entry(key) else { return }
+        let alert = NSAlert()
+        alert.messageText = "Discard this report?"
+        alert.informativeText = "The report for \(entry.envelope.product) has not been sent. Its text and pictures will be deleted."
+        alert.addButton(withTitle: "Discard").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn { sender.outbox.remove(entry) }
     }
 
     @objc func captureFromMenu(_ item: NSMenuItem) {
@@ -156,6 +210,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if settingsWindow == nil {
             let model = SettingsModel(settings: settings)
             model.apply = { [weak self] shortcut in self?.hotkey.register(shortcut) ?? false }
+            model.local = sender.local
             model.relayChanged = { [weak self] in self?.relayChanged() }
             settingsWindow = makeWindow("Revision Settings", size: CGSize(width: 480, height: 420)) {
                 SettingsView(model: model, account: account) { [weak self] in self?.showSignIn() }
@@ -190,18 +245,24 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Capture
 
-    func capture(_ mode: CaptureMode, app: CapturedApp?) async {
+    /// The extension was clicked on a page it can't capture.
+    func captureForExtension(_ page: PageContext?) async {
+        await capture(.window, app: FrontmostTracker.shared.record(), page: page, remembersMode: false)
+    }
+
+    /// - Parameter page: The page's context, when the extension sent it along.
+    func capture(_ mode: CaptureMode, app: CapturedApp?, page: PageContext? = nil, remembersMode: Bool = true) async {
         guard !busy else { return }
         busy = true
         defer { busy = false }
-        settings.lastMode = mode
+        if remembersMode { settings.lastMode = mode }
         if Revision.isPresented {
             // Capturing with the sheet open is "Add another screen".
             Revision.setAside()
             try? await Task.sleep(for: .milliseconds(300))
         }
         guard let capture = await takeCapture(mode, app: app) else { return }
-        annotate(capture)
+        annotate(capture, page: page)
     }
 
     func takeCapture(_ mode: CaptureMode, app: CapturedApp?) async -> Capture? {
@@ -246,10 +307,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    func annotate(_ capture: Capture) {
+    func annotate(_ capture: Capture, page: PageContext? = nil) {
         // The app and context come from the report's first capture.
         if sender.context == nil || Revision.screenshotCount == 0 {
             startReport(capture, others: CapturedApp.running())
+            if let page { Revision.options?.receive(page) } else { askForPage(capture) }
         }
         Revision.present(image: capture.image, scale: capture.scale, capturedAt: capture.capturedAt, route: capture.windowTitle, screen: capture.screen ?? NSScreen.main)
     }
@@ -262,12 +324,26 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             detected: capture.app?.reported(windowTitle: capture.windowTitle),
             others: others.map { $0.reported() },
             local: local,
+            agents: LocalAgents(startCommand: LocalRelay.startCommand) { [sender] app, origin in await sender.local.find(app: app, origin: origin) },
             remembered: { [settings] app in settings.rememberedDestination(for: app?.bundleId) },
             onDelivered: { [weak self] app, destination in
                 self?.settings.remember(destination, for: app?.bundleId)
                 self?.sender.context = nil
+                self?.handoffs.withdraw()
             }
         )
+    }
+
+    /// Asks the browser extension which page a browser window shows. The person answers with one click on it.
+    func askForPage(_ capture: Capture) {
+        handoffs.withdraw()
+        guard let options = Revision.options, let bundleId = capture.app?.bundleId, let browser = CapturedApp.extensionBrowsers[bundleId] else { return }
+        handoffs.ask(bundleId: bundleId, windowTitle: capture.windowTitle, capturedAt: capture.capturedAt) { [weak options] in
+            options?.pageHint = "Click Revision in \(browser)'s toolbar to fill this in."
+        } onAnswer: { [weak options] page in
+            options?.pageHint = nil
+            if let page { options?.receive(page) }
+        }
     }
 
     func recordSent(_ envelope: ReportEnvelope, _ receipt: ReportReceipt) {
@@ -300,6 +376,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if closing?.identifier == Revision.windowIdentifier, Revision.screenshotCount == 0 {
             sender.context = nil
             Revision.options = nil
+            handoffs.withdraw()
         }
     }
 }

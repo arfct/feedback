@@ -1,17 +1,42 @@
 import Foundation
 
-/// Where a report goes: a relay product, or somewhere on this device.
+/// A product on the hosted relay, and one of its destinations when only that one is meant.
+public struct HostedProduct: Codable, Hashable, Sendable {
+    public var product: String
+    public var adapter: String?
+    public init(product: String, adapter: String? = nil) {
+        self.product = product
+        self.adapter = adapter
+    }
+}
+
+/// Where a report goes: a relay product, an agent on this computer, or a picture kept on this device.
 public enum ReportDestination: Codable, Hashable, Sendable {
     /// A product on the relay. `adapter` is one of its configured destinations,
     /// such as `github`; nil sends to all of them.
     case relay(product: String, adapter: String? = nil)
+    /// An agent on this computer that works in the folder `root`, and with `also` a hosted product too.
+    case agent(project: String, root: String, also: HostedProduct? = nil)
     /// The images, drawings included, on the pasteboard. No relay request.
     case copyImage
     /// The images, drawings included, in files. No relay request.
     case saveFile
 
-    public var isLocal: Bool {
-        if case .relay = self { false } else { true }
+    /// Copies or saves the picture and sends nothing.
+    public var isLocal: Bool { self == .copyImage || self == .saveFile }
+
+    /// The hosted product it goes to, alone or beside a local agent. Only that needs a sign-in.
+    public var hosted: HostedProduct? {
+        switch self {
+        case .relay(let product, let adapter): HostedProduct(product: product, adapter: adapter)
+        case .agent(_, _, let also): also
+        case .copyImage, .saveFile: nil
+        }
+    }
+
+    /// The choice in the menu, without what it is also sent to.
+    var primary: ReportDestination {
+        if case .agent(let project, let root, _) = self { .agent(project: project, root: root) } else { self }
     }
 
     public var product: String? {
@@ -35,6 +60,7 @@ public enum ReportDestination: Codable, Hashable, Sendable {
     public var title: String {
         switch self {
         case .relay(let product, let adapter): adapter.map { "\(product): \(Self.adapterName($0))" } ?? product
+        case .agent(let project, _, let also): "\(project): local agent" + (also.map { " and \($0.product)" } ?? "")
         case .copyImage: "Copy image"
         case .saveFile: "Save to file…"
         }
@@ -61,17 +87,20 @@ public struct ReportedApp: Equatable, Sendable, Identifiable {
     public var windowTitle: String?
     /// The send step offers a page address for a browser.
     public var isBrowser: Bool
+    /// Where the running app's bundle is. Only the local relay is asked about it; no report has it.
+    public var bundlePath: String?
 
     public var id: String { bundleId ?? name ?? "app" }
     public var title: String { name ?? bundleId ?? "App" }
 
-    public init(bundleId: String?, name: String?, version: String? = nil, build: String? = nil, windowTitle: String? = nil, isBrowser: Bool = false) {
+    public init(bundleId: String?, name: String?, version: String? = nil, build: String? = nil, windowTitle: String? = nil, isBrowser: Bool = false, bundlePath: String? = nil) {
         self.bundleId = bundleId
         self.name = name
         self.version = version
         self.build = build
         self.windowTitle = windowTitle
         self.isBrowser = isBrowser
+        self.bundlePath = bundlePath
     }
 }
 
@@ -114,6 +143,7 @@ public struct ReportAttempts: Sendable {
         envelope.id = ""
         envelope.createdAt = .distantPast
         envelope.context?.device = nil
+        envelope.context?.local = nil
         return envelope
     }
 }

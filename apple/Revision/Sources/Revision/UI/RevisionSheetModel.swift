@@ -336,7 +336,7 @@ final class RevisionSheetModel {
     var canSend: Bool {
         guard let options else { return draft.hasContent && !sending }
         guard let destination = options.destination, !sending else { return false }
-        return destination.isLocal || (draft.hasContent && signedIn)
+        return destination.isLocal || (draft.hasContent && (signedIn || destination.hosted == nil))
     }
 
     /// Send, Copy or Save, after the destination.
@@ -362,7 +362,7 @@ final class RevisionSheetModel {
         sending = true
         error = nil
         defer { sending = false }
-        let app = options?.app, pageURL = options?.pageURL, destination = options?.destination
+        let app = options?.app, pageURL = options?.pageURL, page = options?.sentPage, destination = options?.destination
         if let options, let destination, destination.isLocal {
             await deliver(to: destination, app: app, options: options)
             return
@@ -392,7 +392,7 @@ final class RevisionSheetModel {
                     let scale = shot.image.size.width > 0 ? Double(shot.image.pixelWidth) / Double(shot.image.size.width) : nil
                     return ReportEnvelope.Screenshot(data: image.data, mediaType: image.mimeType, pixelWidth: size.0, pixelHeight: size.1, scale: scale, capturedAt: shot.capturedAt, route: options?.keepsRoutes == false ? nil : shot.route)
                 }
-                receipt = try await submit(RevisionSubmission(message: report.message, comments: report.comments, screenshots: screenshots, assign: assign, token: token, app: app, pageURL: pageURL, destination: destination))
+                receipt = try await submit(RevisionSubmission(message: report.message, comments: report.comments, screenshots: screenshots, assign: assign, token: token, app: app, pageURL: pageURL, destination: destination, page: page))
             } else if options != nil {
                 throw RevisionError.invalidReport("Set Revision.submit with Revision.options.")
             } else {

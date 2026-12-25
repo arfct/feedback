@@ -205,16 +205,33 @@ public struct ReportEnvelope: Codable, Equatable, Sendable {
             }
         }
 
+        /// Facts about this computer. Only the local relay gets them: `RevisionRelay` leaves them out.
+        public struct Local: Codable, Equatable, Sendable {
+            public var root: String?
+            public var signal: String?
+            /// The local relay's instance.
+            public var relay: String?
+            public init(root: String? = nil, signal: String? = nil, relay: String? = nil) {
+                self.root = root; self.signal = signal; self.relay = relay
+            }
+        }
+
         public var app: App?
         public var surface: Surface?
         public var page: Page?
         public var device: Device?
         public var session: Session?
         public var custom: [String: Scalar]?
+        public var local: Local?
 
-        public init(app: App? = nil, surface: Surface? = nil, page: Page? = nil, device: Device? = nil, session: Session? = nil, custom: [String: Scalar]? = nil) {
+        enum CodingKeys: String, CodingKey {
+            case app, surface, page, device, session, custom
+            case local = "x-local"
+        }
+
+        public init(app: App? = nil, surface: Surface? = nil, page: Page? = nil, device: Device? = nil, session: Session? = nil, custom: [String: Scalar]? = nil, local: Local? = nil) {
             self.app = app; self.surface = surface; self.page = page
-            self.device = device; self.session = session; self.custom = custom
+            self.device = device; self.session = session; self.custom = custom; self.local = local
         }
     }
 
