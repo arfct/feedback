@@ -631,9 +631,9 @@ The starting fact: any web page, any other program and any other person logged i
 
 1. **Bind to `127.0.0.1` only.** Never `0.0.0.0`, never a LAN address.
 2. **Check `Host`.** It must be exactly `127.0.0.1:<port>` or `localhost:<port>`. Anything else gets `403 forbidden_host`. This is the defence against DNS rebinding: a page on a name that was re-pointed at 127.0.0.1 still sends its own name in `Host`. `scripts/review-local.mjs` does the same. The MCP specification requires an `Origin` check of local servers for the same reason [11].
-3. **Check `Origin`.** A request with an `Origin` header is refused with `403 origin_not_allowed` unless the origin is one of: the relay's own; an extension origin recorded at pairing; or, for `POST /v2/reports` only, a loopback origin of a registered project (the optional in-page case below). CORS headers are sent only to those origins. `Access-Control-Allow-Origin: *` is never sent.
+3. **Check `Origin`.** A request with an `Origin` header is refused with `403 origin_not_allowed` unless the origin is one of: the relay's own; an extension origin recorded at pairing; any extension origin, for the well-known document and the two pairing calls only; or, for `POST /v2/reports` only, a loopback origin of a registered project (the optional in-page case below). CORS headers are sent only to those origins. `Access-Control-Allow-Origin: *` is never sent.
 4. **Check `Sec-Fetch-Site`.** A request with `Sec-Fetch-Site: cross-site` or `same-site`, no allowed `Origin` and no valid token is refused before any work. This covers image and script tags, which send no `Origin`.
-5. **Require a token.** Every route except the well-known document and the two pairing calls needs `Authorization: Bearer <local token>`. There are no cookies, so a request from a page carries no credential unless the page has a token.
+5. **Require a token.** Every route except the well-known document, the two pairing calls, `GET /v2/schema/report.json` and `GET /v1/health` needs `Authorization: Bearer <local token>`. There are no cookies, so a request from a page carries no credential unless the page has a token.
 6. **Refuse GitHub tokens.** A request that carries a token not starting with `rvl_` gets `400 wrong_credential`, and the value is never logged. Clients must never send a GitHub token, a product key or a grant to a loopback relay.
 7. **Make no outbound request,** except the optional webhook, which must be loopback.
 8. **Serve attachments as the hosted relay does:** `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; sandbox`.
@@ -725,7 +725,7 @@ Files, with no database, so the relay has no dependency to install. This follows
   config.json                     the person's settings: retention, inbox, webhook, command, widget
   reports/<id>/
     envelope.json                 as validated
-    record.json                   number, status, lease, delivery state, status token hash
+    record.json                   number, status, lease, delivery state
     events/<n>.json               the thread, one file per event
     shot-1.png ...                attachments, named by id with the type's extension
 ```
