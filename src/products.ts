@@ -181,7 +181,8 @@ export function productSettings(env: Env, product: Product): FeedbackSettings {
     webReview: (product.webReview ?? org?.webReview) !== false,
     // With a destinations list, clients only need to know whether an issue link comes back.
     destination: (listed ? listed[0].adapter !== "github" : (product.destination ?? org?.destination) === "inbox") ? "inbox" : "github",
-    ...((product.signIn ?? org?.signIn) === false ? { signIn: false } : {}),
+    // A relay with no GitHub OAuth app has no sign-in to offer.
+    ...((product.signIn ?? org?.signIn) === false || !env.GITHUB_OAUTH_CLIENT_ID ? { signIn: false } : {}),
   };
 }
 

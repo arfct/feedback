@@ -4,6 +4,7 @@ import studioClient from "./generated/studio-client";
 import { handleStudio } from "./studio";
 import client from "./generated/client";
 import embed from "./generated/embed-client";
+import screenshot from "./generated/screenshot-client";
 import reviewPage from "./generated/review-page";
 import inboxPage from "./generated/inbox-page";
 import { useGitHubStub } from "./github";
@@ -90,6 +91,9 @@ async function route(request: Request, env: Env, ctx: ExecutionContext): Promise
       return serveClient(client);
     case "GET /v1/studio.js":
       return serveClient(studioClient);
+    // The screenshot library. feedback.js and studio.js import it when a capture starts.
+    case "GET /v1/screenshot.js":
+      return serveClient(screenshot);
     case "GET /v1/settings": {
       const named = url.searchParams.get("product");
       const product = named ? findProduct(env, named) : productForOrigin(env, request.headers.get("Origin"));
