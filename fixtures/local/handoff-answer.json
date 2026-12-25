@@ -1,0 +1,40 @@
+{
+  "context": {
+    "surface": {
+      "kind": "web",
+      "origin": "http://localhost:5173"
+    },
+    "page": {
+      "url": "http://localhost:5173/animals/new",
+      "route": "/animals/new",
+      "title": "New animal",
+      "viewport": {
+        "width": 1440,
+        "height": 817,
+        "scale": 2
+      }
+    },
+    "app": {
+      "sha": "5264906",
+      "channel": "dev"
+    }
+  },
+  "targets": [
+    {
+      "selector": "form#new-animal button[type=submit]",
+      "role": "button",
+      "name": "Save",
+      "identifier": "save-animal",
+      "text": "Save"
+    }
+  ],
+  "products": [
+    {
+      "product": "menagerie",
+      "relay": "local",
+      "evidence": [
+        "port"
+      ]
+    }
+  ]
+}

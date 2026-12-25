@@ -1,0 +1,94 @@
+{
+  "schema": "feedback.report/2",
+  "id": "3d2a7c14-9b1e-4f60-8a55-0c7e9d1f2b36",
+  "product": "menagerie",
+  "createdAt": "2026-12-25T18:11:02Z",
+  "kind": "bug",
+  "message": "The Save button stays disabled after I fix the name field.",
+  "client": {
+    "name": "revision-extension",
+    "version": "0.2.0",
+    "kind": "extension"
+  },
+  "routing": {
+    "destination": "agent"
+  },
+  "attachments": [
+    {
+      "id": "shot-1",
+      "type": "screenshot",
+      "mediaType": "image/png",
+      "size": {
+        "width": 2880,
+        "height": 1634,
+        "scale": 2
+      },
+      "route": "/animals/new",
+      "capturedAt": "2026-12-25T18:10:44Z",
+      "markup": "burned"
+    }
+  ],
+  "annotations": [
+    {
+      "attachment": "shot-1",
+      "x": 0.8124,
+      "y": 0.9031,
+      "text": "Still grey after the error clears.",
+      "target": {
+        "selector": "form#new-animal button[type=submit]",
+        "role": "button",
+        "name": "Save",
+        "identifier": "save-animal",
+        "text": "Save",
+        "rect": {
+          "x": 1120,
+          "y": 724,
+          "w": 96,
+          "h": 36
+        }
+      }
+    }
+  ],
+  "context": {
+    "app": {
+      "sha": "5264906",
+      "branch": "main",
+      "channel": "dev"
+    },
+    "surface": {
+      "kind": "web",
+      "origin": "http://localhost:5173"
+    },
+    "page": {
+      "url": "http://localhost:5173/animals/new",
+      "route": "/animals/new",
+      "title": "New animal",
+      "viewport": {
+        "width": 1440,
+        "height": 817,
+        "scale": 2
+      }
+    },
+    "device": {
+      "platform": "web",
+      "locale": "en-US",
+      "timezone": "America/Los_Angeles",
+      "appearance": "light"
+    },
+    "console": {
+      "entries": [
+        {
+          "at": "2026-12-25T18:10:31Z",
+          "level": "error",
+          "text": "TypeError: Cannot read properties of undefined (reading 'valid')",
+          "source": "form.js:88"
+        }
+      ]
+    },
+    "x-local": {
+      "root": "/Users/ada/Code/menagerie",
+      "signal": "port",
+      "relay": "b3f1c2d4-0a6e-4c1b-9f57-2d8e4a6b1c90"
+    }
+  }
+}

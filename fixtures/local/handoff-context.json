@@ -1,0 +1,19 @@
+{
+  "kind": "context",
+  "from": {
+    "name": "feedback-capture-macos",
+    "version": "0.2.0",
+    "kind": "system"
+  },
+  "browser": {
+    "bundleId": "com.google.Chrome",
+    "windowTitle": "New animal - Menagerie"
+  },
+  "capturedAt": "2026-12-25T18:20:31Z",
+  "points": [
+    {
+      "x": 0.6104,
+      "y": 0.8312
+    }
+  ]
+}

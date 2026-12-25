@@ -1,0 +1,12 @@
+{
+  "schema": "feedback.report/2",
+  "id": "0e5b8d3a-1c46-4a7f-9e20-7b4f6a2c8d19",
+  "product": "menagerie",
+  "createdAt": "2026-12-25T18:30:00Z",
+  "message": "The empty state on /animals has no call to action.",
+  "client": {
+    "name": "curl",
+    "version": "1",
+    "kind": "api"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "reports": [
+    {
+      "id": "3d2a7c14-9b1e-4f60-8a55-0c7e9d1f2b36",
+      "product": "menagerie",
+      "number": 12,
+      "status": "claimed",
+      "kind": "bug",
+      "title": "The Save button stays disabled after I fix the name field.",
+      "root": "/Users/ada/Code/menagerie",
+      "claimedBy": "claude-code-4242",
+      "claimExpiresAt": "2026-12-25T18:41:02Z",
+      "createdAt": "2026-12-25T18:11:02Z",
+      "markdown": "http://127.0.0.1:7384/v2/reports/3d2a7c14-9b1e-4f60-8a55-0c7e9d1f2b36.md",
+      "files": "/Users/ada/.revision/reports/3d2a7c14-9b1e-4f60-8a55-0c7e9d1f2b36"
+    }
+  ],
+  "events": [],
+  "cursor": "57"
+}

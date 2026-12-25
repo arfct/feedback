@@ -68,7 +68,7 @@ GET /.well-known/revision-local?nonce=<32 hex>&token=<token id>
   "relay": { "name": "revision-local", "version": "0.1.0" },
   "api": ["v2"],
   "capabilities": ["reports", "agents", "detect", "handoff", "mcp"],
-  "proof": "44d7498c8c3f77ece5c63b080a8814f28173c6b09b727d735e474515089c3b92"
+  "proof": "0be33d9dbd4a024b7285938ffc6ccff39aeb6da41601717f505025ac22430327"
 }
 ```
 
@@ -82,11 +82,11 @@ A client that holds a token must check the proof before it sends the token or a 
 
 - A token is `rvl_<kind>_<id>_<secret>`. `kind` is `c` or `a`. `id` is 8 characters and is not secret. `secret` is 32 characters.
 - `proofKey` = SHA-256 of the ASCII text `proof:` followed by the whole token.
-- `proof` = HMAC-SHA256 with `proofKey` over `instance`, a newline, and `nonce`, in lowercase hex.
+- `proof` = HMAC-SHA256 with `proofKey` over `instance`, a newline, the port in decimal, a newline, and `nonce`, in lowercase hex. The relay uses the port it listens on. The client uses the port it connected to.
 
-The relay stores `proofKey` and the SHA-256 of the token, never the token. A process that has taken the port can't produce the proof. The client then stops and tells the person, and sends nothing.
+The relay stores `proofKey` and the SHA-256 of the token, never the token. A process that has taken the port can't produce the proof. It can't pass the question on to the real relay on another port either, because that relay's proof names its own port. The client then stops and tells the person, and sends nothing.
 
-Test vector, with a made-up token: token `rvl_c_abcd2345_EXAMPLEEXAMPLEEXAMPLEEXAMPLE0000`, instance `b3f1c2d4-0a6e-4c1b-9f57-2d8e4a6b1c90`, nonce `00112233445566778899aabbccddeeff` give the proof in the document above.
+Test vector, with a made-up token: token `rvl_c_abcd2345_EXAMPLEEXAMPLEEXAMPLEEXAMPLE0000`, instance `b3f1c2d4-0a6e-4c1b-9f57-2d8e4a6b1c90`, port `7384`, nonce `00112233445566778899aabbccddeeff` give the proof in the document above.
 
 ```sh
 TOKEN=$(cat ~/.revision/token)
@@ -95,7 +95,7 @@ NONCE=$(openssl rand -hex 16)
 DOC=$(curl -s "http://127.0.0.1:7384/.well-known/revision-local?nonce=$NONCE&token=$ID")
 INSTANCE=$(printf %s "$DOC" | sed -n 's/.*"instance": *"\([^"]*\)".*/\1/p')
 KEY=$(printf 'proof:%s' "$TOKEN" | shasum -a 256 | cut -c1-64)
-WANT=$(printf '%s\n%s' "$INSTANCE" "$NONCE" | openssl dgst -sha256 -mac HMAC -macopt "hexkey:$KEY" -r | cut -c1-64)
+WANT=$(printf '%s\n%s\n%s' "$INSTANCE" 7384 "$NONCE" | openssl dgst -sha256 -mac HMAC -macopt "hexkey:$KEY" -r | cut -c1-64)
 printf %s "$DOC" | grep -q "\"proof\": *\"$WANT\"" && echo "relay verified"
 ```
 
@@ -116,9 +116,9 @@ A client must treat the file as a hint: check that `pid` is alive, then check th
 ### Several relays, several projects
 
 - **Several projects** are the normal case. One relay serves all of them. Each has an id, and reports and waits name it in `product`.
-- **Port taken.** The relay tries 7385, 7386 and 7387 and writes the one it got to `relay.json`. Clients that can't read the file try the four ports in order and use the first whose proof checks out. Before pairing, the extension asks on each port and the person's approval decides (section 7).
-- **Two people on one Mac** each run their own relay with their own `~/.revision`. The second gets the next port. Each person's clients hold that person's tokens, so the proof picks the right relay.
-- **A different port** can be set with `--port`. The extension then needs it typed into its options.
+- **Port taken.** The relay must not move to another port by itself. It prints which process holds 7384, when it can tell, and exits 1. If it moved, the process on 7384 could stand between a client that is pairing and the real relay, and collect the token.
+- **A different port** is set by the person with `--port`, and written to `relay.json`. The relay then prints that the extension needs the same port in its options. The extension uses one port and never scans.
+- **Two people on one Mac** each run their own relay with their own `~/.revision`. The second person sets `--port`.
 
 ### Version
 

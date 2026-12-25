@@ -1,0 +1,18 @@
+{
+  "kind": "capture",
+  "from": {
+    "name": "revision-extension",
+    "version": "0.2.0",
+    "kind": "extension"
+  },
+  "reason": "restricted_page",
+  "context": {
+    "surface": {
+      "kind": "web"
+    },
+    "page": {
+      "url": "chrome://settings/appearance",
+      "title": "Settings - Appearance"
+    }
+  }
+}
