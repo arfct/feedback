@@ -3,6 +3,7 @@ import { link, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isLoopbackOrigin, isOwnHost, originAllowed } from "./loopback-guard.mjs";
 import { createLocalWorkspace } from "./workspace-local.mjs";
 import { parseArgs } from "node:util";
 
@@ -291,11 +292,7 @@ export async function startLocal({ directory = ".feedback/reviews", port = 5184,
   const workspace = createLocalWorkspace({ directory: root, iteration, product, repository: github, publish: githubRequest?.publishWorkspace });
   const inFlight = new Map();
   const allowed = new Set(origins.map((value) => {
-    const url = new URL(value);
-    if (!["http:", "https:"].includes(url.protocol) || url.origin !== value ||
-        !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
-      throw new Error("--origin must be an exact loopback HTTP(S) origin, e.g. http://localhost:5173");
-    }
+    if (!isLoopbackOrigin(value)) throw new Error("--origin must be an exact loopback HTTP(S) origin, e.g. http://localhost:5173");
     return value;
   }));
   await mkdir(root, { recursive: true, mode: 0o700 });
@@ -307,7 +304,7 @@ export async function startLocal({ directory = ".feedback/reviews", port = 5184,
     try {
       const host = req.headers.host;
       const port = server.address().port;
-      if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) fail(403, "Use the loopback review address.");
+      if (!isOwnHost(host, port)) fail(403, "Use the loopback review address.");
       const origin = `http://${host}`;
       const url = new URL(req.url, origin);
       if (url.origin !== origin) fail(403, "Invalid request target.");
@@ -316,7 +313,7 @@ export async function startLocal({ directory = ".feedback/reviews", port = 5184,
       const workspaceRoute = pathname === "/v1/studio" || pathname.startsWith("/v1/studio/");
       const script = pathname === "/v1/embed.js" || pathname === "/v1/feedback.js" || pathname === "/v1/studio.js";
       const sheetRoute = script || workspaceRoute || pathname === "/v1/reports";
-      if (originHeader && originHeader !== origin && !(sheetRoute && allowed.has(originHeader))) fail(403, "Origin is not allowed.");
+      if (!originAllowed(originHeader, origin, (value) => sheetRoute && allowed.has(value))) fail(403, "Origin is not allowed.");
       // Browsers send Origin with every POST, so a report without one comes from a
       // native app (apple/Revision), which the Worker accepts the same way.
       const nativeReport = req.method === "POST" && pathname === "/v1/reports" && !originHeader;
