@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Feedback Capture</string>
+	<string>Revision</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -13,7 +13,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>FeedbackCapture</string>
+	<string>Revision</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -32,6 +32,6 @@
 		<true/>
 	</dict>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>Feedback Capture takes a picture of the window, region or screen you choose, only when you ask, to attach to your report.</string>
+	<string>Revision takes a picture of the window, region or screen you choose, only when you ask, to attach to your report.</string>
 </dict>
 </plist>

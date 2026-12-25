@@ -34,11 +34,14 @@ targets:
     platform: macOS
     sources:
       - Sources
+      - AppIcon.icon
+      - Assets.xcassets
     settings:
       base:
         # A local placeholder (plan, Open 3); not uploaded anywhere.
         PRODUCT_BUNDLE_IDENTIFIER: com.artifact.feedback.capture
-        PRODUCT_NAME: FeedbackCapture
+        PRODUCT_NAME: Revision
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
     dependencies:
       - package: RevisionKit
@@ -48,15 +51,15 @@ targets:
     info:
       path: Info.plist
       properties:
-        CFBundleName: FeedbackCapture
-        CFBundleDisplayName: Feedback Capture
+        CFBundleName: Revision
+        CFBundleDisplayName: Revision
         CFBundleDevelopmentRegion: en
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.developer-tools
         ITSAppUsesNonExemptEncryption: false
-        NSScreenCaptureUsageDescription: Feedback Capture takes a picture of the window, region or screen you choose, only when you ask, to attach to your report.
+        NSScreenCaptureUsageDescription: Revision takes a picture of the window, region or screen you choose, only when you ask, to attach to your report.
         # A Debug build may point at the local relay (FEEDBACK_RELAY), plain http on the loopback.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

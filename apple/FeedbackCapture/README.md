@@ -1,4 +1,4 @@
-# Feedback Capture for macOS
+# Revision for macOS
 
 A menu bar app for feedback on any macOS surface: another app's window, a region, or a whole display. It sends a version 2 report (`client.kind` `system`) to the relay, filed as the GitHub account signed in through the device flow.
 
@@ -30,6 +30,8 @@ xcodegen generate
 xcodebuild -project FeedbackCapture.xcodeproj -scheme FeedbackCapture -configuration Debug build
 ```
 
+The app is named Revision and builds as `Revision.app`; the folder, project and scheme keep the name FeedbackCapture. Its app icon and menu bar icon are written by `uv run scripts/gen-demo-icons.py`. Edit the script, not the files.
+
 The build is signed ad hoc for running on the Mac that built it. Distribution, notarization and the bundle identifier are open (plan, Open 3 and Open 4); `com.artifact.feedback.capture` is a local placeholder.
 
 The relay is feedback.artifact.com unless Settings names another. A Debug build also reads `FEEDBACK_RELAY` from the environment, for example `http://127.0.0.1:8787` for `npm run dev`.
@@ -39,7 +41,7 @@ The relay is feedback.artifact.com unless Settings names another. A Debug build 
 A Debug build run with `--demo <folder>` images its own windows (an app may always image its own windows, so this needs no Screen Recording permission), writes them to the folder, and quits:
 
 ```sh
-.../Debug/FeedbackCapture.app/Contents/MacOS/FeedbackCapture --demo apple/FeedbackCapture/screenshots
+.../Debug/Revision.app/Contents/MacOS/Revision --demo apple/FeedbackCapture/screenshots
 ```
 
 It uses a scratch defaults domain, an in-memory token for a made-up `ada-lovelace`, a relay on a closed loopback port, and a stub transport, so nothing leaves the machine. The capture in the sheet is a stand-in picture of a notes app drawn by the hook, not a ScreenCaptureKit capture. The files in `screenshots/` came from this hook:

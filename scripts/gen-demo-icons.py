@@ -2,13 +2,14 @@
 # requires-python = ">=3.11"
 # dependencies = ["shapely>=2"]
 # ///
-"""Writes the demo apps' icons: `uv run scripts/gen-demo-icons.py`.
+"""Writes the demo apps' and the Mac capture app's icons: `uv run scripts/gen-demo-icons.py`.
 
 The mark is Revision's R at draft 15: a fixed outline over infill lines at 45 degrees
-(docs/research/2026-12-19-brand.md, "Mark"). Both demos use it, with the colours swapped:
+(docs/research/2026-12-19-brand.md, "Mark"). The demos use it, with the colours swapped:
 
 - RevisionDemo and android/demo: lime R on ink.
 - MinimalDemo and android/minimal-demo: ink R on lime.
+- FeedbackCapture, the Mac app named Revision: lime R on ink, and a solid R for its menu bar item.
 
 Icon Composer and Android vector drawables take no SVG patterns, so the infill is cut to
 the letter here and written as plain filled paths.
@@ -96,6 +97,23 @@ def apple(app, fg, bg):
     }, indent=2) + "\n")
 
 
+def menu_bar(app):
+    """The letter filled in: at 18 pt the infill lines are under 1 pt apart."""
+    outer, counter = rings(R)
+    letter = Polygon(outer, [counter])
+    x0, y0, x1, y1 = letter.bounds
+    letter = affinity.translate(letter, -(x0 + x1) / 2, -(y0 + y1) / 2)
+    image = ROOT / "apple" / app / "Assets.xcassets/MenuBarIcon.imageset"
+    write(image / "R.svg", f'<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><path fill-rule="evenodd" d="{path(letter, 16 / (x1 - x0), 9)}"/></svg>\n')
+    info = {"author": "xcode", "version": 1}
+    write(image / "Contents.json", json.dumps({
+        "images": [{"filename": "R.svg", "idiom": "universal"}],
+        "info": info,
+        "properties": {"preserves-vector-representation": True, "template-rendering-intent": "template"},
+    }, indent=2) + "\n")
+    write(image.parent / "Contents.json", json.dumps({"info": info}, indent=2) + "\n")
+
+
 def android(module, fg, bg):
     res = ROOT / "android" / module / "src/main/res"
     head = '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -119,3 +137,5 @@ def android(module, fg, bg):
 for app, module, fg, bg in (("RevisionDemo", "demo", LIME, INK), ("MinimalDemo", "minimal-demo", INK, LIME)):
     apple(app, fg, bg)
     android(module, fg, bg)
+apple("FeedbackCapture", LIME, INK)
+menu_bar("FeedbackCapture")

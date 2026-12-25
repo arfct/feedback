@@ -51,7 +51,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func configureKit() {
         Feedback.configure(product: "feedback", relay: settings.relay, tokenStore: tokens)
         Feedback.submit = { [weak self] submission throws(FeedbackError) in
-            guard let self else { throw .invalidReport("Feedback Capture quit.") }
+            guard let self else { throw .invalidReport("Revision quit.") }
             return try await self.sender.submit(submission)
         }
     }
@@ -60,7 +60,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "text.bubble", accessibilityDescription: "Feedback Capture")
+        item.button?.image = NSImage(named: "MenuBarIcon")
+        item.button?.setAccessibilityLabel("Revision")
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
@@ -125,7 +126,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsItem.target = self
         menu.addItem(settingsItem)
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit Feedback Capture", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit Revision", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
     }
 
@@ -156,7 +157,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let model = SettingsModel(settings: settings)
             model.apply = { [weak self] shortcut in self?.hotkey.register(shortcut) ?? false }
             model.relayChanged = { [weak self] in self?.relayChanged() }
-            settingsWindow = makeWindow("Feedback Capture Settings", size: CGSize(width: 480, height: 420)) {
+            settingsWindow = makeWindow("Revision Settings", size: CGSize(width: 480, height: 420)) {
                 SettingsView(model: model, account: account) { [weak self] in self?.showSignIn() }
             }
         }

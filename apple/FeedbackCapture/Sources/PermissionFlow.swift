@@ -21,7 +21,7 @@ final class PermissionFlow {
     func ask(_ stage: Stage) async -> Choice {
         await withCheckedContinuation { continuation in
             self.continuation = continuation
-            let window = makeWindow("Feedback Capture", size: CGSize(width: 460, height: 300)) {
+            let window = makeWindow("Revision", size: CGSize(width: 460, height: 300)) {
                 PermissionView(stage: stage) { [weak self] choice in self?.finish(choice) }
             }
             window.identifier = NSUserInterfaceItemIdentifier("permission")
@@ -60,11 +60,11 @@ struct PermissionView: View {
                     Text(stage == .explain ? "Allow Screen Recording" : "Screen Recording is off")
                         .font(.title3.weight(.semibold))
                     if stage == .explain {
-                        Text("To capture another app's window with its real pixels, macOS asks you to allow Screen Recording for Feedback Capture. It takes one picture each time you choose Capture, and never records video.")
-                        Text("After you allow it in System Settings, quit and reopen Feedback Capture.")
+                        Text("To capture another app's window with its real pixels, macOS asks you to allow Screen Recording for Revision. It takes one picture each time you choose Capture, and never records video.")
+                        Text("After you allow it in System Settings, quit and reopen Revision.")
                             .foregroundStyle(.secondary)
                     } else {
-                        Text("Feedback Capture can't take pictures of the screen until Screen Recording is on for it in System Settings.")
+                        Text("Revision can't take pictures of the screen until Screen Recording is on for it in System Settings.")
                         Text("You can still capture now: the system picker lets you choose one window or display for this picture, with no standing permission.")
                             .foregroundStyle(.secondary)
                     }
