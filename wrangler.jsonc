@@ -49,6 +49,11 @@
       "wildcard": {
         "repo": "arfct/wildcard",
         "origins": ["https://wildcard.fyi", "http://localhost:*", "http://127.0.0.1:*"]
+      },
+      // exo*space, the game client at exospace.fyi (arfct/exo-space, game/client/feedback.js).
+      "exo-space": {
+        "repo": "arfct/exo-space",
+        "origins": ["https://exospace.fyi", "https://www.exospace.fyi", "http://localhost:*", "http://127.0.0.1:*"]
       }
     }
   }
