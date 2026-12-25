@@ -50,7 +50,7 @@ final class ReportSender {
 
     func submit(_ submission: FeedbackSubmission) async throws(FeedbackError) -> FeedbackReceipt {
         guard let token = submission.token else {
-            throw .signInFailed("Sign in with GitHub to send from Feedback Capture: the relay files system reports as the signed-in person.")
+            throw .signInFailed("Sign in with GitHub to send from Revision: the relay files system reports as the signed-in person.")
         }
         let built = try envelope(for: submission)
         let (envelope, parts) = context?.attempts.resolve(built) ?? built

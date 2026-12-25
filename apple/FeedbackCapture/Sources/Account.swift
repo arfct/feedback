@@ -80,7 +80,7 @@ struct SignInView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Sign in with GitHub").font(.title3.weight(.semibold))
-            Text("Reports from Feedback Capture are filed as you. The relay checks that you can read the product's repository.")
+            Text("Reports from Revision are filed as you. The relay checks that you can read the product's repository.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             switch account.state {

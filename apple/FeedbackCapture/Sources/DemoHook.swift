@@ -6,7 +6,7 @@ import SwiftUI
 /// Renders this app's windows to PNG with no person and no Screen Recording
 /// permission: an app may always image its own windows. Debug builds only.
 ///
-///     FeedbackCapture.app/Contents/MacOS/FeedbackCapture --demo <folder>
+///     Revision.app/Contents/MacOS/Revision --demo <folder>
 ///
 /// Writes menu.png, chooser.png, permission-explain.png, permission-refused.png,
 /// sign-in.png, settings.png, sheet.png, send-step.png, app-choices.png,
@@ -110,7 +110,7 @@ enum DemoHook {
         // Settings.
         c.showSettings()
         await pause(0.8)
-        if let window = NSApp.windows.first(where: { $0.title == "Feedback Capture Settings" && $0.isVisible }) {
+        if let window = NSApp.windows.first(where: { $0.title == "Revision Settings" && $0.isVisible }) {
             save(windowImage([window]), to: folder.appendingPathComponent("settings.png"))
             window.close()
         }
