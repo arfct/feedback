@@ -171,7 +171,7 @@ What the relay does with a registration:
 3. Reads `<root>/.revision/project.json` if it exists, and reads it again on each detection.
 4. Makes `id`: the config's `product`, else the repo's name, else the folder's name, lowercased to fit `^[a-z0-9][a-z0-9_-]{0,63}$`. When another root already has that id, the folder's name is appended, then `-2`, `-3`. Two worktrees of one repo are two projects with one `repo`.
 
-Other calls: `GET /local/v1/projects` lists them. `DELETE /local/v1/projects/<id>` removes one and needs a kind `c` token. On the command line, `revision-local add <path>` and `revision-local remove <id>` do the same.
+Other calls: `GET /local/v1/projects` lists them as `{ "projects": [ ... ] }`. `DELETE /local/v1/projects/<id>` removes one and needs a kind `c` token. On the command line, `revision-local add <path>` and `revision-local remove <id>` do the same.
 
 ### Who registers
 
@@ -514,7 +514,7 @@ The stdio shim may declare the `claude/channel` capability and send `notificatio
 | Situation | Who captures | Why |
 |---|---|---|
 | An `http` or `https` page in a tab, started from the extension | Extension | It sees the DOM: element targets, console, network, the page's meta tags |
-| A page the extension can't capture: `chrome://`, the Web Store, the PDF viewer, another extension's page | Mac app, after a handover from the extension | The browser refuses the extension there |
+| A page the extension can't capture: `chrome://`, the Web Store, another extension's page | Mac app, after a handover from the extension | The browser refuses the extension there |
 | Browser UI, several windows, a region across apps, any other app | Mac app | Only it sees outside the page |
 | A browser window, started from the Mac app's hotkey | Mac app, with the page's context from the extension on one more click | The Mac app has the pixels but can't read the page |
 
@@ -553,7 +553,9 @@ A handoff is a short note one capture client leaves for another. Kind `c` tokens
 | `POST /local/v1/handoffs/<id>/answer` | Answers one |
 | `DELETE /local/v1/handoffs/<id>` | Withdraws one |
 
-A handoff lasts 10 minutes, holds at most 1 MB of JSON, and is deleted when answered and read, withdrawn or expired. It is never written to disk.
+A handoff lasts 10 minutes, holds at most 1 MB of JSON, and is deleted when answered and read, withdrawn or expired. It is never written to disk. A capture that no Mac app takes within 5 seconds expires then.
+
+A stored handoff is the posted object with `id`, `state` (`queued`, `taken` or `answered`), `expiresAt` and, once answered, `answer`. The list answers `{ "handoffs": [ ... ] }`. A wait and a single read answer `{ "handoff": { ... } }`, and a wait that runs out answers `{ "handoff": null }`. A wait takes the handoff it returns, so no other wait gets it.
 
 ### Flow A: the extension hands a capture to the Mac app
 
@@ -573,7 +575,7 @@ A handoff lasts 10 minutes, holds at most 1 MB of JSON, and is deleted when answ
 ```
 
 3. The relay answers 201 when a Mac app is waiting on `kind=capture`, and `409 no_consumer` when none is. The extension then shows "Revision for Mac isn't running" on its button. A capture request is not queued, because a capture that starts minutes later would surprise the person.
-4. The Mac app's wait returns the handoff. It starts a window capture with the browser's front window preselected, and fills the page's address and title from `context`.
+4. The Mac app's wait returns the handoff. It starts a window capture with the browser's front window preselected, and fills the page's address and title from `context`. `page` is often missing: Chrome tells the extension neither for a `chrome://` page without the `tabs` permission.
 
 ### Flow B: the Mac app asks for a page's context
 
@@ -1000,11 +1002,9 @@ curl -s -X POST $R/v2/reports -H "Authorization: Bearer $T" \
 
 ## Not verified
 
-- Nothing in this protocol has run. The proof recipe's shell commands were run against a Python HMAC and agree. The `lsof` lookup and DerivedData's `WorkspacePath` were checked on one Mac.
-- Which `Origin` and `Sec-Fetch-Site` values Chrome sends on a `fetch` from an extension's service worker to `127.0.0.1`, for `GET` and for `POST`. The rules above don't depend on it for authenticated requests, since the token decides. Pairing does depend on the `Origin` being the extension's.
-- Whether a host permission pattern can name a port. PR #35's code says it can't, so `http://127.0.0.1/*` would cover every port on that address.
-- Whether `tabs.captureVisibleTab` fails on every page listed as "can't capture", and what `tab.url` holds on a `chrome://` page after a click.
-- That Claude Code, Codex and Hermes accept this relay's MCP server. PR #33 notes that no real client has connected to its stateless server. Its version list stops at 2025-11-25, and the current revision is 2026-07-28 [10].
+- `npm run test:joint` in `extension/` runs the relay, the extension, the Mac app's relay client and an MCP client together. The Mac app itself, with a real window capture, has not been run against the relay. The proof recipe's shell commands were run against a Python HMAC and agree. The `lsof` lookup and DerivedData's `WorkspacePath` were checked on one Mac.
+- What Chrome sends and allows was read from headless Chromium 160 only: `extension/README.md`, "What Chrome does".
+- That Codex and Hermes accept this relay's MCP server. Claude Code 2.1.358 does. PR #33 notes that no real client has connected to its stateless server. Its version list stops at 2025-11-25, and the current revision is 2026-07-28 [10].
 - The exact `claude mcp add` line for a stdio server was read from the docs, not run. Codex and Hermes config was read, not run.
 - Hermes hooks and a Hermes command to start a run were not read. Codex pages were read at `learn.chatgpt.com`, where `developers.openai.com/codex` now redirects, and Hermes pages at `hermesagent.com`, where `hermes-agent.nousresearch.com` redirects.
 - That Chrome 147 gates WebSockets to loopback was seen in a search result only and is not used here.

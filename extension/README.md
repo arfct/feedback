@@ -113,6 +113,9 @@ on free ports (`HEADED=1` shows the window). The end-to-end tests load a copy of
 extension whose manifest already has the permissions a person would grant, because a test
 can't click Chrome's permission prompt.
 
+`npm run test:joint` runs the extension with the real local relay, an agent over MCP and the
+Mac app's relay client. It needs a Mac with Xcode and XcodeGen, and doesn't touch `~/.revision`.
+
 To try the extension by hand with no relay, run
 `node test/stub-local.mjs 7384 http://localhost:5173`. It approves every pairing and maps
 that origin to a made-up project.

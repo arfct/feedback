@@ -22,7 +22,7 @@ h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .stage { grid-area: stage; position: relative; display: grid; place-items: center; min-height: 0; background: var(--fb-stage); container-type: size; overflow: hidden; }
 .frame { position: relative; width: min(calc(100cqw - 32px), calc((100cqh - 32px) * var(--frame-ratio, 1.6))); aspect-ratio: var(--frame-ratio, 1.6); box-shadow: 0 2px 16px rgb(0 0 0 / 0.35); }
 .frame canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
-.panel { grid-area: panel; display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px 16px; }
+.panel { grid-area: panel; display: flex; flex-direction: column; gap: 12px; min-width: 0; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; padding: 8px 16px 16px; }
 button, select { box-sizing: border-box; min-height: 36px; font: inherit; font-size: 14px; color: inherit; background: none; border: 1px solid var(--fb-line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
 select { padding: 6px 8px; background: var(--fb-bg); }
 button:focus-visible, textarea:focus-visible, canvas:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--fb-fg); outline-offset: 2px; }
@@ -33,7 +33,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .tools button { padding-inline: 10px; }
 .tools .sep { width: 1px; align-self: stretch; background: var(--fb-line); margin: 0 2px; }
-textarea { width: 100%; height: 88px; resize: none; font: inherit; color: inherit; background: transparent; border: 1px solid var(--fb-line); border-radius: 8px; padding: 8px 10px; }
+textarea { flex: none; width: 100%; height: 88px; resize: none; font: inherit; color: inherit; background: transparent; border: 1px solid var(--fb-line); border-radius: 8px; padding: 8px 10px; }
 .row { display: flex; gap: 8px; align-items: center; }
 .row label { font-size: 13px; color: var(--fb-muted); }
 .note-editor { display: grid; gap: 8px; padding: 10px; border: 2px solid var(--fb-line); border-radius: 10px; }
@@ -73,6 +73,8 @@ details ul { margin: 6px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
 .sender div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sender button { flex: none; font-size: 13px; min-height: 30px; }
 .primary { background: var(--fb-accent); color: var(--fb-accent-fg); border-color: var(--fb-accent); padding: 10px; font-weight: 600; min-height: 44px; }
+/* Send stays in view while the panel scrolls. */
+.panel > .primary { flex: none; position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 8px var(--fb-bg); }
 .status { margin: 0; font-size: 13px; color: var(--fb-muted); }
 .status.error { color: #d70015; }
 .status:empty { display: none; }
