@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Revision: settings</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="pages.css">
+</head>
+<body>
+<main>
+  <h1>Revision</h1>
+  <p class="hint">Copy image and Save to file always work. To send reports, set up one or both of these.</p>
+
+  <section aria-labelledby="local-title">
+    <h2 id="local-title">Agent on this computer</h2>
+    <p class="hint">Reports go to the local relay, which hands them to an agent such as Claude Code. They stay on this computer.</p>
+    <p id="local-state" role="status">Checking…</p>
+    <div id="pairing" hidden>
+      <p class="code" id="pairing-code"></p>
+      <p>To allow this browser, run this in your revision checkout:</p>
+      <pre id="pairing-command"></pre>
+      <p class="hint">Or approve the same code in Revision for Mac. The code lasts 2 minutes.</p>
+    </div>
+    <div class="row">
+      <button type="button" class="primary" id="local-on" hidden>Turn on</button>
+      <button type="button" class="primary" id="pair" hidden>Pair</button>
+      <button type="button" id="local-check" hidden>Check again</button>
+      <button type="button" id="unpair" hidden>Forget pairing</button>
+      <button type="button" id="local-off" hidden>Turn off</button>
+    </div>
+    <form id="port-form" class="row">
+      <label for="port">Port</label>
+      <input id="port" type="number" min="1" max="65535" required>
+      <button type="submit">Save</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="relay-title">
+    <h2 id="relay-title">Hosted relay</h2>
+    <p class="hint">Reports go to your team's Revision relay, which files them where each product is set up to.</p>
+    <form id="relay-form" class="row">
+      <label for="relay" class="visually-hidden">Relay address</label>
+      <input id="relay" type="url" placeholder="https://feedback.example.com">
+      <button type="submit">Save</button>
+    </form>
+    <p class="hint" id="relay-hint" role="status"></p>
+    <div id="account" hidden>
+      <p id="account-state"></p>
+      <div id="device" hidden>
+        <p>Open <a id="device-link" target="_blank" rel="noopener"></a> and enter this code:</p>
+        <p class="code" id="device-code"></p>
+        <p class="hint" id="device-wait">Waiting for GitHub…</p>
+      </div>
+      <div class="row">
+        <button type="button" id="sign-in">Sign in with GitHub</button>
+        <button type="button" id="sign-out" hidden>Sign out</button>
+      </div>
+      <p class="hint">The relay accepts your reports when your GitHub account can read the product's repository.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="recording-title">
+    <h2 id="recording-title">Recording</h2>
+    <p class="hint">Sites where the extension keeps recent console errors and request lines in the page, to add to the reports you send.</p>
+    <ul id="recording-list"></ul>
+  </section>
+
+  <section aria-labelledby="outbox-title">
+    <h2 id="outbox-title">Waiting to send</h2>
+    <ul id="outbox-list"></ul>
+    <button type="button" id="retry" hidden>Try again now</button>
+  </section>
+</main>
+<script type="module" src="options.js"></script>
+</body>
+</html>
