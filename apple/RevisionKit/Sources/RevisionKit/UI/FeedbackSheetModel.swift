@@ -5,7 +5,7 @@ import SwiftUI
 /// tray's screenshots, one draft page each, with `draft.selected` on the canvas.
 @MainActor @Observable
 final class FeedbackSheetModel {
-    enum Step: Equatable { case edit, confirm, sent(FeedbackReceipt) }
+    enum Step: Equatable { case edit, confirm, sent(FeedbackReceipt), finished(LocalResult) }
     enum SignIn: Equatable { case idle, starting, code(FeedbackDeviceCode), failed(String) }
 
     let tray: FeedbackTray
@@ -33,6 +33,23 @@ final class FeedbackSheetModel {
     /// Asks before closing a sheet that has comments or drawings.
     var confirmDiscard = false
     var onClose: () -> Void = {}
+    /// `Feedback.submit`: sends the report itself (a version 2 envelope) instead of
+    /// `POST /v1/reports`, and every screenshot goes.
+    var submit: Feedback.Submit? {
+        didSet { if submit != nil { maxScreenshots = FeedbackLimits.maxScreenshots } }
+    }
+
+    /// `Feedback.options`: the send step's App and Destination rows. Every screenshot goes.
+    var options: FeedbackReportOptions? {
+        didSet {
+            guard let options else { return }
+            maxScreenshots = FeedbackLimits.maxScreenshots
+            if tokens.token() != nil { login = tokens.login() ?? "GitHub user" }
+            options.onInvalidToken = { [weak self] in self?.signInExpired() }
+        }
+    }
+    /// The one adapter the sent report went to, when the person chose one.
+    private(set) var sentAdapter: String?
 
     /// The report's `meta.platform`.
     #if os(iOS)
@@ -80,8 +97,12 @@ final class FeedbackSheetModel {
     /// Reads the relay's settings: `maxScreenshots` and the assignee, and the review mode when `applyMode`.
     private func loadSettings(applyMode: Bool) async {
         guard let settings = try? await relay.settings() else { return }
+        apply(settings, mode: applyMode)
+    }
+
+    private func apply(_ settings: FeedbackSettings, mode applyMode: Bool) {
         settingsLoaded = true
-        maxScreenshots = settings.maxScreenshots
+        if submit == nil, options == nil { maxScreenshots = settings.maxScreenshots }
         assignee = settings.assignee
         log.info("settings maxScreenshots=\(settings.maxScreenshots.map(String.init) ?? "-", privacy: .public)")
         if applyMode {
@@ -98,13 +119,47 @@ final class FeedbackSheetModel {
 
     /// Runs once the sheet is on screen.
     func start() async {
+        options?.refresh(token: tokens.token())
         if let script { await run(script) }
+        if let options {
+            // The review mode of the product suggested at capture, unless the person is past drawing.
+            guard signedIn, let product = options.destination?.product,
+                  let settings = try? await options.relay.with(product: product).settings(), step == .edit else { return }
+            apply(settings, mode: script?.mode == nil)
+            return
+        }
         await loadSettings(applyMode: script?.mode == nil)
         if let token = tokens.token(), let me = try? await relay.whoami(token: token) {
             tokens.save(token: token, login: me.login)
             login = me.login
             canWrite = me.canWrite
         }
+    }
+
+    /// Reads who Send can assign to for the chosen product. Local destinations ask nothing.
+    func loadDestination() async {
+        guard let options else { return }
+        assignee = nil
+        canWrite = false
+        guard let product = options.destination?.product, let token = tokens.token() else { return }
+        let relay = options.relay.with(product: product)
+        let settings = try? await relay.settings()
+        let me = try? await relay.whoami(token: token)
+        guard !Task.isCancelled, options.destination?.product == product else { return }
+        assignee = settings?.assignee
+        canWrite = me?.canWrite ?? false
+        if let me, me.login != login {
+            tokens.save(token: token, login: me.login)
+            login = me.login
+        }
+    }
+
+    private func signInExpired() {
+        tokens.clear()
+        login = nil
+        canWrite = false
+        options?.refresh(token: nil)
+        error = options == nil ? FeedbackError.invalidToken.errorDescription : "Your GitHub sign-in expired. Sign in again to send."
     }
 
     private func run(_ script: FeedbackDebugScript) async {
@@ -202,27 +257,46 @@ final class FeedbackSheetModel {
 
     // MARK: Sending
 
-    var canSend: Bool { draft.hasContent && !sending }
+    var canSend: Bool {
+        guard let options else { return draft.hasContent && !sending }
+        guard let destination = options.destination, !sending else { return false }
+        return destination.isLocal || (draft.hasContent && signedIn)
+    }
+
+    /// Send, Copy or Save, after the destination.
+    var sendTitle: String {
+        switch options?.destination {
+        case .copyImage: sending ? "Copying…" : "Copy"
+        case .saveFile: sending ? "Saving…" : "Save"
+        default: sending ? "Sending…" : "Send"
+        }
+    }
 
     /// Send and assign needs a signed-in sender who can push; the relay checks again.
-    var canAssign: Bool { assignee != nil && signedIn && canWrite }
+    var canAssign: Bool {
+        // Only GitHub has assignees.
+        if let destination = options?.destination, destination.isLocal || (destination.adapter ?? "github") != "github" { return false }
+        return assignee != nil && signedIn && canWrite
+    }
 
     /// - Parameter assign: Send and assign: the relay assigns the issue to `assignee`.
     func send(assign: Bool = false) async {
         guard !sending, !assign || canAssign else { return }
+        if options != nil, !canSend { return }
         sending = true
         error = nil
         defer { sending = false }
+        let app = options?.app, pageURL = options?.pageURL, destination = options?.destination
+        if let options, let destination, destination.isLocal {
+            await deliver(to: destination, app: app, options: options)
+            return
+        }
         // Sent before the settings arrived: read them now, or only the selected screenshot goes.
-        if !settingsLoaded { await loadSettings(applyMode: false) }
+        if !settingsLoaded, options == nil { await loadSettings(applyMode: false) }
         let current = draft
         let pages = current.pagesToSend(maxScreenshots: maxScreenshots).filter { shots.indices.contains($0) }
         let limit = FeedbackLimits.imageBytes(screenshots: pages.count)
-        let inputs = pages.map { (bitmap: shots[$0].image.bitmap, markup: current.pages[$0].markup) }
-        let encoded: [FeedbackReport.Image?] = await Task.detached(priority: .userInitiated) {
-            inputs.map { input in input.bitmap.flatMap { FeedbackImageEncoder.encode($0, markup: input.markup, limit: limit) } }
-        }.value
-        let images = encoded.compactMap { $0 }
+        let images = await encode(pages, of: current, limit: limit)
         guard images.count == pages.count, !images.isEmpty else {
             error = FeedbackError.imageTooLarge.errorDescription
             log.error("send failed: a screenshot could not be encoded under \(limit, privacy: .public) bytes")
@@ -233,21 +307,74 @@ final class FeedbackSheetModel {
         var report = current.report(images: images, shots: shotsSent, pinMode: mode == .pins, meta: meta, maxScreenshots: maxScreenshots)
         report.assign = assign
         let token = tokens.token()
-        do {
-            let receipt = try await relay.send(report, token: token)
+        do throws(FeedbackError) {
+            let receipt: FeedbackReceipt
+            if let submit {
+                let screenshots = zip(pages, images).map { page, image in
+                    let shot = shots[page]
+                    let size = FeedbackImageEncoder.pixelSize(image.data) ?? (shot.image.pixelWidth, shot.image.pixelHeight)
+                    let scale = shot.image.size.width > 0 ? Double(shot.image.pixelWidth) / Double(shot.image.size.width) : nil
+                    return ReportEnvelope.Screenshot(data: image.data, mediaType: image.mimeType, pixelWidth: size.0, pixelHeight: size.1, scale: scale, capturedAt: shot.capturedAt, route: options?.keepsRoutes == false ? nil : shot.route)
+                }
+                receipt = try await submit(FeedbackSubmission(message: report.message, comments: report.comments, screenshots: screenshots, assign: assign, token: token, app: app, pageURL: pageURL, destination: destination))
+            } else if options != nil {
+                throw FeedbackError.invalidReport("Set Feedback.submit with Feedback.options.")
+            } else {
+                receipt = try await relay.send(report, token: token)
+            }
             log.info("sent number=\(receipt.number, privacy: .public) as=\(receipt.as, privacy: .public) issue=\(receipt.issue ?? "-", privacy: .public) entry=\(receipt.entry ?? "-", privacy: .public) images=\(images.count, privacy: .public) bytes=\(images.reduce(0) { $0 + $1.data.count }, privacy: .public) comments=\(report.comments.count, privacy: .public) maxScreenshots=\(self.maxScreenshots.map(String.init) ?? "-", privacy: .public) review=\(report.review, privacy: .public) assigned=\(receipt.assigned.map(String.init) ?? "-", privacy: .public)")
+            sentAdapter = destination?.adapter
+            if let options, let destination { options.onDelivered(app, destination) }
             tray.clear()
             withAnimation(.snappy) { step = .sent(receipt) }
         } catch .invalidToken {
-            tokens.clear()
-            login = nil
-            canWrite = false
-            error = FeedbackError.invalidToken.errorDescription
+            signInExpired()
             log.error("send refused: the GitHub sign-in expired; signed out")
         } catch {
             self.error = error.errorDescription
             log.error("send failed: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    /// The pages' screenshots with their drawings burned in; fewer when one can't be encoded.
+    private func encode(_ pages: [Int], of draft: FeedbackDraft, limit: Int) async -> [FeedbackReport.Image] {
+        let inputs = pages.map { (bitmap: shots[$0].image.bitmap, markup: draft.pages[$0].markup) }
+        let encoded: [FeedbackReport.Image?] = await Task.detached(priority: .userInitiated) {
+            inputs.map { input in input.bitmap.flatMap { FeedbackImageEncoder.encode($0, markup: input.markup, limit: limit) } }
+        }.value
+        return encoded.compactMap { $0 }
+    }
+
+    /// Copies or saves every screenshot at full size. Nothing goes to the relay.
+    private func deliver(to destination: ReportDestination, app: ReportedApp?, options: FeedbackReportOptions) async {
+        let pages = draft.pages.indices.filter { shots.indices.contains($0) }
+        let images = await encode(pages, of: draft, limit: .max)
+        guard images.count == pages.count, !images.isEmpty else {
+            error = "The image could not be made. Try again."
+            return
+        }
+        let result: LocalResult
+        if destination == .copyImage {
+            guard options.local.copy(images) else {
+                error = "The image could not be copied. Try again."
+                return
+            }
+            result = .copied(images.count)
+        } else {
+            do {
+                let name = LocalDelivery.suggestedName(app: app?.title, date: shots[0].capturedAt)
+                // Cancelled: back to the send step as it was.
+                guard let urls = try await options.local.save(images, name) else { return }
+                result = .saved(urls)
+            } catch {
+                self.error = "The image could not be saved. \(error.localizedDescription)"
+                return
+            }
+        }
+        log.info("local destination finished images=\(images.count, privacy: .public)")
+        options.onDelivered(app, destination)
+        tray.clear()
+        withAnimation(.snappy) { step = .finished(result) }
     }
 
     // MARK: Sign-in
@@ -266,6 +393,7 @@ final class FeedbackSheetModel {
                 login = me?.login ?? "GitHub user"
                 canWrite = me?.canWrite ?? false
                 signIn = .idle
+                options?.refresh(token: token)
                 log.info("signed in")
             } catch is CancellationError {
                 signIn = .idle
@@ -287,6 +415,7 @@ final class FeedbackSheetModel {
         tokens.clear()
         login = nil
         canWrite = false
+        options?.refresh(token: nil)
         log.info("signed out")
     }
 }

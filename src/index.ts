@@ -10,6 +10,11 @@ import { handleInbox, sweep } from "./inbox";
 import { productSettings, findProduct } from "./products";
 import { handleReview, MAX_SCREENSHOTS } from "./review";
 import { handleReport } from "./reports";
+import { retryDeliveries } from "./destinations";
+import { releaseExpiredClaims, sweepReportAttachments } from "./store";
+import { handleKeys } from "./v2/keys";
+import { handlePostReport, handleReadReports, serveSchema } from "./v2/reports";
+import { handleProducts } from "./v2/resolve";
 
 /** The ES module reads import.meta.url so the browser uses the actual serving origin. */
 function serveClient(bundle: string): Response {
@@ -49,12 +54,18 @@ export function githubStub(env: Env, request: Request): string | null {
   return stub.origin;
 }
 
-async function route(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const key = `${request.method} ${url.pathname}`;
   if (url.pathname === "/v1/studio" || url.pathname.startsWith("/v1/studio/")) return handleStudio(request, env);
   if (url.pathname === "/v1/inbox" || url.pathname.startsWith("/v1/inbox/")) return handleInbox(request, env);
+  if (key === "POST /v2/reports") return handlePostReport(request, env, ctx);
+  if (url.pathname === "/v2/reports" || url.pathname.startsWith("/v2/reports/")) return handleReadReports(request, env, ctx, url);
+  if (url.pathname === "/v2/keys" || url.pathname.startsWith("/v2/keys/")) return handleKeys(request, env, url);
+  if (url.pathname === "/v2/products" || url.pathname === "/v2/products/resolve") return handleProducts(request, env, url);
   switch (key) {
+    case "GET /v2/schema/report.json":
+      return serveSchema();
     case "POST /v1/reports":
       return handleReport(request, env);
     case "POST /v1/auth/device":
@@ -93,18 +104,24 @@ async function route(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     if (request.method === "OPTIONS") return preflight(env, request);
     useGitHubStub(githubStub(env, request));
     try {
-      return withCors(env, request, await route(request, env));
+      return withCors(env, request, await route(request, env, ctx));
     } catch (e) {
       console.log(JSON.stringify({ event: "error", path: new URL(request.url).pathname, message: e instanceof Error ? e.message : String(e) }));
       return withCors(env, request, failure(502, "upstream_failed", "Something upstream failed. Try again later."));
     }
   },
-  async scheduled(_controller, env, ctx): Promise<void> {
+  async scheduled(controller, env, ctx): Promise<void> {
     useGitHubStub(null);
-    ctx.waitUntil(sweep(env).then(() => undefined));
+    // Every 5 minutes: due delivery retries and expired claims. Daily: the retention sweeps too.
+    ctx.waitUntil(retryDeliveries(env, controller.scheduledTime).then(() => undefined));
+    ctx.waitUntil(releaseExpiredClaims(env, controller.scheduledTime).then(() => undefined));
+    if (controller.cron !== "*/5 * * * *") {
+      ctx.waitUntil(sweep(env).then(() => undefined));
+      ctx.waitUntil(sweepReportAttachments(env, controller.scheduledTime).then(() => undefined));
+    }
   },
 } satisfies ExportedHandler<Env>;

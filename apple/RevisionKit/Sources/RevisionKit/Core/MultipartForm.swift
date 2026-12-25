@@ -26,6 +26,11 @@ public struct MultipartForm: Sendable {
         parts.append(Part(name: name, filename: filename, contentType: contentType, data: data))
     }
 
+    /// A typed part with no filename, such as version 2's `report` part (`application/json`).
+    public mutating func add(_ name: String, contentType: String, data: Data) {
+        parts.append(Part(name: name, filename: nil, contentType: contentType, data: data))
+    }
+
     public func encoded() -> Data {
         var body = Data()
         for part in parts {

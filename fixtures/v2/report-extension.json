@@ -1,0 +1,61 @@
+{
+  "schema": "feedback.report/2",
+  "id": "6f1c2a9e-3b7d-4c55-9a10-2e8f4d1b7c03",
+  "product": "menagerie",
+  "createdAt": "2026-12-19T17:04:11Z",
+  "kind": "bug",
+  "message": "The Save button stays disabled after I fix the name field.",
+  "client": { "name": "feedback-extension", "version": "0.1.0", "kind": "extension" },
+  "reporter": { "notify": "status" },
+  "attachments": [
+    {
+      "id": "shot-1",
+      "type": "screenshot",
+      "mediaType": "image/png",
+      "bytes": 482113,
+      "size": { "width": 2880, "height": 1634, "scale": 2 },
+      "route": "/animals/new",
+      "capturedAt": "2026-12-19T17:03:58Z",
+      "markup": "burned"
+    }
+  ],
+  "annotations": [
+    {
+      "attachment": "shot-1",
+      "x": 0.8124,
+      "y": 0.9031,
+      "text": "Still grey after the error clears.",
+      "target": {
+        "selector": "form#new-animal button[type=submit]",
+        "role": "button",
+        "name": "Save",
+        "identifier": "save-animal",
+        "text": "Save",
+        "rect": { "x": 1120, "y": 724, "w": 96, "h": 36 }
+      }
+    }
+  ],
+  "context": {
+    "app": { "version": "1.8.0", "sha": "5264906", "channel": "preview", "iteration": "2026-12-19.2" },
+    "surface": { "kind": "web", "origin": "https://menagerie.fyi" },
+    "page": {
+      "url": "https://menagerie.fyi/animals/new",
+      "route": "/animals/new",
+      "title": "New animal",
+      "viewport": { "width": 1440, "height": 817, "scale": 2 }
+    },
+    "device": { "platform": "web", "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36", "locale": "en-US", "timezone": "America/Los_Angeles", "appearance": "light" },
+    "session": { "uptime": 94 },
+    "console": {
+      "entries": [
+        { "at": "2026-12-19T17:03:41Z", "level": "error", "text": "TypeError: Cannot read properties of undefined (reading 'valid')", "source": "form.js:88" }
+      ]
+    },
+    "network": {
+      "entries": [
+        { "at": "2026-12-19T17:03:40Z", "method": "POST", "url": "https://menagerie.fyi/api/validate", "status": 422, "durationMs": 131 }
+      ]
+    },
+    "custom": { "featureFlag.newForm": true }
+  }
+}
