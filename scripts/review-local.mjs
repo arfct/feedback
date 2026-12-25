@@ -318,7 +318,7 @@ export async function startLocal({ directory = ".feedback/reviews", port = 5184,
       const sheetRoute = script || workspaceRoute || pathname === "/v1/reports";
       if (originHeader && originHeader !== origin && !(sheetRoute && allowed.has(originHeader))) fail(403, "Origin is not allowed.");
       // Browsers send Origin with every POST, so a report without one comes from a
-      // native app (apple/RevisionKit), which the Worker accepts the same way.
+      // native app (apple/Revision), which the Worker accepts the same way.
       const nativeReport = req.method === "POST" && pathname === "/v1/reports" && !originHeader;
       if ((req.method === "POST" || req.method === "PUT") && !originHeader && !nativeReport) fail(403, "An allowed Origin header is required.");
       if (!sheetRoute || (workspaceRoute && !originHeader)) res.setHeader("Cross-Origin-Resource-Policy", "same-origin");

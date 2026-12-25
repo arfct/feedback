@@ -1,5 +1,5 @@
 import AppKit
-import RevisionKit
+import Revision
 import os
 
 let log = Logger(subsystem: "com.artifact.feedback.capture", category: "capture")

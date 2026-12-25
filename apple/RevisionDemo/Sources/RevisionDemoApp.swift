@@ -1,7 +1,7 @@
 #if DEBUG
-@_spi(Debug) import RevisionKit
+@_spi(Debug) import Revision
 #else
-import RevisionKit
+import Revision
 #endif
 import OSLog
 import SwiftUI
@@ -14,16 +14,16 @@ struct RevisionDemoApp: App {
 
     init() {
         #if DEBUG
-        let relay = DebugHooks.relay ?? FeedbackRelay.defaultURL
+        let relay = DebugHooks.relay ?? RevisionRelay.defaultURL
         #else
-        let relay = FeedbackRelay.defaultURL
+        let relay = RevisionRelay.defaultURL
         #endif
-        Feedback.triggers = [.screenshot, .shake, .pencil]
+        Revision.triggers = [.screenshot, .shake, .pencil]
         #if DEBUG
-        if DebugHooks.flag("FEEDBACK_ANY_TOUCH") { Feedback.letAnyTouchDraw() }
+        if DebugHooks.flag("REVISION_ANY_TOUCH") { Revision.letAnyTouchDraw() }
         #endif
         // "feedback" is this repo's own product in the relay's PRODUCTS.
-        Feedback.configure(product: "feedback", relay: relay)
+        Revision.configure(product: "feedback", relay: relay)
         demoLog.info("launched relay=\(relay.absoluteString, privacy: .public)")
     }
 
@@ -31,7 +31,7 @@ struct RevisionDemoApp: App {
         WindowGroup {
             ContentView(tab: $tab)
                 .onAppear {
-                    Feedback.route = { "/\(tab.rawValue)" }
+                    Revision.route = { "/\(tab.rawValue)" }
                     #if DEBUG
                     DebugHooks.run(tab: $tab)
                     #endif

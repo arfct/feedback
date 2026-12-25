@@ -3,7 +3,7 @@
     <application
         android:name=".DemoApplication"
         android:icon="@mipmap/ic_launcher"
-        android:label="Feedback Demo"
+        android:label="Revision Demo"
         android:theme="@style/Demo">
         <activity
             android:name=".MainActivity"

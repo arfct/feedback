@@ -34,7 +34,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":revisionkit"))
+    implementation(project(":revision"))
 
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)

@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.artifact.revision"
+    namespace = "com.artifact.revision.demo"
     compileSdk = 36
 
     defaultConfig {
@@ -32,7 +32,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":revisionkit"))
+    implementation(project(":revision"))
 
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)

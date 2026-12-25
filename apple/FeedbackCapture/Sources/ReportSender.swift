@@ -1,5 +1,5 @@
 import AppKit
-import RevisionKit
+import Revision
 
 /// What a report knows beyond the sheet: how and where its first capture was made.
 struct ReportContext {
@@ -16,10 +16,10 @@ final class ReportSender {
     static let clientName = "feedback-capture-macos"
 
     var context: ReportContext?
-    var relay: () -> FeedbackRelay
+    var relay: () -> RevisionRelay
     var onSent: (ReportEnvelope, ReportReceipt) -> Void = { _, _ in }
 
-    init(relay: @escaping () -> FeedbackRelay) {
+    init(relay: @escaping () -> RevisionRelay) {
         self.relay = relay
     }
 
@@ -27,7 +27,7 @@ final class ReportSender {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
     }
 
-    func envelope(for submission: FeedbackSubmission, createdAt: Date = Date()) throws(FeedbackError) -> (envelope: ReportEnvelope, parts: [ReportPart]) {
+    func envelope(for submission: RevisionSubmission, createdAt: Date = Date()) throws(RevisionError) -> (envelope: ReportEnvelope, parts: [ReportPart]) {
         guard let context else { throw .invalidReport("Capture something first.") }
         guard case .relay(let product, let adapter) = submission.destination else { throw .invalidReport("Choose a destination.") }
         let ctx = ReportEnvelope.Context.captured(
@@ -48,7 +48,7 @@ final class ReportSender {
         )
     }
 
-    func submit(_ submission: FeedbackSubmission) async throws(FeedbackError) -> FeedbackReceipt {
+    func submit(_ submission: RevisionSubmission) async throws(RevisionError) -> RevisionReceipt {
         guard let token = submission.token else {
             throw .signInFailed("Sign in with GitHub to send from Revision: the relay files system reports as the signed-in person.")
         }

@@ -3,7 +3,7 @@ package com.artifact.feedback.capture
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import com.artifact.revisionkit.v2.ReportedApp
+import com.artifact.revision.v2.ReportedApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.Collator

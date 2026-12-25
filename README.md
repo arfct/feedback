@@ -304,11 +304,11 @@ iOS and Mac apps share a sign-in when each passes the same Keychain access group
 One line sets up an app whose bundle ID or package name the product lists:
 
 ```swift
-Feedback.configure(relay: URL(string: "https://review.example.com")!)
+Revision.configure(relay: URL(string: "https://review.example.com")!)
 ```
 
 ```kotlin
-Feedback.configure(this, relay = "https://review.example.com")
+Revision.configure(this, relay = "https://review.example.com")
 ```
 
 ```json
@@ -337,7 +337,7 @@ Comment markers, the selected tool and the sheet's main button take one accent, 
 feedback-widget { --revision-accent: #4f46e5; --revision-on-accent: #fff; }
 ```
 
-The accent is only ever a fill with an on-accent edge, so a light accent still reads on a white page. Pick an on-accent colour with a contrast of at least 4.5 to 1 against the accent. The pen and the box stay red: they are saved into the filed screenshot. The Apple and Android kits have the same pair as `Feedback.theme`.
+The accent is only ever a fill with an on-accent edge, so a light accent still reads on a white page. Pick an on-accent colour with a contrast of at least 4.5 to 1 against the accent. The pen and the box stay red: they are saved into the filed screenshot. The Apple and Android kits have the same pair as `Revision.theme`.
 
 The site's origin and repo have to be in the relay's `PRODUCTS` first. An app with a bundler can copy `client/feedback.js`, `client/page-theme.js`, and `client/feedback.d.ts` together and install `modern-screenshot`.
 
@@ -372,11 +372,11 @@ The first returns 204 and the second 403. Extra origins match like origins in `P
 
 ## iOS apps
 
-`apple/RevisionKit` is the native iOS version of the sheet, as a Swift package. It captures the app's window, lets testers comment and draw on it, and files the report through the same relay. `apple/RevisionDemo` is a sample app. See [apple/README.md](apple/README.md) for how to add it to an app, its API, the demo's debug hooks and its tests.
+`apple/Revision` is the native iOS version of the sheet, as a Swift package. It captures the app's window, lets testers comment and draw on it, and files the report through the same relay. `apple/RevisionDemo` is a sample app. See [apple/README.md](apple/README.md) for how to add it to an app, its API, the demo's debug hooks and its tests.
 
 ## Android apps
 
-`android/` is the native Android version: the same sheet in Compose and Material 3, the same relay calls and the same fixture rules. A screenshot opens it on Android 14 and up, and apps open it from their own controls with `Feedback.present()` or a `FeedbackButton` row. `android/demo` is a sample app. See [android/README.md](android/README.md) for how to add it to an app, its API, the demo's debug hooks and its tests.
+`android/` is the native Android version: the same sheet in Compose and Material 3, the same relay calls and the same fixture rules. A screenshot opens it on Android 14 and up, and apps open it from their own controls with `Revision.present()` or a `FeedbackButton` row. `android/demo` is a sample app. See [android/README.md](android/README.md) for how to add it to an app, its API, the demo's debug hooks and its tests.
 
 ## Layout
 
@@ -386,11 +386,11 @@ The first returns 204 and the second 403. Extra origins match like origins in `P
 - `scripts/`: tooling, including `review-local.mjs`, the local review server.
 - `migrations/`: the D1 schema for the inbox.
 - `demos/`: minimal demos; see `demos/README.md`.
-- `fixtures/`: golden JSON vectors for the relay's rules (meta, pins, titles, reports). The Worker's tests (`test/fixtures.test.ts`) and RevisionKit's tests on iOS and Android assert them, so the web relay and native clients stay in step.
-- `apple/RevisionKit/`: the iOS Swift package. `swift test` runs its tests.
-- `Package.swift`: exposes RevisionKit at the repo root so apps can depend on this repo by git URL.
+- `fixtures/`: golden JSON vectors for the relay's rules (meta, pins, titles, reports). The Worker's tests (`test/fixtures.test.ts`) and Revision's tests on iOS and Android assert them, so the web relay and native clients stay in step.
+- `apple/Revision/`: the iOS Swift package. `swift test` runs its tests.
+- `Package.swift`: exposes Revision at the repo root so apps can depend on this repo by git URL.
 - `apple/RevisionDemo/`: the iOS sample app. XcodeGen generates its project from `project.yml`; the `.xcodeproj` isn't committed.
-- `android/`: the Android Gradle build: `core` (pure Kotlin, with the fixture tests), `revisionkit` (the library) and `demo` (the sample app).
+- `android/`: the Android Gradle build: `core` (pure Kotlin, with the fixture tests), `revision` (the library) and `demo` (the sample app).
 
 ## Develop
 
@@ -399,7 +399,7 @@ npm ci
 npm test
 npm run typecheck
 npm run lint
-(cd apple/RevisionKit && swift test)   # on a Mac with Xcode 27
+(cd apple/Revision && swift test)   # on a Mac with Xcode 27
 (cd android && ./gradlew :core:test)   # with JDK 21 and the Android SDK
 ```
 

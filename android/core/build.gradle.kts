@@ -20,7 +20,7 @@ dependencies {
 tasks.withType<Test> {
     useJUnitPlatform()
     // The repo's golden vectors, read in place so the platforms can't drift.
-    systemProperty("feedback.fixtures", rootDir.parentFile.resolve("fixtures").absolutePath)
+    systemProperty("revision.fixtures", rootDir.parentFile.resolve("fixtures").absolutePath)
     testLogging {
         events("failed")
         showStandardStreams = false

@@ -1,12 +1,12 @@
 import AppKit
-import RevisionKit
+import Revision
 import SwiftUI
 
 /// The menu bar app: status item, hotkey, capture, sheet, send.
 @MainActor
 final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let settings = CaptureSettings.shared
-    var tokens: any FeedbackTokenStore
+    var tokens: any RevisionTokenStore
     lazy var account = Account(relay: settings.relay, tokens: tokens)
     lazy var sender = ReportSender { [unowned self] in self.relay }
     let capturer = ScreenCapturer()
@@ -15,7 +15,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     lazy var hotkey = Hotkey { [weak self] in self?.hotkeyPressed() }
     var statusItem: NSStatusItem?
     var busy = false
-    var transport: any FeedbackTransport = URLSessionTransport()
+    var transport: any RevisionTransport = URLSessionTransport()
     private var signInWindow: NSWindow?
     private var settingsWindow: NSWindow?
 
@@ -25,8 +25,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Reports name their own product, so the relay's is a placeholder.
-    var relay: FeedbackRelay {
-        FeedbackRelay(product: "feedback", baseURL: settings.relay, transport: transport)
+    var relay: RevisionRelay {
+        RevisionRelay(product: "feedback", baseURL: settings.relay, transport: transport)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -42,15 +42,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         installStatusItem()
         hotkey.register(settings.shortcut)
         configureKit()
-        Feedback.onAddAnother = { [weak self] in self?.hotkeyPressed() }
+        Revision.onAddAnother = { [weak self] in self?.hotkeyPressed() }
         sender.onSent = { [weak self] envelope, receipt in self?.recordSent(envelope, receipt) }
         observeWindows()
         log.info("started relay=\(self.settings.relay.absoluteString, privacy: .public)")
     }
 
     func configureKit() {
-        Feedback.configure(product: "feedback", relay: settings.relay, tokenStore: tokens)
-        Feedback.submit = { [weak self] submission throws(FeedbackError) in
+        Revision.configure(product: "feedback", relay: settings.relay, tokenStore: tokens)
+        Revision.submit = { [weak self] submission throws(RevisionError) in
             guard let self else { throw .invalidReport("Revision quit.") }
             return try await self.sender.submit(submission)
         }
@@ -85,8 +85,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let hint = NSMenuItem(title: "Shortcut \(settings.shortcut.display), twice to repeat", action: nil, keyEquivalent: "")
         hint.isEnabled = false
         menu.addItem(hint)
-        if Feedback.screenshotCount > 0 && !Feedback.isPresented {
-            let resume = NSMenuItem(title: "Open Report (\(Feedback.screenshotCount) of 5)", action: #selector(openReport), keyEquivalent: "")
+        if Revision.screenshotCount > 0 && !Revision.isPresented {
+            let resume = NSMenuItem(title: "Open Report (\(Revision.screenshotCount) of 5)", action: #selector(openReport), keyEquivalent: "")
             resume.target = self
             menu.addItem(resume)
         }
@@ -136,7 +136,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Task { await capture(mode, app: app) }
     }
 
-    @objc func openReport() { Feedback.presentScreenshots() }
+    @objc func openReport() { Revision.presentScreenshots() }
 
     @objc func openRecent(_ item: NSMenuItem) {
         if let text = item.representedObject as? String, let url = URL(string: text) { NSWorkspace.shared.open(url) }
@@ -169,7 +169,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tokens = KeychainTokenStore(relay: settings.relay)
         account.use(relay: settings.relay, tokens: tokens)
         configureKit()
-        Feedback.options?.relay = relay
+        Revision.options?.relay = relay
     }
 
     // MARK: Hotkey
@@ -195,9 +195,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         busy = true
         defer { busy = false }
         settings.lastMode = mode
-        if Feedback.isPresented {
+        if Revision.isPresented {
             // Capturing with the sheet open is "Add another screen".
-            Feedback.setAside()
+            Revision.setAside()
             try? await Task.sleep(for: .milliseconds(300))
         }
         guard let capture = await takeCapture(mode, app: app) else { return }
@@ -248,16 +248,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func annotate(_ capture: Capture) {
         // The app and context come from the report's first capture.
-        if sender.context == nil || Feedback.screenshotCount == 0 {
+        if sender.context == nil || Revision.screenshotCount == 0 {
             startReport(capture, others: CapturedApp.running())
         }
-        Feedback.present(image: capture.image, scale: capture.scale, capturedAt: capture.capturedAt, route: capture.windowTitle, screen: capture.screen ?? NSScreen.main)
+        Revision.present(image: capture.image, scale: capture.scale, capturedAt: capture.capturedAt, route: capture.windowTitle, screen: capture.screen ?? NSScreen.main)
     }
 
     /// The send step's App and Destination for a new report. Drawing waits for neither.
     func startReport(_ capture: Capture, others: [CapturedApp], local: LocalDelivery = .system) {
         sender.context = ReportContext(screen: capture.screen, mode: capture.mode)
-        Feedback.options = FeedbackReportOptions(
+        Revision.options = RevisionReportOptions(
             relay: relay,
             detected: capture.app?.reported(windowTitle: capture.windowTitle),
             others: others.map { $0.reported() },
@@ -294,12 +294,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func updateDockIcon(closing: NSWindow?) {
-        let open = NSApp.windows.contains { $0 !== closing && $0.isVisible && $0.identifier == Feedback.windowIdentifier }
+        let open = NSApp.windows.contains { $0 !== closing && $0.isVisible && $0.identifier == Revision.windowIdentifier }
         let policy: NSApplication.ActivationPolicy = open ? .regular : .accessory
         if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
-        if closing?.identifier == Feedback.windowIdentifier, Feedback.screenshotCount == 0 {
+        if closing?.identifier == Revision.windowIdentifier, Revision.screenshotCount == 0 {
             sender.context = nil
-            Feedback.options = nil
+            Revision.options = nil
         }
     }
 }

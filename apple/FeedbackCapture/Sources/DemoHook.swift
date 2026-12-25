@@ -1,6 +1,6 @@
 #if DEBUG
 import AppKit
-@_spi(Debug) import RevisionKit
+@_spi(Debug) import Revision
 import SwiftUI
 
 /// Renders this app's windows to PNG with no person and no Screen Recording
@@ -22,7 +22,7 @@ enum DemoHook {
         if let index = args.firstIndex(of: "--demo"), args.indices.contains(index + 1) {
             return URL(fileURLWithPath: args[index + 1], isDirectory: true)
         }
-        return ProcessInfo.processInfo.environment["FEEDBACK_CAPTURE_DEMO"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        return ProcessInfo.processInfo.environment["REVISION_CAPTURE_DEMO"].map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
 
     static let suite = "com.artifact.feedback.capture.demo"
@@ -103,7 +103,7 @@ enum DemoHook {
 
         // Device-flow sign-in, waiting for GitHub, with a made-up code. No request is made.
         let account = Account(relay: c.settings.relay, tokens: MemoryTokenStore())
-        account.state = .waiting(FeedbackDeviceCode(deviceCode: "demo", userCode: "ADA1-8152", verificationURI: "https://github.com/login/device", interval: 5, expiresIn: 900))
+        account.state = .waiting(RevisionDeviceCode(deviceCode: "demo", userCode: "ADA1-8152", verificationURI: "https://github.com/login/device", interval: 5, expiresIn: 900))
         let signIn = makeWindow("Sign In", size: CGSize(width: 420, height: 240)) { SignInView(account: account) {} }
         await show(signIn, name: "sign-in", folder: folder)
 
@@ -128,8 +128,8 @@ enum DemoHook {
         var copied = 0
         let local = LocalDelivery(copy: { copied += $0.count; return true }, save: { _, _ in nil })
         c.startReport(capture, others: others, local: local)
-        var script = FeedbackDebugScript()
-        var draft = FeedbackDraft()
+        var script = RevisionDebugScript()
+        var draft = RevisionDraft()
         draft.tap(x: 0.22, y: 0.335)
         draft.focusedText = "White text on light blue: the selected note is unreadable."
         _ = draft.collapse()
@@ -138,20 +138,20 @@ enum DemoHook {
         _ = draft.collapse()
         script.draft = draft
         script.message = "The sidebar selection is unreadable in dark mode."
-        Feedback.nextDebugScript = script
-        Feedback.present(image: image, scale: 2, route: "All notes", screen: NSScreen.main)
+        Revision.nextDebugScript = script
+        Revision.present(image: image, scale: 2, route: "All notes", screen: NSScreen.main)
         await pause(1.6)
         if let sheet = sheetWindow() {
             save(windowImage([sheet]), to: folder.appendingPathComponent("sheet.png"))
         }
 
         // The send step with both rows, then each row's menu open.
-        Feedback.setAside()
+        Revision.setAside()
         await pause(0.6)
         script.step = .confirm
         script.draft = nil
-        Feedback.nextDebugScript = script
-        Feedback.presentScreenshots()
+        Revision.nextDebugScript = script
+        Revision.presentScreenshots()
         await pause(1.6)
         if let sheet = sheetWindow() {
             save(windowImage([sheet]), to: folder.appendingPathComponent("send-step.png"))
@@ -169,12 +169,12 @@ enum DemoHook {
             }
         }
 
-        // Send through Feedback.submit to the stub, then image the sent step.
-        Feedback.setAside()
+        // Send through Revision.submit to the stub, then image the sent step.
+        Revision.setAside()
         await pause(0.6)
         script.autoSend = true
-        Feedback.nextDebugScript = script
-        Feedback.presentScreenshots()
+        Revision.nextDebugScript = script
+        Revision.presentScreenshots()
         for _ in 0..<60 where !stub.requests.contains(where: { $0.url?.path == "/v2/reports" }) { await pause(0.25) }
         await pause(1.5)
         if let sheet = sheetWindow() {
@@ -203,11 +203,11 @@ enum DemoHook {
         c.tokens = MemoryTokenStore()
         c.configureKit()
         c.startReport(capture, others: others, local: local)
-        Feedback.options?.choose(destination: .copyImage)
-        var copy = FeedbackDebugScript()
+        Revision.options?.choose(destination: .copyImage)
+        var copy = RevisionDebugScript()
         copy.autoSend = true
-        Feedback.nextDebugScript = copy
-        Feedback.present(image: image, scale: 2, route: "All notes", screen: NSScreen.main)
+        Revision.nextDebugScript = copy
+        Revision.present(image: image, scale: 2, route: "All notes", screen: NSScreen.main)
         await pause(2.4)
         if let sheet = sheetWindow() { save(windowImage([sheet]), to: folder.appendingPathComponent("send-step-copy.png")) }
         for _ in 0..<40 where copied == 0 { await pause(0.25) }
@@ -277,7 +277,7 @@ enum DemoHook {
     }
 
     static func sheetWindow() -> NSWindow? {
-        NSApp.windows.first { $0.identifier == Feedback.windowIdentifier && $0.isVisible }
+        NSApp.windows.first { $0.identifier == Revision.windowIdentifier && $0.isVisible }
     }
 
     static func write(json: [String: Any], to url: URL) {
@@ -364,7 +364,7 @@ final class Backdrop {
 }
 
 /// Records requests and answers `POST /v2/reports` with a receipt, as the relay would.
-final class RecordingTransport: FeedbackTransport, @unchecked Sendable {
+final class RecordingTransport: RevisionTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var recorded: [URLRequest] = []
     var requests: [URLRequest] { lock.withLock { recorded } }

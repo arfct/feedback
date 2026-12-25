@@ -1,4 +1,4 @@
-import RevisionKit
+import Revision
 import SwiftUI
 
 enum DemoTab: String, Hashable {

@@ -1,5 +1,5 @@
 import AppKit
-import RevisionKit
+import Revision
 import SwiftUI
 
 /// GitHub sign-in through the relay's device flow, the same token store the sheet reads.
@@ -8,17 +8,17 @@ final class Account {
     enum State: Equatable {
         case signedOut
         case starting
-        case waiting(FeedbackDeviceCode)
+        case waiting(RevisionDeviceCode)
         case signedIn(String)
         case failed(String)
     }
 
     var state: State = .signedOut
-    private(set) var tokens: any FeedbackTokenStore
+    private(set) var tokens: any RevisionTokenStore
     private(set) var relayURL: URL
     private var task: Task<Void, Never>?
 
-    init(relay: URL, tokens: any FeedbackTokenStore) {
+    init(relay: URL, tokens: any RevisionTokenStore) {
         self.relayURL = relay
         self.tokens = tokens
         refresh()
@@ -27,7 +27,7 @@ final class Account {
     var token: String? { tokens.token() }
     var login: String? { tokens.login() }
 
-    func use(relay: URL, tokens: any FeedbackTokenStore) {
+    func use(relay: URL, tokens: any RevisionTokenStore) {
         relayURL = relay
         self.tokens = tokens
         refresh()
@@ -42,12 +42,12 @@ final class Account {
     func signIn() {
         task?.cancel()
         state = .starting
-        let relay = FeedbackRelay(product: "feedback", baseURL: relayURL)
+        let relay = RevisionRelay(product: "feedback", baseURL: relayURL)
         task = Task {
             do {
                 let code = try await relay.startDeviceFlow()
                 state = .waiting(code)
-                let token = try await FeedbackDeviceSignIn(relay: relay).waitForToken(code)
+                let token = try await RevisionDeviceSignIn(relay: relay).waitForToken(code)
                 let identity = try? await relay.whoami(token: token)
                 tokens.save(token: token, login: identity?.login)
                 state = .signedIn(identity?.login ?? "GitHub")
@@ -55,7 +55,7 @@ final class Account {
             } catch is CancellationError {
                 state = .signedOut
             } catch {
-                state = .failed((error as? FeedbackError)?.errorDescription ?? "GitHub sign-in didn't finish.")
+                state = .failed((error as? RevisionError)?.errorDescription ?? "GitHub sign-in didn't finish.")
             }
         }
     }

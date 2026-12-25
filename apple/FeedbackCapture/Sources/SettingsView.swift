@@ -1,5 +1,5 @@
 import AppKit
-import RevisionKit
+import Revision
 import SwiftUI
 
 @MainActor @Observable

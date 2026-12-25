@@ -3,7 +3,7 @@
     <application
         android:name=".MinimalApplication"
         android:icon="@mipmap/ic_launcher"
-        android:label="Feedback Minimal"
+        android:label="Revision Minimal"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:name=".MainActivity"

@@ -37,17 +37,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
-import com.artifact.revisionkit.FeedbackAnnotator
-import com.artifact.revisionkit.FeedbackAnnotatorReport
-import com.artifact.revisionkit.FeedbackError
-import com.artifact.revisionkit.FeedbackLimits
-import com.artifact.revisionkit.FeedbackReceipt
-import com.artifact.revisionkit.FeedbackReportOptions
-import com.artifact.revisionkit.v2.CapturedShot
-import com.artifact.revisionkit.v2.EnvelopeUpload
-import com.artifact.revisionkit.v2.ProductOrder
-import com.artifact.revisionkit.v2.ReportAttempts
-import com.artifact.revisionkit.v2.SystemCaptureReport
+import com.artifact.revision.RevisionAnnotator
+import com.artifact.revision.RevisionAnnotatorReport
+import com.artifact.revision.RevisionError
+import com.artifact.revision.RevisionLimits
+import com.artifact.revision.RevisionReceipt
+import com.artifact.revision.RevisionReportOptions
+import com.artifact.revision.v2.CapturedShot
+import com.artifact.revision.v2.EnvelopeUpload
+import com.artifact.revision.v2.ProductOrder
+import com.artifact.revision.v2.ReportAttempts
+import com.artifact.revision.v2.SystemCaptureReport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,7 +63,7 @@ import java.time.Instant
 class ShareActivity : ComponentActivity() {
     sealed interface Stage {
         data object Loading : Stage
-        data class Annotate(val options: FeedbackReportOptions) : Stage
+        data class Annotate(val options: RevisionReportOptions) : Stage
         data class Failed(val message: String) : Stage
     }
 
@@ -89,10 +89,10 @@ class ShareActivity : ComponentActivity() {
         Log.i(TAG, "share action=${intent.action} uris=${uris.size} capture=${capture != null} referrer=${sharing ?: "-"}")
         val decoded = withContext(Dispatchers.IO) {
             if (capture != null) listOfNotNull(BitmapFactory.decodeFile(capture.path))
-            else uris.take(FeedbackLimits.MAX_SCREENSHOTS).mapNotNull { decode(it) }
+            else uris.take(RevisionLimits.MAX_SCREENSHOTS).mapNotNull { decode(it) }
         }
         if (capture != null) capturedAt = capture.lastModified()
-        val dropped = maxOf(0, uris.size - FeedbackLimits.MAX_SCREENSHOTS)
+        val dropped = maxOf(0, uris.size - RevisionLimits.MAX_SCREENSHOTS)
         bitmaps = decoded
         Log.i(TAG, "loaded images=${decoded.size} sizes=${decoded.joinToString { "${it.width}x${it.height}" }} dropped=$dropped")
         if (decoded.isEmpty()) {
@@ -100,9 +100,9 @@ class ShareActivity : ComponentActivity() {
             return
         }
         val detected = sharing?.let { withContext(Dispatchers.IO) { InstalledApps.describe(this@ShareActivity, it) } }
-        val kept = FeedbackLimits.MAX_SCREENSHOTS
+        val kept = RevisionLimits.MAX_SCREENSHOTS
         stage = Stage.Annotate(
-            FeedbackReportOptions(
+            RevisionReportOptions(
                 detected = detected,
                 local = localDelivery(this),
                 listApps = { InstalledApps.launcher(this) },
@@ -116,8 +116,8 @@ class ShareActivity : ComponentActivity() {
     }
 
     /** The kit's sheet hands over the encoded screenshots and comments; this builds the version 2 envelope and sends it. */
-    private suspend fun send(sheet: FeedbackAnnotatorReport): FeedbackReceipt {
-        val destination = sheet.destination ?: throw FeedbackError.InvalidReport("Choose a destination.")
+    private suspend fun send(sheet: RevisionAnnotatorReport): RevisionReceipt {
+        val destination = sheet.destination ?: throw RevisionError.InvalidReport("Choose a destination.")
         val report = sheet.report
         val shots = report.images.mapIndexed { i, image ->
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -136,25 +136,25 @@ class ShareActivity : ComponentActivity() {
         )
         val receipt = try {
             captureApp.relayV2.send(EnvelopeUpload(envelope, parts), captureApp.tokens.token())
-        } catch (e: FeedbackError) {
+        } catch (e: RevisionError) {
             Log.e(TAG, "send failed: $e")
             throw e
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "send failed", e)
-            throw FeedbackError.Network(e.toString())
+            throw RevisionError.Network(e.toString())
         }
         Log.i(TAG, "sent id=${envelope.id} product=${destination.product} destination=${destination.adapter ?: "all"} number=${receipt.number} replayed=${receipt.replayed} attachments=${parts.size} annotations=${envelope.annotations.size} url=${receipt.primaryUrl ?: "-"}")
         val url = receipt.primaryUrl
-        return FeedbackReceipt(issue = url, number = receipt.number, filer = if (url == null) "inbox" else "relay", entry = receipt.id)
+        return RevisionReceipt(issue = url, number = receipt.number, filer = if (url == null) "inbox" else "relay", entry = receipt.id)
     }
 
     @Composable
     private fun Screen() {
         when (val s = stage) {
             is Stage.Annotate -> Box(Modifier.fillMaxSize().background(Color(0xFF1C1C1E))) {
-                FeedbackAnnotator(
+                RevisionAnnotator(
                     bitmaps = bitmaps,
                     relay = captureApp.relay(),
                     tokens = captureApp.tokens,

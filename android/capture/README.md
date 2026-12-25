@@ -1,6 +1,6 @@
 # Feedback capture (Android)
 
-An app for sending feedback on any screen, not only apps that include RevisionKit. It depends on `:revisionkit` for the annotation UI and the device-flow sign-in, and on `:core` for the v2 report envelope and the relay client. The application id `com.artifact.feedback.capture` is a local placeholder until the identifier decision (plan, Open 3). minSdk 29, targetSdk 36.
+An app for sending feedback on any screen, not only apps that include Revision. It depends on `:revision` for the annotation UI and the device-flow sign-in, and on `:core` for the v2 report envelope and the relay client. The application id `com.artifact.feedback.capture` is a local placeholder until the identifier decision (plan, Open 3). minSdk 29, targetSdk 36.
 
 ## Two ways in
 
@@ -80,7 +80,7 @@ Not verified: API 36; a real phone; the Play declaration against the actual form
 
 ## Verification, 2026-12-24: app and destination
 
-Run on the same kind of emulator (API 37) with the stub relay. `./gradlew :core:test :revisionkit:testDebugUnitTest :capture:assembleDebug`: BUILD SUCCESSFUL, 162 core tests, 0 failures; `:revisionkit` has no unit tests.
+Run on the same kind of emulator (API 37) with the stub relay. `./gradlew :core:test :revision:testDebugUnitTest :capture:assembleDebug`: BUILD SUCCESSFUL, 162 core tests, 0 failures; `:revision` has no unit tests.
 
 | Step | Result | Screenshots |
 |---|---|---|
