@@ -13,8 +13,12 @@ import SwiftUI
 /// destination-choices.png, sheet-sent.png, send-step-copy.png and sheet-copied.png,
 /// plus stub-send-report.json: the `report` part of the stubbed
 /// `POST /v2/reports`, and frontmost.json: the app this Mac had in front at launch.
-/// Nothing leaves the machine: the send goes to a stub, and the relay is set
-/// to a closed loopback port. Settings live in a scratch defaults domain.
+/// The local agent's scenes write local-listening.png, local-not-listening.png,
+/// send-step-local.png, send-step-also.png, sheet-sent-both.png, page-click.png,
+/// page-filled.png, page-question.png, relay-stopped.png and sheet-waiting.png.
+/// Nothing leaves the machine: the sends go to stubs, and the relay is set to a
+/// closed loopback port. Settings live in a scratch defaults domain, and the local
+/// relay's files and the outbox in a scratch folder.
 @MainActor
 enum DemoHook {
     static var folder: URL? {
@@ -48,6 +52,9 @@ enum DemoHook {
     static func run(_ c: AppController, folder: URL) async {
         let stub = RecordingTransport()
         c.transport = stub
+        // No local relay until its scenes.
+        let agent = LocalStub()
+        c.sender = ReportSender(local: LocalRelay(home: agent.home, transport: agent), outbox: Outbox(folder: agent.home.appendingPathComponent("outbox"))) { [unowned c] in c.relay }
         c.tokens = MemoryTokenStore(token: "gho_demo_token", login: "ada-lovelace")
         c.account.use(relay: c.settings.relay, tokens: c.tokens)
         c.start()
@@ -214,8 +221,104 @@ enum DemoHook {
         await pause(1)
         if let sheet = sheetWindow() { save(windowImage([sheet]), to: folder.appendingPathComponent("sheet-copied.png")) }
         log.info("demo: copied \(copied, privacy: .public) image(s) with \(stub.requests.count - sent, privacy: .public) relay requests")
+        let copiedOnly = copied == 1 && stub.requests.count == sent
+        sheetWindow()?.close()
+        await localScenes(c, agent: agent, others: others, local: local, folder: folder)
+        try? FileManager.default.removeItem(at: agent.home)
         UserDefaults().removePersistentDomain(forName: suite)
-        exit(copied == 1 && stub.requests.count == sent ? 0 : 1)
+        exit(copiedOnly ? 0 : 1)
+    }
+
+    // MARK: The local agent
+
+    static func localScenes(_ c: AppController, agent: LocalStub, others: [CapturedApp], local: LocalDelivery, folder: URL) async {
+        c.tokens = MemoryTokenStore(token: "gho_demo_token", login: "ada-lovelace")
+        c.configureKit()
+        let app = CapturedApp(bundleId: "com.example.menagerie", name: "Menagerie", version: "1.2", build: "9", processID: 0, bundlePath: "/Users/ada/Code/menagerie/build/Menagerie.app")
+        let chrome = CapturedApp(bundleId: "com.google.Chrome", name: "Google Chrome", version: "142.0", build: "1", processID: 0)
+        guard let image = render(AnimalMock()) else { return }
+
+        /// Opens the send step on a new report.
+        func open(_ app: CapturedApp, title: String, send: Bool = false, then setUp: () async -> Void = {}) async -> NSWindow? {
+            sheetWindow()?.close()
+            await pause(0.8)
+            let capture = Capture(image: image, scale: 2, screen: NSScreen.main, app: app, windowTitle: title, mode: .window)
+            c.startReport(capture, others: others, local: local)
+            c.askForPage(capture)
+            var script = RevisionDebugScript()
+            script.message = "The Save button stays disabled after I fix the name."
+            script.step = .confirm
+            script.autoSend = send
+            Revision.nextDebugScript = script
+            Revision.present(image: image, scale: 2, route: title, screen: NSScreen.main)
+            await pause(1.2)
+            // Closing the last report hid the app, so its window may have opened inactive.
+            NSApp.activate(ignoringOtherApps: true)
+            if let window = sheetWindow() {
+                window.makeKeyAndOrderFront(nil)
+                // The same size on every display, tall enough for every row.
+                window.setFrame(NSRect(x: 40, y: 40, width: 948, height: 760), display: true)
+            }
+            await setUp()
+            await pause(send ? 4 : 1)
+            // On a small display the rows are below the fold.
+            if let scroll = sheetWindow()?.contentView.flatMap(formScroll), let form = scroll.documentView {
+                form.scroll(NSPoint(x: 0, y: form.isFlipped ? form.bounds.height : 0))
+                await pause(0.5)
+            }
+            return sheetWindow()
+        }
+        /// The person clicks the extension; its answer is on screen when this returns.
+        func click() async {
+            for _ in 0..<100 where Revision.options?.pageHint == nil { await pause(0.1) }
+            agent.click()
+            for _ in 0..<100 where Revision.options?.page == nil && Revision.options?.pageQuestion == nil { await pause(0.1) }
+        }
+        func shoot(_ window: NSWindow?, _ name: String) {
+            if let window { save(windowImage([window]), to: folder.appendingPathComponent("\(name).png")) } else { log.error("demo: no window for \(name, privacy: .public)") }
+        }
+        func shootMenu(_ window: NSWindow?, _ name: String) async {
+            guard let window, let screen = window.screen else { return }
+            window.setFrameOrigin(NSPoint(x: window.frame.minX, y: screen.visibleFrame.maxY - window.frame.height))
+            await pause(0.3)
+            let rows = menuRows(in: window)
+            guard rows.count >= 2 else { return log.error("demo: \(rows.count, privacy: .public) menus for \(name, privacy: .public)") }
+            await imageMenu(at: rows[1], in: window, to: folder.appendingPathComponent("\(name).png"))
+            await pause(0.6)
+        }
+
+        agent.run(listening: 1)
+        var window = await open(app, title: "New animal")
+        shoot(window, "send-step-local")
+        await shootMenu(window, "local-listening")
+        window = await open(app, title: "New animal") {
+            Revision.options?.choose(destination: .agent(project: "menagerie", root: LocalStub.root, also: .init(product: "demo")))
+        }
+        shoot(window, "send-step-also")
+        shoot(await open(app, title: "New animal", send: true) {
+            Revision.options?.choose(destination: .agent(project: "menagerie", root: LocalStub.root, also: .init(product: "demo")))
+        }, "sheet-sent-both")
+        c.settings.forgetDestination(for: "com.example.menagerie")
+        agent.run(listening: 0)
+        await shootMenu(await open(app, title: "New animal"), "local-not-listening")
+
+        // A browser window: the click is asked for, then its answer fits the window, then it doesn't.
+        agent.run(listening: 1)
+        shoot(await open(chrome, title: "New animal - Menagerie"), "page-click")
+        shoot(await open(chrome, title: "New animal - Menagerie") { await click() }, "page-filled")
+        shoot(await open(chrome, title: "Orrery - Planets") { await click() }, "page-question")
+
+        // The relay stops while its project is remembered: the report is kept.
+        agent.stop()
+        c.settings.remember(.agent(project: "menagerie", root: LocalStub.root), for: "com.example.menagerie")
+        shoot(await open(app, title: "New animal"), "relay-stopped")
+        shoot(await open(app, title: "New animal", send: true), "sheet-waiting")
+        sheetWindow()?.close()
+        if c.sender.outbox.entries.count != 1 { log.error("demo: \(c.sender.outbox.entries.count, privacy: .public) reports waiting, not 1") }
+    }
+
+    static func formScroll(_ view: NSView) -> NSScrollView? {
+        (view as? NSScrollView) ?? view.subviews.lazy.compactMap(formScroll).first
     }
 
     // MARK: Helpers
@@ -336,7 +439,11 @@ enum DemoHook {
 
     /// A stand-in for another app's window: a notes app with a dark sidebar.
     static func sampleCapture() -> CGImage? {
-        let renderer = ImageRenderer(content: NotesMock().frame(width: 1000, height: 640).environment(\.colorScheme, .dark))
+        render(NotesMock().environment(\.colorScheme, .dark))
+    }
+
+    static func render(_ view: some View) -> CGImage? {
+        let renderer = ImageRenderer(content: view.frame(width: 1000, height: 640))
         renderer.scale = 2
         return renderer.cgImage
     }
@@ -386,6 +493,78 @@ final class RecordingTransport: RevisionTransport, @unchecked Sendable {
         }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
         return (Data(body.utf8), response)
+    }
+}
+
+/// A local relay with a made-up token: its files are in a scratch folder and its answers come from here.
+final class LocalStub: RevisionTransport, @unchecked Sendable {
+    static let root = "/Users/ada/Code/menagerie"
+    static let token = "rvl_c_abcd2345_EXAMPLEEXAMPLEEXAMPLEEXAMPLE0000"
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent("revision-demo-\(UUID().uuidString)", isDirectory: true)
+    private let lock = NSLock()
+    private var listening = 0
+    private var clicked = false
+
+    func run(listening: Int) {
+        lock.withLock { self.listening = listening }
+        try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try? Self.token.write(to: home.appendingPathComponent("token"), atomically: true, encoding: .utf8)
+        try? #"{"url":"http://127.0.0.1:7384","pid":\#(ProcessInfo.processInfo.processIdentifier)}"#.write(to: home.appendingPathComponent("relay.json"), atomically: true, encoding: .utf8)
+    }
+
+    func stop() { try? FileManager.default.removeItem(at: home.appendingPathComponent("relay.json")) }
+
+    /// The person clicks the extension.
+    func click() { lock.withLock { clicked = true } }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        guard let url = request.url else { throw URLError(.badURL) }
+        let path = url.path
+        if path.hasSuffix("/wait") { try await Task.sleep(for: .seconds(2)) }
+        let (listening, clicked) = lock.withLock { (self.listening, self.clicked) }
+        let project = #""root":"\#(Self.root)","repo":"arfct/demo","listening":\#(listening)"#
+        let body: String
+        switch path {
+        case "/.well-known/revision-local":
+            let nonce = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "nonce" }?.value ?? ""
+            let proof = LocalRelayProof.make(token: Self.token, instance: "demo", port: 7384, nonce: nonce)
+            body = #"{"protocol":"revision.local/1","instance":"demo","capabilities":["reports","agents","detect","handoff"],"proof":"\#(proof)"}"#
+        case "/local/v1/projects":
+            body = #"{"projects":[{"id":"menagerie","product":"demo",\#(project)},{"id":"orrery","root":"/Users/ada/Code/orrery","listening":0}]}"#
+        case "/v2/products/resolve":
+            let signal = url.query()?.contains("origin=") == true ? "port" : "build-path"
+            body = #"{"products":[{"product":"menagerie",\#(project),"evidence":[{"signal":"\#(signal)"}]}]}"#
+        case "/v2/reports":
+            body = #"{"id":"demo","number":12,"deliveries":[{"adapter":"agent","state":"pending"}]}"#
+        case "/local/v1/handoffs":
+            lock.withLock { self.clicked = false }
+            body = #"{"id":"h1"}"#
+        case "/local/v1/handoffs/h1" where clicked:
+            body = #"{"handoff":{"id":"h1","state":"answered","answer":{"context":{"surface":{"kind":"web","origin":"http://localhost:5173"},"page":{"url":"http://localhost:5173/animals/new","title":"New animal"}}}}}"#
+        default: body = #"{"handoffs":[]}"#
+        }
+        return (Data(body.utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!)
+    }
+}
+
+/// A stand-in for a web page: a form with a disabled button.
+struct AnimalMock: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("New animal").font(.system(size: 30, weight: .bold))
+            ForEach(["Name", "Species", "Enclosure"], id: \.self) { label in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(label).font(.system(size: 14, weight: .semibold))
+                    RoundedRectangle(cornerRadius: 6).strokeBorder(Color(white: 0.75)).frame(width: 420, height: 34)
+                }
+            }
+            Text("Save").foregroundStyle(.white).padding(.horizontal, 22).padding(.vertical, 9).background(Color(white: 0.75), in: .rect(cornerRadius: 6))
+            Spacer()
+        }
+        .foregroundStyle(.black)
+        .padding(48)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(.white)
     }
 }
 

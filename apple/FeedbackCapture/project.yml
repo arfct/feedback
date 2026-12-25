@@ -24,8 +24,12 @@ schemes:
     build:
       targets:
         FeedbackCapture: all
+        FeedbackCaptureTests: [test]
     run:
       config: Debug
+    test:
+      targets:
+        - FeedbackCaptureTests
     archive:
       config: Release
 targets:
@@ -68,3 +72,24 @@ targets:
         # A Debug build may point at the local relay (REVISION_RELAY), plain http on the loopback.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+  # The local relay's client, the handoffs and the outbox. It has no host app, so nothing
+  # is launched and no defaults or Keychain item is touched.
+  FeedbackCaptureTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+      - Sources/LocalRelay.swift
+      - Sources/Handoffs.swift
+      - Sources/Outbox.swift
+      - Sources/ReportSender.swift
+      - Sources/CapturedApp.swift
+      - Sources/CaptureSettings.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.artifact.feedback.capture.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - package: Revision
+        product: Revision
+      - sdk: Carbon.framework
