@@ -6,12 +6,13 @@ extension RevisionRelay {
     /// `POST /v2/reports`. With parts, a `multipart/form-data` body of the
     /// `report` part and one part per attachment; with none, the envelope as
     /// `application/json`. A retry with the same envelope id returns the first
-    /// receipt with `replayed: true`.
+    /// receipt with `replayed: true`. `context.x-local` is never sent.
     ///
     /// - Parameters:
     ///   - token: The GitHub token. Required for `system` and `extension` clients.
     ///   - key: A publishable key, `fbk_pub_...`, sent as `X-Feedback-Key`.
     public func send(_ envelope: ReportEnvelope, attachments: [ReportPart], token: String? = nil, key: String? = nil) async throws(RevisionError) -> ReportReceipt {
+        let envelope = envelope.withoutLocal
         var request = URLRequest(url: url("/v2/reports"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Accept")

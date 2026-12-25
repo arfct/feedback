@@ -28,9 +28,22 @@ public final class RevisionReportOptions {
     /// Why the products could not be listed.
     public private(set) var problem: String?
 
+    /// The local relay's projects. Nil without a running relay.
+    public private(set) var found: LocalAgents.Found?
+    /// The page's context from the browser extension.
+    public private(set) var page: PageContext?
+    /// A context whose title is not the captured window's: the person says whether it is the page.
+    public private(set) var pageQuestion: PageContext?
+    /// Under the page address, such as how to have it filled in.
+    public var pageHint: String?
+    /// What happened at each place. `Revision.submit` sets it when a local agent was one of them.
+    public var outcome: ReportOutcome?
+
     /// Lists and resolves products. Its own `product` is not used.
     @ObservationIgnored public var relay: RevisionRelay
     @ObservationIgnored let local: LocalDelivery
+    /// Finds local projects. Nil leaves local agents out.
+    @ObservationIgnored let agents: LocalAgents?
     /// The destination last used for an app, or for no app.
     @ObservationIgnored let remembered: (ReportedApp?) -> ReportDestination?
     /// Called after a report was sent, copied or saved.
@@ -41,6 +54,10 @@ public final class RevisionReportOptions {
     @ObservationIgnored private var token: String?
     /// `products` is the relay's answer, not the empty list from before it.
     @ObservationIgnored private var listed = false
+    /// The one product set up for the app or page, by the relay's answer.
+    private var hostedMatch: String?
+    /// The page address was given, so what it leads to replaces the browser's remembered destination.
+    @ObservationIgnored private var pageDecides = false
     @ObservationIgnored private var addresses: [String: String] = [:]
     @ObservationIgnored private(set) var listing: Task<Void, Never>?
     @ObservationIgnored private(set) var resolving: Task<Void, Never>?
@@ -50,6 +67,7 @@ public final class RevisionReportOptions {
         detected: ReportedApp?,
         others: [ReportedApp] = [],
         local: LocalDelivery = .system,
+        agents: LocalAgents? = nil,
         remembered: @escaping (ReportedApp?) -> ReportDestination? = { _ in nil },
         onDelivered: @escaping (ReportedApp?, ReportDestination) -> Void = { _, _ in }
     ) {
@@ -62,6 +80,7 @@ public final class RevisionReportOptions {
             return other
         }).filter { seen.insert($0.id).inserted }
         self.local = local
+        self.agents = agents
         self.remembered = remembered
         self.onDelivered = onDelivered
         app = detected
@@ -75,6 +94,7 @@ public final class RevisionReportOptions {
         guard id != app?.id else { return }
         app = apps.first { $0.id == id }
         pageAddress = app.flatMap { addresses[$0.id] } ?? ""
+        pageDecides = false
         suggest()
     }
 
@@ -96,10 +116,43 @@ public final class RevisionReportOptions {
         return url
     }
 
+    /// The extension's answer, while the address is still the one it gave.
+    var sentPage: PageContext? {
+        guard let page, app != nil, app?.id == detected?.id, pageAddress == page.url else { return nil }
+        return page
+    }
+
+    /// Takes the extension's answer for the detected browser. It fills the address in only when
+    /// the page's title is part of the window's and the person hasn't typed another address.
+    public func receive(_ answer: PageContext) {
+        guard let detected, detected.isBrowser, let url = answer.url else { return }
+        let typed = addresses[detected.id] ?? ""
+        if answer.matches(windowTitle: detected.windowTitle), typed.isEmpty || typed == url {
+            use(answer)
+        } else {
+            pageQuestion = answer
+        }
+    }
+
+    public func answerPageQuestion(_ isThePage: Bool) {
+        if isThePage, let pageQuestion { use(pageQuestion) }
+        pageQuestion = nil
+    }
+
+    private func use(_ answer: PageContext) {
+        guard let detected, let url = answer.url else { return }
+        page = answer
+        addresses[detected.id] = url
+        guard app?.id == detected.id else { return }
+        pageAddress = url
+        resolvePage()
+    }
+
     // MARK: Destination
 
     public func choose(destination: ReportDestination) {
-        resolving?.cancel()
+        // Picking the shown choice again keeps what it is also sent to.
+        guard destination != self.destination?.primary else { return destinationPicked = true }
         self.destination = destination
         destinationPicked = true
     }
@@ -112,10 +165,87 @@ public final class RevisionReportOptions {
         #endif
     }
 
+    /// The detected projects, then the other registered ones, then the chosen one if neither has it.
+    var agentChoices: [ReportDestination] {
+        var roots = Set<String>()
+        let known = ((found?.detected ?? []) + (found?.projects ?? [])).filter { roots.insert($0.root).inserted }
+        let choices = known.map { ReportDestination.agent(project: $0.id, root: $0.root) }
+        guard case .agent(let project, let root, _) = destination, !roots.contains(root) else { return choices }
+        return [.agent(project: project, root: root)] + choices
+    }
+
+    /// The relay's answer for a folder. The registered project knows its hosted product, the detected one its evidence.
+    private func project(root: String) -> LocalProject? {
+        let detected = found?.detected.first { $0.root == root }
+        guard var project = found?.projects.first(where: { $0.root == root }) else { return detected }
+        project.evidence = detected?.evidence ?? []
+        return project
+    }
+
+    /// The strongest signal that led to a folder. Nil when only the person did.
+    public func signal(root: String) -> String? {
+        project(root: root)?.strength.map { LocalProject.signals[$0] }
+    }
+
+    /// One line on the chosen local project: where it is, and whether an agent waits for the report.
+    var agentNote: String? {
+        guard case .agent(_, let root, _) = destination else { return nil }
+        guard found != nil else {
+            return "The local relay isn't running. The report will wait on this Mac. To start the relay: \(agents?.startCommand ?? "")"
+        }
+        let project = project(root: root)
+        let folder = (root as NSString).abbreviatingWithTildeInPath
+        let place = switch signal(root: root) {
+        case "port": "Served from \(folder)."
+        case "build-path": "Built from \(folder)."
+        default: "In \(folder)."
+        }
+        return (project?.listening ?? 0) > 0 ? place : "\(place) No agent is listening. The report will wait."
+    }
+
+    /// What the chosen destination can also be sent to, as it reads after "Also send to".
+    var alsoTitle: String? {
+        switch destination {
+        case .agent: alsoHosted.map { hosted in hosted.adapter.map { "\(hosted.product): \(ReportDestination.adapterName($0))" } ?? hosted.product }
+        case .relay: alsoAgent.map { "the local agent in \($0.id)" }
+        default: nil
+        }
+    }
+
+    var also: Bool {
+        if case .agent(_, _, .some) = destination { true } else { false }
+    }
+
+    private var alsoHosted: HostedProduct? {
+        guard case .agent(_, let root, let also) = destination else { return nil }
+        if let also { return also }
+        if let project = project(root: root), let linked = products.first(where: { project.isLinked(to: $0) }) { return HostedProduct(product: linked.name) }
+        guard LocalProject.strongest(found?.detected ?? [])?.root == root else { return nil }
+        return hostedMatch.map { HostedProduct(product: $0) }
+    }
+
+    private var alsoAgent: LocalProject? {
+        guard case .relay(let product, _) = destination else { return nil }
+        if let match = LocalProject.strongest(found?.detected ?? []) { return match }
+        guard let summary = products.first(where: { $0.name == product }) else { return nil }
+        let linked = (found?.projects ?? []).filter { $0.isLinked(to: summary) }
+        return linked.count == 1 ? linked[0] : nil
+    }
+
+    /// Adds the other place, or takes the hosted one away again.
+    func setAlso(_ on: Bool) {
+        if case .agent(let project, let root, _) = destination {
+            destination = .agent(project: project, root: root, also: on ? alsoHosted : nil)
+        } else if on, let project = alsoAgent, let hosted = destination?.hosted {
+            destination = .agent(project: project.id, root: project.root, also: hosted)
+        }
+        destinationPicked = true
+    }
+
     /// The relay's choices. One remembered from before is listed even while the relay's list is not here.
     var relayChoices: [ReportDestination] {
         let listed = products.flatMap(\.choices)
-        guard let destination, !destination.isLocal, !listed.contains(destination) else { return listed }
+        guard case .relay = destination, let destination, !listed.contains(destination) else { return listed }
         return [destination] + listed
     }
 
@@ -123,6 +253,10 @@ public final class RevisionReportOptions {
     func title(_ choice: ReportDestination) -> String {
         if case .relay(let product, nil) = choice, let summary = products.first(where: { $0.name == product }), summary.choices.count > 1 {
             return "\(product): all destinations"
+        }
+        if case .agent(_, let root, _) = choice {
+            if found == nil { return "\(choice.title), relay not running" }
+            if project(root: root)?.listening ?? 0 == 0 { return "\(choice.title), not listening" }
         }
         return choice.title
     }
@@ -136,6 +270,7 @@ public final class RevisionReportOptions {
         guard let token else {
             products = []
             loading = false
+            if agents != nil { detect() }
             return
         }
         loading = true
@@ -155,7 +290,7 @@ public final class RevisionReportOptions {
             }
             loading = false
         }
-        if destination == nil { suggest() }
+        if destination == nil { suggest() } else if agents != nil { detect() }
     }
 
     func retry() { refresh(token: token) }
@@ -164,6 +299,10 @@ public final class RevisionReportOptions {
     /// refused, so it is cleared. An adapter is not widened to all of the
     /// product's destinations: the person chooses again.
     private func dropUnlisted() {
+        if case .agent(let project, let root, let also?) = destination, listed,
+           !products.contains(where: { $0.name == also.product && (also.adapter == nil || $0.destinations.contains(also.adapter!)) }) {
+            destination = .agent(project: project, root: root)
+        }
         guard listed, case .relay(let product, let adapter) = destination else { return }
         guard let summary = products.first(where: { $0.name == product }) else {
             destination = nil
@@ -185,24 +324,74 @@ public final class RevisionReportOptions {
         guard !destinationPicked else { return }
         destination = remembered(app)
         dropUnlisted()
-        guard destination == nil, let app, !app.isBrowser, let bundleId = app.bundleId else { return }
-        resolve(bundleId: bundleId)
+        detect()
     }
 
-    /// Suggests the product set up for the page address's origin.
+    /// The page address's origin. Nil unless the chosen app is a browser.
+    private var pageOrigin: String? {
+        guard let url = pageURL, let scheme = url.scheme, let host = url.host else { return nil }
+        return "\(scheme)://\(host)\(url.port.map { ":\($0)" } ?? "")"
+    }
+
+    /// Suggests what the page address's origin leads to.
     func resolvePage() {
-        guard !destinationPicked, let url = pageURL, let scheme = url.scheme, let host = url.host else { return }
-        resolve(origin: "\(scheme)://\(host)\(url.port.map { ":\($0)" } ?? "")")
+        guard pageOrigin != nil else { return }
+        pageDecides = true
+        detect()
     }
 
-    private func resolve(bundleId: String? = nil, origin: String? = nil) {
+    /// Asks the local relay and the hosted one what the app or the page belongs to, and
+    /// suggests it when nothing is suggested yet, or in place of an earlier suggestion.
+    private func detect() {
         resolving?.cancel()
-        guard let token else { return }
+        let app = app, origin = pageOrigin, replacing = pageDecides
+        let bundleId = app?.isBrowser == false ? app?.bundleId : nil
+        let hostedToken = !destinationPicked && (replacing || destination == nil) && (origin ?? bundleId) != nil ? token : nil
+        guard agents != nil || hostedToken != nil else { return }
+        hostedMatch = nil
         resolving = Task {
-            guard let matches = try? await relay.resolveProducts(bundleId: bundleId, origin: origin, token: token),
-                  !Task.isCancelled, !destinationPicked, matches.count == 1 else { return }
-            destination = .relay(product: matches[0].name)
+            async let hosted = resolveHosted(bundleId: bundleId, origin: origin, token: hostedToken)
+            if let agents {
+                let found = await agents.find(app, origin)
+                guard !Task.isCancelled else { return }
+                self.found = found
+                dropMissingAgent()
+            }
+            let match = await hosted
+            guard !Task.isCancelled else { return }
+            hostedMatch = match
+            guard !destinationPicked, replacing || destination == nil else { return }
+            // A waiting agent first, then the hosted product, then an agent that may come later.
+            let agent = LocalProject.strongest(found?.detected ?? [])
+            if let agent, agent.listening > 0 || match == nil {
+                destination = .agent(project: agent.id, root: agent.root)
+            } else if let match {
+                destination = .relay(product: match)
+            }
         }
+    }
+
+    private func resolveHosted(bundleId: String?, origin: String?, token: String?) async -> String? {
+        guard let token, let matches = try? await relay.resolveProducts(bundleId: bundleId, origin: origin, token: token), matches.count == 1 else { return nil }
+        return matches[0].name
+    }
+
+    /// A remembered project the running relay no longer knows is cleared, as an unlisted product is.
+    private func dropMissingAgent() {
+        guard let found, case .agent(_, let root, _) = destination,
+              !(found.projects + found.detected).contains(where: { $0.root == root }) else { return }
+        destination = nil
+        destinationPicked = false
+    }
+}
+
+/// The sent step's title and one line for each place the report went.
+public struct ReportOutcome: Equatable, Sendable {
+    public var title: String
+    public var lines: [String]
+    public init(title: String, lines: [String]) {
+        self.title = title
+        self.lines = lines
     }
 }
 
@@ -349,7 +538,12 @@ struct RevisionOptionsView: View {
                     .onSubmit { options.resolvePage() }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                if !options.pageAddress.isEmpty, options.pageURL == nil {
+                if let question = options.pageQuestion, options.app?.id == options.detected?.id {
+                    pageQuestion(question)
+                } else if options.pageAddress.isEmpty, options.app?.id == options.detected?.id, let hint = options.pageHint {
+                    note(hint)
+                }
+                if !options.pageAddress.isEmpty, options.pageURL == nil, options.sentPage == nil {
                     Text("This isn't a web address, so it won't be sent.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -360,12 +554,21 @@ struct RevisionOptionsView: View {
             Divider().padding(.leading, 14)
             row("Destination") {
                 if options.loading { ProgressView().controlSize(.small) }
-                Picker("Destination", selection: Binding(get: { options.destination }, set: { if let choice = $0 { options.choose(destination: choice) } })) {
+                Picker("Destination", selection: Binding(get: { options.destination?.primary }, set: { if let choice = $0 { options.choose(destination: choice) } })) {
                     if options.destination == nil { Text("Choose…").tag(ReportDestination?.none) }
+                    ForEach(options.agentChoices, id: \.self) { Text(options.title($0)).tag(ReportDestination?.some($0)) }
+                    if !options.agentChoices.isEmpty { Divider() }
                     ForEach(options.relayChoices, id: \.self) { Text(options.title($0)).tag(ReportDestination?.some($0)) }
                     if !options.relayChoices.isEmpty { Divider() }
                     ForEach(RevisionReportOptions.localDestinations, id: \.self) { Text($0.title).tag(ReportDestination?.some($0)) }
                 }
+            }
+            if let agentNote = options.agentNote { note(agentNote) }
+            if let also = options.alsoTitle {
+                Divider().padding(.leading, 14)
+                Toggle("Also send to \(also)", isOn: Binding(get: { options.also }, set: { options.setAlso($0) }))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
             }
             if let problem = options.problem {
                 HStack {
@@ -379,6 +582,33 @@ struct RevisionOptionsView: View {
             }
         }
         .background(RoundedRectangle(cornerRadius: 12).fill(Color.revisionCellBackground))
+    }
+
+    func note(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 14)
+            .padding(.bottom, 10)
+    }
+
+    /// The person may have clicked the extension in another window.
+    func pageQuestion(_ page: PageContext) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Is this the page?")
+                Text([page.context.page?.title, page.url].compactMap { $0 }.joined(separator: "\n"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+            }
+            Spacer(minLength: 12)
+            Button("No") { options.answerPageQuestion(false) }
+            Button("Yes") { options.answerPageQuestion(true) }
+        }
+        .padding(.horizontal, 14)
+        .padding(.bottom, 10)
     }
 
     func row(_ title: String, @ViewBuilder control: () -> some View) -> some View {

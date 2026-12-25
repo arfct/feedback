@@ -66,6 +66,12 @@ struct RevisionConfirmView: View {
         .background(Color.revisionGroupedBackground.ignoresSafeArea())
     }
 
+    /// A local agent alone takes no GitHub account.
+    var needsNoAccount: Bool {
+        guard let destination = model.options?.destination else { return false }
+        return !destination.isLocal && destination.hosted == nil
+    }
+
     var isLocal: Bool { model.options?.destination?.isLocal == true }
 
     /// A local destination takes the picture alone, so anything written stays behind.
@@ -165,7 +171,7 @@ struct RevisionConfirmView: View {
                     Text("Signing in…").foregroundStyle(.secondary)
                 }
             case .idle, .failed:
-                if model.login != nil, isLocal {
+                if needsNoAccount || (model.login != nil && isLocal) {
                     EmptyView()
                 } else if let login = model.login {
                     HStack {
@@ -286,18 +292,23 @@ struct RevisionSentView: View {
     let receipt: RevisionReceipt
 
     var body: some View {
-        RevisionFinishedView(model: model, title: "Sent.") {
+        RevisionFinishedView(model: model, title: outcome?.title ?? "Sent.") {
+            if let outcome {
+                ForEach(outcome.lines, id: \.self) { Text($0).multilineTextAlignment(.center).padding(.horizontal, 32) }
+            }
             if let assignee = receipt.assignee {
                 Text(receipt.assigned == true ? "Assigned to @\(assignee)." : "GitHub didn't assign @\(assignee).")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
             if receipt.isInbox {
-                Text(inboxText)
-                    .font(.body)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 32)
+                if outcome == nil {
+                    Text(inboxText)
+                        .font(.body)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 32)
+                }
             } else if let url = receipt.issue.flatMap(URL.init(string:)) {
                 Link(destination: url) {
                     Label(receipt.isLocal ? "Review #\(receipt.number) (local)" : "Issue #\(receipt.number)", systemImage: "arrow.up.right.square")
@@ -313,6 +324,9 @@ struct RevisionSentView: View {
             }
         }
     }
+
+    /// What happened at each place, when a local agent was one of them.
+    var outcome: ReportOutcome? { model.options?.outcome }
 
     /// A report sent to one adapter, such as Slack, never becomes an issue by itself.
     var inboxText: String {
