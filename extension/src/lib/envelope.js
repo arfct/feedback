@@ -5,7 +5,7 @@
 import { LIMITS, boundBlock, clip, consoleEntry, networkEntry } from "./ring.js";
 import { stripQuery } from "./net.js";
 
-export const CLIENT_NAME = "feedback-extension";
+export const CLIENT_NAME = "revision-extension";
 export const MAX_SCREENSHOTS = 5;
 export const MAX_ANNOTATIONS = 20;
 export const MAX_ANNOTATION_CHARS = 3000;

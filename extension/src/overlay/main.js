@@ -9,11 +9,11 @@ import { collectContext } from "../lib/context.js";
 import { originPattern } from "../lib/net.js";
 import { MAX_ANNOTATIONS, MAX_ANNOTATION_CHARS, MAX_SCREENSHOTS } from "../lib/envelope.js";
 import { pageTheme } from "../../../client/page-theme.js";
-import { INK, NOTE_INK, STYLE } from "./style.js";
+import { INK, NOTE, NOTE_EDGE, STYLE } from "./style.js";
 
 const TAP_SLOP = 8;
 const MAX_IMAGE_BYTES = 9.5 * 1024 * 1024;
-const FLAG = "__feedbackExtensionOverlay";
+const FLAG = "__revisionExtensionOverlay";
 
 /** @typedef {{ x: number, y: number }} Point */
 /** @typedef {{ tool: "pen", points: Point[] } | { tool: "box" | "redact", from: Point, to: Point }} Shape */
@@ -100,7 +100,7 @@ const TEMPLATE = `
 `;
 
 class Overlay {
-  host = document.createElement("feedback-extension-overlay");
+  host = document.createElement("revision-overlay");
   /** @type {ShadowRoot} */
   root;
   /** @type {Shot[]} */
@@ -381,8 +381,8 @@ class Overlay {
       const scale = this.scale();
       target.setLineDash([6 * scale, 4 * scale]);
       target.lineWidth = 2 * scale;
-      target.strokeStyle = NOTE_INK;
-      target.fillStyle = "rgb(38 62 181 / 0.15)";
+      target.strokeStyle = NOTE_EDGE;
+      target.fillStyle = NOTE + "40";
       const rect = /** @type {const} */ ([region.x * shot.width, region.y * shot.height, (region.w ?? 0) * shot.width, (region.h ?? 0) * shot.height]);
       target.fillRect(...rect);
       target.strokeRect(...rect);
@@ -445,14 +445,14 @@ class Overlay {
   async targetOf(el) {
     const target = targetFor(el);
     const nonce = crypto.randomUUID();
-    el.setAttribute("data-feedback-pick", nonce);
+    el.setAttribute("data-revision-pick", nonce);
     try {
       const react = await call("react", { nonce });
       if (react?.component) target.component = String(react.component).slice(0, 300);
       if (react?.source) target.source = String(react.source).slice(0, 300);
     } catch { /* best effort */ }
     finally {
-      el.removeAttribute("data-feedback-pick");
+      el.removeAttribute("data-revision-pick");
     }
     return target;
   }
@@ -638,9 +638,9 @@ class Overlay {
     const listener = (/** @type {Event} */ e) => {
       try { snapshot = JSON.parse(/** @type {CustomEvent} */ (e).detail); } catch { /* ignore */ }
     };
-    document.addEventListener("feedback-extension:snapshot", listener, { once: true });
-    document.dispatchEvent(new CustomEvent("feedback-extension:collect"));
-    document.removeEventListener("feedback-extension:snapshot", listener);
+    document.addEventListener("revision-extension:snapshot", listener, { once: true });
+    document.dispatchEvent(new CustomEvent("revision-extension:collect"));
+    document.removeEventListener("revision-extension:snapshot", listener);
     return /** @type {{ console?: { entries: any[] }, network?: { entries: any[] } } | null} */ (snapshot);
   }
 

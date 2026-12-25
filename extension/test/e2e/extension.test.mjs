@@ -16,7 +16,7 @@ import { validator } from "../stub-relay.mjs";
 /** @type {Awaited<ReturnType<typeof setUp>>} */
 let env;
 const validate = validator();
-const OVERLAY = "feedback-extension-overlay";
+const OVERLAY = "revision-overlay";
 
 before(async () => {
   mkdirSync(ARTIFACTS, { recursive: true });
@@ -184,7 +184,7 @@ test("a failed send is kept and retried with the same id", async () => {
   assert.equal(queued.length, 1);
   const alarm = await env.worker.evaluate(() => chrome.alarms.get("outbox-retry"));
   assert.ok(alarm, "a retry alarm is set, so the retry survives the worker stopping");
-  await env.worker.evaluate(() => /** @type {any} */ (globalThis).feedbackRetryNow());
+  await env.worker.evaluate(() => /** @type {any} */ (globalThis).revisionRetryNow());
   assert.equal(await env.worker.evaluate(() => chrome.alarms.get("outbox-retry")), undefined);
   const outbox = await env.worker.evaluate(async () => (await chrome.storage.local.get("outbox")).outbox);
   assert.deepEqual(outbox, {});
@@ -236,8 +236,8 @@ test("the recorder keeps bounded console and request lines inside the page", asy
     setTimeout(() => { throw new Error("uncaught"); });
     await new Promise((r) => setTimeout(r, 50));
     let out = null;
-    document.addEventListener("feedback-extension:snapshot", (e) => { out = JSON.parse(/** @type {CustomEvent} */ (e).detail); }, { once: true });
-    document.dispatchEvent(new CustomEvent("feedback-extension:collect"));
+    document.addEventListener("revision-extension:snapshot", (e) => { out = JSON.parse(/** @type {CustomEvent} */ (e).detail); }, { once: true });
+    document.dispatchEvent(new CustomEvent("revision-extension:collect"));
     return out;
   });
   assert.ok(snapshot);

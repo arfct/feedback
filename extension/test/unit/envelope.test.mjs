@@ -9,6 +9,8 @@ import { validator } from "../stub-relay.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = JSON.parse(readFileSync(join(here, "../../../fixtures/v2/report-extension.json"), "utf8"));
+// The fixture was written before the rename. The relay's tests own it, so only the name is changed here.
+fixture.client.name = "revision-extension";
 const validate = validator();
 
 /** The inputs the overlay and service worker would hold for the fixture's report. */
@@ -81,7 +83,7 @@ test("a report with only a message validates", () => {
   const env = buildEnvelope({ id: "0b6a4a52-5d0e-4f8e-9d55-1c2b0f6b1a11", product: "menagerie", createdAt: "2026-12-19T17:04:11Z", message: "Hello", version: "0.1.0" });
   assert.deepEqual(env, {
     schema: "feedback.report/2", id: "0b6a4a52-5d0e-4f8e-9d55-1c2b0f6b1a11", product: "menagerie", createdAt: "2026-12-19T17:04:11Z",
-    kind: "other", message: "Hello", client: { name: "feedback-extension", version: "0.1.0", kind: "extension" }, reporter: { notify: "status" },
+    kind: "other", message: "Hello", client: { name: "revision-extension", version: "0.1.0", kind: "extension" }, reporter: { notify: "status" },
   });
   assert.ok(validate(env), JSON.stringify(validate.errors));
 });

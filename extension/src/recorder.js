@@ -6,9 +6,9 @@
 
 import { LIMITS, Ring, clip, consoleEntry, networkEntry } from "./lib/ring.js";
 
-const FLAG = "__feedbackExtensionRecorder";
-const COLLECT = "feedback-extension:collect";
-const SNAPSHOT = "feedback-extension:snapshot";
+const FLAG = "__revisionExtensionRecorder";
+const COLLECT = "revision-extension:collect";
+const SNAPSHOT = "revision-extension:snapshot";
 
 (() => {
   const win = /** @type {any} */ (window);

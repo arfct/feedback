@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Feedback",
-  "short_name": "Feedback",
-  "version": "0.1.0",
+  "name": "Revision",
+  "short_name": "Revision",
+  "version": "0.2.0",
   "description": "Point at something on any web page and send a report with a screenshot, pins and the page's context.",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "scripting", "storage", "contextMenus", "alarms"],

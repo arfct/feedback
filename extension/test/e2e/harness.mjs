@@ -12,8 +12,18 @@ import { STUB_TOKEN, startStub } from "../stub-relay.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 export const EXTENSION = join(here, "../..");
 export const ARTIFACTS = join(here, "../artifacts");
-export const RELAY_PORT = Number(process.env.STUB_PORT ?? 8811);
-export const PAGES_PORT = RELAY_PORT + 1;
+
+/** A port nothing listens on, so runs don't collide with other servers on this computer. */
+export function freePort() {
+  return new Promise((resolve) => {
+    const server = createServer().listen(0, "127.0.0.1", () => {
+      const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
+      server.close(() => resolve(port));
+    });
+  });
+}
+export const RELAY_PORT = await freePort();
+export const PAGES_PORT = await freePort();
 export const PAGES = `http://127.0.0.1:${PAGES_PORT}`;
 
 /** Serves test/fixtures/pages. */
@@ -46,7 +56,7 @@ export function startPages() {
 export async function setUp({ signedIn = true, products = { [PAGES]: [{ id: "menagerie", name: "Menagerie" }] } } = {}) {
   const stub = await startStub({ port: RELAY_PORT, products });
   const pages = await startPages();
-  const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), "feedback-ext-")), {
+  const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), "revision-ext-")), {
     // The full Chromium build in new headless mode; the headless shell cannot load extensions.
     channel: "chromium",
     headless: process.env.HEADED ? false : true,

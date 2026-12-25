@@ -185,7 +185,7 @@ async function stopRecording(origin) {
  * @param {string} nonce
  */
 function reactTarget(nonce) {
-  const el = document.querySelector(`[data-feedback-pick="${nonce}"]`);
+  const el = document.querySelector(`[data-revision-pick="${nonce}"]`);
   if (!el) return null;
   const key = Object.keys(el).find((k) => k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$"));
   if (!key) return null;
@@ -285,5 +285,5 @@ ext.runtime.onMessage.addListener((msg, sender, reply) => {
 
 // The Playwright test reaches the same entry point the command uses, for runs where the
 // browser does not deliver the shortcut to the extension.
-/** @type {any} */ (globalThis).feedbackInvoke = invoke;
-/** @type {any} */ (globalThis).feedbackRetryNow = retrySoon;
+/** @type {any} */ (globalThis).revisionInvoke = invoke;
+/** @type {any} */ (globalThis).revisionRetryNow = retrySoon;
