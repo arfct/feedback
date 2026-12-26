@@ -309,6 +309,7 @@ The relay knows the product from the page's origin, so the origin has to be in i
 | --- | --- |
 | `data-product="web"` | Names the product, when several list the same origin. |
 | `data-trigger="#feedback"` | Opens from the page's own elements that match the selector, and draws no button. |
+| `data-trigger="none"` | Draws no button. The shortcut and `window.Revision.open()` still open the sheet. |
 | `data-position="left"` | Puts the button in the left corner. |
 | `data-version`, `data-build` | Sent with each report. |
 | `data-local` | Uses the local review server. |
