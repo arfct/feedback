@@ -60,6 +60,34 @@
       "visor": {
         "repo": "arfct/internal",
         "origins": []
+      },
+      // arfct/size.fyi and arfct/timezone.fyi are public, and a link or a picture of the
+      // page can carry names people typed, so their reports go to a private repo.
+      "size": {
+        "repo": "arfct/internal",
+        "origins": ["https://size.fyi", "https://www.size.fyi"]
+      },
+      "timezone": {
+        "repo": "arfct/internal",
+        "origins": ["https://timezone.fyi", "https://www.timezone.fyi", "https://v2.timezone.fyi"]
+      },
+      "clock": {
+        "repo": "arfct/clock.app",
+        "origins": ["https://clock.app"]
+      },
+      // Gallery, at gallery.fyi.
+      "gallery": {
+        "repo": "arfct/inventory",
+        "origins": ["https://gallery.fyi", "https://www.gallery.fyi"]
+      },
+      "subpixel": {
+        "repo": "arfct/subpixel",
+        "origins": ["https://subpixel.app", "https://www.subpixel.app", "https://subpixel.org", "https://www.subpixel.org"]
+      },
+      // Shareware on the web, iOS and Android; the apps send no Origin.
+      "shareware": {
+        "repo": "arfct/shareware",
+        "origins": ["https://shareware.fyi", "https://get.shareware.fyi"]
       }
     }
   }
