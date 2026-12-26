@@ -326,6 +326,9 @@ class FeedbackWidget extends HTMLElement {
     this.#shadow.adoptedStyleSheets = [style];
     this.#shadow.innerHTML = TEMPLATE;
     this.#bind();
+    // Outside the shadow root a key's target is this element, not the text field, so a page's
+    // single-key shortcuts would fire while someone types here.
+    for (const type of ["keydown", "keypress", "keyup"]) this.addEventListener(type, (e) => e.stopPropagation());
     window.addEventListener("storage", this.#onStorage);
     if (!this.#local && session.get(this.#draftKey) !== null) this.open();
   }
