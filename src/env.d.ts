@@ -1,6 +1,6 @@
 import type { PageReviews } from "./studio";
 import type { RateLimiter } from "./ratelimit";
-import type { FeedbackSettings, ProductConfig } from "./products";
+import type { DestinationConfig, FeedbackSettings, ProductConfig } from "./products";
 
 declare global {
   namespace Cloudflare {
@@ -9,7 +9,7 @@ declare global {
       GITHUB_OAUTH_CLIENT_SECRET: string;
       FEEDBACK_GITHUB_TOKEN: string;
       /** An object from wrangler.jsonc, or a JSON string from .dev.vars. */
-      ORG_DEFAULTS?: string | Record<string, Partial<FeedbackSettings>>;
+      ORG_DEFAULTS?: string | Record<string, Partial<FeedbackSettings> & { destinations?: DestinationConfig[] }>;
       PRODUCTS: string | Record<string, ProductConfig>;
       /** Optional secret: JSON mapping product IDs to origins kept out of the public config. */
       EXTRA_ORIGINS?: string;

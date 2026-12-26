@@ -1,5 +1,5 @@
 import AppKit
-import RevisionKit
+import Revision
 import SwiftUI
 
 @MainActor @Observable
@@ -13,6 +13,9 @@ final class SettingsModel {
     /// Registers the new shortcut; false when another app holds it.
     var apply: (Shortcut) -> Bool = { _ in true }
     var relayChanged: () -> Void = {}
+    var local = LocalRelay()
+    /// Where the local relay answers, or why it can't be used.
+    var localStatus = "Checking…"
     private var monitor: Any?
 
     init(settings: CaptureSettings) {
@@ -70,6 +73,15 @@ final class SettingsModel {
         relayChanged()
     }
 
+    func checkLocal() async {
+        do throws(LocalRelay.Failure) {
+            let relay = try await local.connect()
+            localStatus = "Running at \(relay.url.host() ?? ""):\(relay.url.port ?? 0)"
+        } catch {
+            localStatus = error == .unproven ? "Another program is on its port" : "Not running"
+        }
+    }
+
     func forget(_ bundleId: String) {
         settings.forgetDestination(for: bundleId)
         remembered.removeAll { $0.bundleId == bundleId }
@@ -122,12 +134,18 @@ struct SettingsView: View {
                 }
             }
             Section("Relay") {
-                TextField("Relay", text: $model.relay, prompt: Text("https://feedback.artifact.com"))
+                TextField("Relay", text: $model.relay, prompt: Text(CaptureSettings.builtInRelay.absoluteString))
                     .onSubmit { model.saveRelay() }
-                Text("Leave empty for feedback.artifact.com. Press Return to save.")
+                Text("Leave empty for \(CaptureSettings.builtInRelay.absoluteString). Press Return to save.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Section("Local agents") {
+                LabeledContent("Local relay", value: model.localStatus)
+                Text("Sends reports to an agent on this Mac. To start it: \(LocalRelay.startCommand)")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
+        .task { await model.checkLocal() }
         .formStyle(.grouped)
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)

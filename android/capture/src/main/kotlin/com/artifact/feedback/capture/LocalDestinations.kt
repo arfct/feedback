@@ -10,8 +10,8 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
-import com.artifact.revisionkit.FeedbackImage
-import com.artifact.revisionkit.LocalDelivery
+import com.artifact.revision.RevisionImage
+import com.artifact.revision.LocalDelivery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -32,7 +32,7 @@ private const val KEEP_SHARED_MS = 24 * 60 * 60 * 1000L
  * person picks. The copies outlive this activity, because that app may read
  * them later; those older than a day go at the next share.
  */
-private suspend fun shareIntent(context: Context, images: List<FeedbackImage>): Intent = withContext(Dispatchers.IO) {
+private suspend fun shareIntent(context: Context, images: List<RevisionImage>): Intent = withContext(Dispatchers.IO) {
     val root = File(context.cacheDir, "shared")
     root.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - KEEP_SHARED_MS }?.forEach { it.deleteRecursively() }
     val name = baseName()
@@ -57,7 +57,7 @@ private suspend fun shareIntent(context: Context, images: List<FeedbackImage>): 
  * app may add its own images to MediaStore without a storage permission. If one
  * fails, those already added are removed, so a retry leaves no duplicates.
  */
-private suspend fun saveToPhotos(context: Context, images: List<FeedbackImage>): String = withContext(Dispatchers.IO) {
+private suspend fun saveToPhotos(context: Context, images: List<RevisionImage>): String = withContext(Dispatchers.IO) {
     val resolver = context.contentResolver
     val folder = "${Environment.DIRECTORY_PICTURES}/Feedback"
     val name = baseName()
@@ -86,7 +86,7 @@ private suspend fun saveToPhotos(context: Context, images: List<FeedbackImage>):
 
 private fun baseName() = "Feedback_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
 
-private fun fileName(base: String, index: Int, images: List<FeedbackImage>): String {
+private fun fileName(base: String, index: Int, images: List<RevisionImage>): String {
     val number = if (images.size > 1) "-${index + 1}" else ""
     return "$base$number.${if (images[index].mimeType == "image/jpeg") "jpg" else "png"}"
 }

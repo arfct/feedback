@@ -49,7 +49,7 @@ const config = {
     FEEDBACK_GITHUB_TOKEN: "",
     DEV_GITHUB_STUB: `http://127.0.0.1:${STUB_PORT}`,
     // webReview on, so an accepted pin report also opens in /review (arfct's default is off).
-    PRODUCTS: { ...products, demo: { repo: REPO, origins: ["http://127.0.0.1:*", "http://localhost:*"], destination: "inbox", webReview: true } },
+    PRODUCTS: { ...products, demo: { repo: REPO, origins: ["http://127.0.0.1:*", "http://localhost:*"], destination: "inbox", webReview: true, surfaces: { bundleIds: ["com.artifact.MinimalDemo"], packages: ["com.artifact.revision.minimal"] } } },
   },
 };
 const configPath = path.join(dir, "wrangler.json");

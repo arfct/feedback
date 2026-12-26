@@ -1,11 +1,12 @@
-import { pageTheme } from "./page-theme.js";
+import { pageBackground, pageTheme } from "./page-theme.js";
 // <feedback-widget product="…" relay="https://feedback.example.com">
 //
 // The feedback sheet for web pages. Two ways in:
 //
-// - A site with no bundler loads the copy the relay serves, which has
-//   `modern-screenshot` bundled in and points at that relay by default:
+// - A site with no bundler loads the copy the relay serves, which points at
+//   that relay by default and loads /v1/screenshot.js when it first captures:
 //     <script type="module" src="https://feedback.example.com/v1/feedback.js"></script>
+//   One line without the element, and with a button: embed.js beside this file.
 // - An app with a bundler copies this file in unchanged except for paths and
 //   sends fixes back here. The default capture loads `modern-screenshot` with
 //   a dynamic import, so the app adds that package and the bundler splits it out.
@@ -294,6 +295,10 @@ class FeedbackWidget extends HTMLElement {
   #opening = false;
   /** The login "Send and assign" assigns to, from the relay's settings. @type {string | null} */
   #assignee = null;
+  /** The product the relay named for this origin, for a widget with no product attribute. */
+  #knownProduct = "";
+  /** False when the product's settings leave the sign-in row out. */
+  #offersSignIn = true;
   /** Whether the signed-in sender can push to the product's repo, from whoami. */
   #canWrite = false;
   /** @type {ReturnType<typeof setTimeout> | null} */
@@ -315,7 +320,11 @@ class FeedbackWidget extends HTMLElement {
 
   connectedCallback() {
     if (this.#shadow.childElementCount) return;
-    this.#shadow.innerHTML = `<style>${STYLE}</style>${TEMPLATE}`;
+    // A constructed stylesheet works under a Content-Security-Policy that refuses inline styles.
+    const style = new CSSStyleSheet();
+    style.replaceSync(STYLE);
+    this.#shadow.adoptedStyleSheets = [style];
+    this.#shadow.innerHTML = TEMPLATE;
     this.#bind();
     window.addEventListener("storage", this.#onStorage);
     if (!this.#local && session.get(this.#draftKey) !== null) this.open();
@@ -334,6 +343,9 @@ class FeedbackWidget extends HTMLElement {
       return ["http:", "https:"].includes(url.protocol) ? url.origin : "";
     } catch { return ""; }
   }
+
+  /** The product attribute, or the one the relay knows this page's origin by. */
+  get #product() { return this.getAttribute("product") || this.#knownProduct; }
 
   get #tokenKey() { return scoped(TOKEN_KEY, this.#relay); }
   get #loginKey() { return scoped(LOGIN_KEY, this.#relay); }
@@ -407,11 +419,13 @@ class FeedbackWidget extends HTMLElement {
     this.#defaultMode = "pins";
     this.#assignee = null;
     if (this.#local || !this.#relay) return;
-    const query = new URLSearchParams({ product: this.getAttribute("product") || "" });
+    const query = new URLSearchParams(this.#product ? { product: this.#product } : {});
     try {
       const res = await fetch(this.#relay + "/v1/settings?" + query, { cache: "no-store", signal: AbortSignal.timeout(4000) });
       if (res.ok) {
         const settings = await res.json();
+        if (typeof settings.product === "string") this.#knownProduct = settings.product;
+        this.#offersSignIn = settings.signIn !== false;
         this.#defaultMode = settings.reviewMode === "markup" ? "markup" : "pins";
         this.#assignee = typeof settings.assignee === "string" && settings.assignee ? settings.assignee : null;
       }
@@ -431,11 +445,12 @@ class FeedbackWidget extends HTMLElement {
     // content lands where the tester saw it, and fixed elements (a rail, a
     // header) stay at their viewport positions instead of the page's top.
     return domToBlob(document.documentElement, {
+      backgroundColor: pageBackground(),
       scale: Math.min(window.devicePixelRatio || 1, 2),
       width: window.innerWidth,
       height: window.innerHeight,
       style: { marginTop: `-${window.scrollY}px`, marginLeft: `-${window.scrollX}px` },
-      filter: (node) => node !== this,
+      filter: (node) => node !== this && !(node instanceof Element && node.hasAttribute("data-revision-ignore")),
     });
   }
 
@@ -518,7 +533,7 @@ class FeedbackWidget extends HTMLElement {
       if (action === "remove-note") this.#removeEditing();
       if (action === "undo") this.#undo();
       if (action === "sign-in") this.#signIn();
-      if (action === "sign-out") this.#signOut();
+      if (action === "sign-out") this.#endSignIn();
       if (action === "send" || action === "send-assign") {
         this.#closeMenu();
         this.#send(action === "send-assign");
@@ -1040,7 +1055,7 @@ class FeedbackWidget extends HTMLElement {
     this.#status("Sending…");
     try {
       const form = new FormData();
-      form.set("product", this.getAttribute("product") || "");
+      form.set("product", this.#product);
       form.set("message", message);
       form.set("meta", JSON.stringify(this.#defaultMeta()));
       if (assign) form.set("assign", "1");
@@ -1080,15 +1095,15 @@ class FeedbackWidget extends HTMLElement {
     }
   }
 
-  /** @param {{ issue?: string, number: number, title?: string, as: string, review?: string, screenshot?: string, assignee?: string, assigned?: boolean }} result */
-  #showDone({ issue, number, title, as, review, screenshot, assignee, assigned }) {
+  /** @param {{ issue?: string, number: number, title?: string, as: string, adapter?: string, review?: string, screenshot?: string, assignee?: string, assigned?: boolean }} result */
+  #showDone({ issue, number, title, as, adapter, review, screenshot, assignee, assigned }) {
     this.#$("dialog").classList.remove("surface", "editing");
     this.#$("dialog").setAttribute("aria-label", as === "inbox" ? INBOX_COPY.label : "Review saved");
     this.#$(".compose").hidden = true;
     this.#$(".done").hidden = false;
     if (as === "inbox") {
       // Kept by the relay until the team triages it: no issue exists yet, so there is nothing to link.
-      this.#$(".done-text").textContent = "Sent. " + INBOX_COPY.sent(number, Boolean(storage.get(this.#tokenKey)));
+      this.#$(".done-text").textContent = "Sent. " + INBOX_COPY.sent(number, !adapter && Boolean(storage.get(this.#tokenKey)));
       this.#$(".review-link").hidden = true;
       this.#$(".issue-link").hidden = true;
       this.#$(".done .close").focus();
@@ -1129,7 +1144,7 @@ class FeedbackWidget extends HTMLElement {
 
   #renderSender() {
     const row = this.#$(".sender");
-    row.hidden = this.#local || !this.#relay;
+    row.hidden = this.#local || !this.#relay || (!this.#offersSignIn && !storage.get(this.#tokenKey));
     if (row.hidden) return;
     const login = storage.get(this.#loginKey);
     if (storage.get(this.#tokenKey)) {
@@ -1148,7 +1163,7 @@ class FeedbackWidget extends HTMLElement {
     const relay = this.#relay;
     const token = storage.get(this.#tokenKey);
     if (!token) return;
-    const product = encodeURIComponent(this.getAttribute("product") || "");
+    const product = encodeURIComponent(this.#product);
     const res = await fetch(`${relay}/v1/whoami?product=${product}`, { headers: { Authorization: `token ${token}` } }).catch(() => null);
     if (!res || this.#relay !== relay || token !== storage.get(this.#tokenKey)) return;
     if (res.status === 401) {
@@ -1162,10 +1177,17 @@ class FeedbackWidget extends HTMLElement {
     this.#renderSender();
   }
 
+  /** Opens GitHub sign-in, for a developer menu in a product whose settings leave it out of the sheet. */
+  async signIn() {
+    if (this.#local || !this.#relay) return;
+    if (!this.#product) await this.#loadSettings();
+    this.#signIn();
+  }
+
   #signIn() {
     const back = location.origin + location.pathname + location.search;
     session.set(SIGNIN_RELAY, this.#relay);
-    const url = `${this.#relay}/v1/auth/start?product=${encodeURIComponent(this.getAttribute("product") || "")}&return=${encodeURIComponent(back)}`;
+    const url = `${this.#relay}/v1/auth/start?product=${encodeURIComponent(this.#product)}&return=${encodeURIComponent(back)}`;
     const popup = window.open(url, POPUP_PREFIX + crypto.getRandomValues(new Uint32Array(2)).join("-"), "popup,width=520,height=720");
     if (popup) {
       // A fresh popup inherits this tab's sessionStorage at open time.
@@ -1181,6 +1203,13 @@ class FeedbackWidget extends HTMLElement {
     // Text-only drafts can resume after signing in in this tab.
     session.set(this.#draftKey, this.#$("#fb-message").value);
     location.assign(url);
+  }
+
+  /** The sender's own sign-out ends the sign-in for every product that shares it. */
+  #endSignIn() {
+    const token = storage.get(this.#tokenKey);
+    if (token) fetch(`${this.#relay}/v1/auth/signout`, { method: "POST", headers: { Authorization: "token " + token }, keepalive: true }).catch(() => {});
+    this.#signOut();
   }
 
   #signOut() {

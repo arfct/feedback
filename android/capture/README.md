@@ -1,6 +1,6 @@
 # Feedback capture (Android)
 
-An app for sending feedback on any screen, not only apps that include RevisionKit. It depends on `:revisionkit` for the annotation UI and the device-flow sign-in, and on `:core` for the v2 report envelope and the relay client. The application id `com.artifact.feedback.capture` is a local placeholder until the identifier decision (plan, Open 3). minSdk 29, targetSdk 36.
+An app for sending feedback on any screen, not only apps that include Revision. It depends on `:revision` for the annotation UI and the device-flow sign-in, and on `:core` for the v2 report envelope and the relay client. The application id `com.artifact.feedback.capture` is a local placeholder until the identifier decision (plan, Open 3). minSdk 29, targetSdk 36.
 
 ## Two ways in
 
@@ -57,7 +57,7 @@ The debug build sends to `http://10.0.2.2:8821`, the host as seen from the emula
 uv run android/capture/stub/stub_relay.py --port 8821 --out "$TMPDIR/capture-stub"
 ```
 
-It answers the device flow (approving on the second poll), `/v1/whoami`, `GET /v2/products` (demo with three destinations, menagerie with one, atlas with none listed), `GET /v2/products/resolve` and `POST /v2/reports`, validates the `report` part against `schema/report.v2.schema.json`, refuses a `routing.destination` the product doesn't have, checks that every listed attachment has its part, and writes each request to `--out`. The release build sends to `https://feedback.artifact.com`.
+It answers the device flow (approving on the second poll), `/v1/whoami`, `GET /v2/products` (demo with three destinations, menagerie with one, atlas with none listed), `GET /v2/products/resolve` and `POST /v2/reports`, validates the `report` part against `schema/report.v2.schema.json`, refuses a `routing.destination` the product doesn't have, checks that every listed attachment has its part, and writes each request to `--out`. The release build sends to `http://127.0.0.1:8787` unless Gradle gets `-Prevision.relay=https://review.example.com`.
 
 ## Verification, 2026-12-19
 
@@ -80,7 +80,7 @@ Not verified: API 36; a real phone; the Play declaration against the actual form
 
 ## Verification, 2026-12-24: app and destination
 
-Run on the same kind of emulator (API 37) with the stub relay. `./gradlew :core:test :revisionkit:testDebugUnitTest :capture:assembleDebug`: BUILD SUCCESSFUL, 162 core tests, 0 failures; `:revisionkit` has no unit tests.
+Run on the same kind of emulator (API 37) with the stub relay. `./gradlew :core:test :revision:testDebugUnitTest :capture:assembleDebug`: BUILD SUCCESSFUL, 162 core tests, 0 failures; `:revision` has no unit tests.
 
 | Step | Result | Screenshots |
 |---|---|---|

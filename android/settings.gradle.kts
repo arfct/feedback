@@ -16,7 +16,7 @@ dependencyResolutionManagement {
 rootProject.name = "revision-android"
 
 include(":core")
-include(":revisionkit")
+include(":revision")
 include(":demo")
 include(":minimal-demo")
 include(":capture")

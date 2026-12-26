@@ -5,14 +5,14 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.util.Log
-import com.artifact.revisionkit.FeedbackRelay
-import com.artifact.revisionkit.FeedbackTokenStore
-import com.artifact.revisionkit.KeystoreTokenStore
-import com.artifact.revisionkit.v2.DeviceFacts
-import com.artifact.revisionkit.v2.FeedbackRelayV2
-import com.artifact.revisionkit.v2.ProductOrder
-import com.artifact.revisionkit.v2.ReportDestination
-import com.artifact.revisionkit.v2.ReportedApp
+import com.artifact.revision.RevisionRelay
+import com.artifact.revision.RevisionTokenStore
+import com.artifact.revision.KeystoreTokenStore
+import com.artifact.revision.v2.DeviceFacts
+import com.artifact.revision.v2.RevisionRelayV2
+import com.artifact.revision.v2.ProductOrder
+import com.artifact.revision.v2.ReportDestination
+import com.artifact.revision.v2.ReportedApp
 import java.util.Locale
 import java.util.TimeZone
 
@@ -21,9 +21,9 @@ internal const val TAG = "FeedbackCapture"
 /** The relay, the GitHub sign-in and the destinations used last, shared by the app's screens. */
 class CaptureApp : Application() {
     val relayUrl: String get() = BuildConfig.RELAY_URL
-    lateinit var tokens: FeedbackTokenStore
+    lateinit var tokens: RevisionTokenStore
         private set
-    val relayV2: FeedbackRelayV2 by lazy { FeedbackRelayV2(relayUrl) }
+    val relayV2: RevisionRelayV2 by lazy { RevisionRelayV2(relayUrl) }
 
     override fun onCreate() {
         super.onCreate()
@@ -32,7 +32,7 @@ class CaptureApp : Application() {
     }
 
     /** The version 1 relay for the device flow and `whoami`; [product] only names the query. */
-    fun relay(product: String = "demo") = FeedbackRelay(product, relayUrl)
+    fun relay(product: String = "demo") = RevisionRelay(product, relayUrl)
 
     /** Product names, the one used last first. */
     var recent: List<String>

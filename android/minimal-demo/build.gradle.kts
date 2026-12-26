@@ -13,6 +13,8 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        // The relay this build uses. Override it: ./gradlew -Prevision.relay=https://review.example.com
+        manifestPlaceholders["revisionRelay"] = providers.gradleProperty("revision.relay").getOrElse("http://127.0.0.1:8787")
     }
 
     buildTypes {
@@ -34,7 +36,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":revisionkit"))
+    implementation(project(":revision"))
 
     val composeBom = platform(libs.androidx.compose.bom)
     implementation(composeBom)

@@ -1,0 +1,25 @@
+{
+  "products": [
+    {
+      "product": "menagerie",
+      "repo": "arfct/menagerie",
+      "canPush": true,
+      "destinations": [
+        "agent"
+      ],
+      "root": "/Users/ada/Code/menagerie",
+      "registered": true,
+      "listening": 1,
+      "evidence": [
+        {
+          "signal": "port",
+          "detail": "pid 4242 (node) listens on 127.0.0.1:5173, working folder /Users/ada/Code/menagerie/web"
+        },
+        {
+          "signal": "origin",
+          "detail": ".revision/project.json lists http://localhost:5173"
+        }
+      ]
+    }
+  ]
+}

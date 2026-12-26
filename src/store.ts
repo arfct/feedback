@@ -3,7 +3,7 @@
 // functions are the interface agent-mcp and iterations build on: keep their names stable,
 // and keep an alias when one must change.
 
-import { findProduct } from "./products";
+import { findProduct, productOwner } from "./products";
 
 export const STATUSES = ["new", "triaged", "claimed", "fix_proposed", "fixed", "verified", "declined", "duplicate"] as const;
 export type ReportStatus = (typeof STATUSES)[number];
@@ -202,9 +202,10 @@ const toKey = (r: KeyRowRaw): KeyRow => ({ id: r.id, owner: r.owner, product: r.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** The lowercase owner of the product's configured repo, or "" for an unconfigured product. */
+/** The lowercase organization of the product, or "" for an unconfigured product. */
 export function ownerOf(env: Env, product: string): string {
-  return findProduct(env, product)?.repo.split("/")[0].toLowerCase() ?? "";
+  const found = findProduct(env, product);
+  return found ? productOwner(found) : "";
 }
 
 /** Rows copied from the inbox by the migration carry owner ''; fill it on first read. */

@@ -20,7 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.artifact.revisionkit.Feedback
+import com.artifact.revision.Revision
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,8 +35,8 @@ class MainActivity : ComponentActivity() {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
                     ) {
-                        Text("Feedback Minimal", fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-                        Button(onClick = { Feedback.present() }) { Text("Send feedback") }
+                        Text("Revision Minimal", fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+                        Button(onClick = { Revision.present() }) { Text("Send feedback") }
                     }
                 }
             }

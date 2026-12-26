@@ -1,5 +1,5 @@
 import AppKit
-import RevisionKit
+import Revision
 import os
 
 let log = Logger(subsystem: "com.artifact.feedback.capture", category: "capture")
@@ -12,6 +12,8 @@ struct CapturedApp: Equatable, Sendable {
     var version: String?
     var build: String?
     var processID: pid_t
+    /// Where the app's bundle is. It tells the local relay which folder a debug build came from.
+    var bundlePath: String?
 
     /// Bundle ids of browsers: their page decides the product, and this app does
     /// not read their URL, so the send step has a field for it.
@@ -22,14 +24,22 @@ struct CapturedApp: Equatable, Sendable {
         "app.zen-browser.zen", "com.kagi.kagimacOS",
     ]
 
+    /// The browsers that run the Chrome extension, as the send step calls them.
+    static let extensionBrowsers: [String: String] = [
+        "com.google.Chrome": "Chrome", "com.google.Chrome.canary": "Chrome Canary", "com.microsoft.edgemac": "Edge",
+        "com.brave.Browser": "Brave", "company.thebrowser.Browser": "Arc", "com.operasoftware.Opera": "Opera",
+        "com.vivaldi.Vivaldi": "Vivaldi", "org.chromium.Chromium": "Chromium",
+    ]
+
     var isBrowser: Bool { bundleId.map(Self.browsers.contains) ?? false }
 
-    init(bundleId: String?, name: String?, version: String?, build: String?, processID: pid_t) {
+    init(bundleId: String?, name: String?, version: String?, build: String?, processID: pid_t, bundlePath: String? = nil) {
         self.bundleId = bundleId
         self.name = name
         self.version = version
         self.build = build
         self.processID = processID
+        self.bundlePath = bundlePath
     }
 
     /// Name, version and build read from the app bundle's `Info.plist`.
@@ -40,13 +50,14 @@ struct CapturedApp: Equatable, Sendable {
             name: app.localizedName ?? info["CFBundleName"] as? String,
             version: info["CFBundleShortVersionString"] as? String,
             build: info["CFBundleVersion"] as? String,
-            processID: app.processIdentifier
+            processID: app.processIdentifier,
+            bundlePath: app.bundleURL?.path
         )
     }
 
     /// The app as the send step lists it.
     func reported(windowTitle: String? = nil) -> ReportedApp {
-        ReportedApp(bundleId: bundleId, name: name, version: version, build: build, windowTitle: windowTitle, isBrowser: isBrowser)
+        ReportedApp(bundleId: bundleId, name: name, version: version, build: build, windowTitle: windowTitle, isBrowser: isBrowser, bundlePath: bundlePath)
     }
 
     /// The running apps with a Dock icon, by name, without this one.

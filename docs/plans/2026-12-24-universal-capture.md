@@ -2,6 +2,8 @@
 
 The Mac and Android capture apps take a picture of any app, optionally say which app it shows, and send it where the person chooses. Both follow the same rules. This builds on [the platform plan](2026-12-19-platform.md), which has the capture methods and permissions.
 
+An agent on the same computer as a destination, and the Mac app working with the browser extension, are in [capture anywhere](2026-12-25-capture-anywhere.md).
+
 ## Decisions
 
 1. **The app and the destination are separate choices.** The app says what the picture shows. The destination says where the report goes. Detecting an app may suggest a destination; it never locks one.

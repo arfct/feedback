@@ -1,5 +1,6 @@
 // npm's command-line config overrides the deployment selected by CI or the shell.
-export function selectConfig(args, environmentConfig = process.env.FEEDBACK_CONFIG) {
+// Only local development falls back to wrangler.jsonc, which is Artifact's own deployment.
+export function selectConfig(args, environmentConfig = process.env.FEEDBACK_CONFIG, fallback = undefined) {
   const forwarded = [];
   let explicit;
   for (let index = 0; index < args.length; index += 1) {
@@ -12,7 +13,9 @@ export function selectConfig(args, environmentConfig = process.env.FEEDBACK_CONF
       forwarded.push(arg);
     }
   }
-  return { config: explicit || environmentConfig || "wrangler.jsonc", forwarded };
+  const config = explicit || environmentConfig || fallback;
+  if (!config) throw new Error("Name the deployment: set FEEDBACK_CONFIG or pass --config <path>. See deploy/README.md.");
+  return { config, forwarded };
 }
 
 export function healthEndpoint(config) {

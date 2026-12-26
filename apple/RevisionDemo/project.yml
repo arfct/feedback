@@ -10,9 +10,11 @@ settings:
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "6.0"
+    # The relay these builds use. Override it: xcodebuild REVISION_RELAY=https://review.example.com …
+    REVISION_RELAY: http://127.0.0.1:8787
 packages:
-  RevisionKit:
-    path: ../RevisionKit
+  Revision:
+    path: ../Revision
 schemes:
   RevisionDemo:
     build:
@@ -23,12 +25,12 @@ schemes:
     test:
       config: Debug
       targets:
-        - package: RevisionKit/RevisionKitTests
+        - package: Revision/RevisionTests
     archive:
       config: Release
 targets:
   # A small app with real-looking screens and a Settings "Send feedback" row,
-  # used to try RevisionKit and to drive it from scripts (Sources/DebugHooks.swift).
+  # used to try Revision and to drive it from scripts (Sources/DebugHooks.swift).
   RevisionDemo:
     type: application
     platform: iOS
@@ -44,21 +46,24 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1,2"
     dependencies:
-      - package: RevisionKit
-        product: RevisionKit
+      - package: Revision
+        product: Revision
     info:
       path: Info.plist
       properties:
         CFBundleName: RevisionDemo
-        CFBundleDisplayName: Feedback Demo
+        CFBundleDisplayName: Revision Demo
         CFBundleDevelopmentRegion: en
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
-        # RevisionKit shows its microphone only when the app has this key.
+        RevisionRelay: $(REVISION_RELAY)
+        # This repo's own product in the relay's PRODUCTS.
+        RevisionProduct: feedback
+        # Revision shows its microphone only when the app has this key.
         NSMicrophoneUsageDescription: Turns what you say into the text of your feedback. The audio stays on this device.
         UILaunchScreen: {}
-        # FEEDBACK_RELAY may point a Debug build at the local relay
+        # REVISION_RELAY may point a Debug build at the local relay
         # (npm run review:local), which is plain http on the loopback.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

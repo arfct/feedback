@@ -1,6 +1,7 @@
 import { GITHUB_USER_AGENT, InvalidToken, login, repo } from "./github";
 import { failure, json, senderToken } from "./http";
-import { findProduct, returnUrlAllowed } from "./products";
+import { appIds, findProduct, productOwner, returnUrlAllowed, type Product } from "./products";
+import { endSession, grant, openSession, sessionCookie, sessionExists, sessionFor } from "./session";
 
 const DEVICE_CODE_URL = "https://github.com/login/device/code";
 const ACCESS_TOKEN_URL = "https://github.com/login/oauth/access_token";
@@ -8,7 +9,9 @@ const AUTHORIZE_URL = "https://github.com/login/oauth/authorize";
 // A classic OAuth App can only write issues in private repos with `repo`.
 const SCOPE = "repo";
 const STATE_COOKIE = "feedback_oauth";
+const CONFIRM_COOKIE = "feedback_confirm";
 const STATE_TTL_SECONDS = 600;
+const CODE_TTL_SECONDS = 120;
 
 async function postGitHubForm(url: string, fields: Record<string, string>): Promise<Response> {
   const res = await fetch(url, {
@@ -36,23 +39,48 @@ export async function pollDevice(request: Request, env: Env): Promise<Response> 
 }
 
 interface State {
+  /** Keeps a signed value from one step from being used at another. */
+  use: "state" | "confirm" | "code";
   product: string;
   returnUrl: string;
   nonce: string;
+  /** An app's PKCE challenge: base64url SHA-256 of its verifier. */
+  challenge?: string;
+  /** The session an app's code or confirmation stands for. */
+  session?: string;
+  login?: string;
   expires: number;
 }
 
 const callbackUrl = (env: Env, url: URL) => new URL("/auth/callback", env.PUBLIC_ORIGIN ?? url.origin).href;
 
-/** Sends a web app's user to GitHub; the callback returns them to `return` with the token in the fragment. */
-export async function startWeb(url: URL, env: Env): Promise<Response> {
+/**
+ * Signs a web app's user in. A browser already signed in to this product's organization goes
+ * straight back with a grant for this product; any other goes to GitHub first.
+ */
+export async function startWeb(request: Request, url: URL, env: Env): Promise<Response> {
   const product = findProduct(env, url.searchParams.get("product"));
   if (!product) return failure(400, "unknown_product", "Unknown product.");
   const returnUrl = url.searchParams.get("return") ?? "";
   const back = URL.canParse(returnUrl) ? new URL(returnUrl) : null;
   const relayPage = back?.origin === new URL(callbackUrl(env, url)).origin && (back.pathname === "/review" || back.pathname === "/inbox") && !back.username && !back.password && back.searchParams.get("product") === product.id;
-  if (!relayPage && !returnUrlAllowed(product, returnUrl)) return failure(400, "bad_return", "The return URL isn't one of this product's origins.");
-  const state: State = { product: product.id, returnUrl, nonce: crypto.randomUUID(), expires: Date.now() + STATE_TTL_SECONDS * 1000 };
+  const app = appReturn(product, returnUrl);
+  const challenge = url.searchParams.get("challenge") ?? "";
+  if (app && !/^[A-Za-z0-9_-]{43}$/.test(challenge)) return failure(400, "bad_challenge", "Send challenge, the base64url SHA-256 of a verifier.");
+  if (!relayPage && !app && !returnUrlAllowed(product, returnUrl)) return failure(400, "bad_return", "The return URL isn't one of this product's origins.");
+  const session = await sessionFor(request, env, productOwner(product));
+  if (session) {
+    try {
+      const who = await login(session.token);
+      if (app) return await confirmApp(env, { product: product.id, returnUrl, challenge, session: session.id, login: who }, app);
+      return redirectWith(back!, { feedback_token: await grant(env, session.id, product.id), feedback_login: who });
+    } catch (e) {
+      if (!(e instanceof InvalidToken)) throw e;
+      // Revoked at GitHub since: start over.
+      await endSession(env, session.id);
+    }
+  }
+  const state: State = { use: "state", ...(app ? { challenge } : {}), product: product.id, returnUrl, nonce: crypto.randomUUID(), expires: Date.now() + STATE_TTL_SECONDS * 1000 };
   const authorize = new URL(AUTHORIZE_URL);
   authorize.search = new URLSearchParams({
     client_id: env.GITHUB_OAUTH_CLIENT_ID,
@@ -74,13 +102,15 @@ export async function startWeb(url: URL, env: Env): Promise<Response> {
 export async function callback(request: Request, url: URL, env: Env): Promise<Response> {
   const state = await verify(env, url.searchParams.get("state"));
   const nonce = cookie(request, STATE_COOKIE);
-  if (!state || state.expires < Date.now() || !nonce || nonce !== state.nonce) {
+  if (state?.use !== "state" || state.expires < Date.now() || !nonce || nonce !== state.nonce) {
     return new Response("This sign-in link has expired or was started in another browser. Start again from the app.", {
       status: 400,
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
     });
   }
   const back = new URL(state.returnUrl);
+  const product = findProduct(env, state.product);
+  if (!product) return redirectWith(back, { feedback_error: "unknown_product" });
   const code = url.searchParams.get("code");
   if (!code) return redirectWith(back, { feedback_error: url.searchParams.get("error") ?? "no_code" });
 
@@ -94,16 +124,83 @@ export async function callback(request: Request, url: URL, env: Env): Promise<Re
       redirect_uri: callbackUrl(env, url),
     }),
   });
-  const grant = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string };
-  if (!grant.access_token) return redirectWith(back, { feedback_error: grant.error ?? "exchange_failed" });
-  const who = await login(grant.access_token).catch(() => null);
-  return redirectWith(back, { feedback_token: grant.access_token, ...(who ? { feedback_login: who } : {}) });
+  const exchanged = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string };
+  if (!exchanged.access_token) return redirectWith(back, { feedback_error: exchanged.error ?? "exchange_failed" });
+  const who = await login(exchanged.access_token).catch(() => null);
+  if (!who) return redirectWith(back, { feedback_error: "login_failed" });
+  // The page never sees the GitHub token, which has `repo` scope: it gets a grant for its product.
+  const owner = productOwner(product);
+  const session = await openSession(env, owner, who, exchanged.access_token);
+  if (state.challenge) {
+    const app = appReturn(product, state.returnUrl);
+    if (!app) return failure(400, "bad_return", "The return URL isn't one of this product's apps.");
+    return confirmApp(env, { product: product.id, returnUrl: state.returnUrl, challenge: state.challenge, session: session.id, login: who }, app, sessionCookie(owner, session.secret));
+  }
+  return redirectWith(back, { feedback_token: await grant(env, session.id, product.id), feedback_login: who }, sessionCookie(owner, session.secret));
 }
 
-/** The token travels in the fragment, which browsers never send to a server. */
-function redirectWith(back: URL, fragment: Record<string, string>): Response {
+/** The app a return URL belongs to: `revision.<bundle ID or package>://signin`, for one the product lists. */
+function appReturn(product: Product, returnUrl: string): string | null {
+  return appIds(product).find((id) => returnUrl === `revision.${id.toLowerCase()}://signin`) ?? null;
+}
+
+const html = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/**
+ * Any app can claim a URL scheme, so an app never gets a sign-in without the person seeing
+ * which app asks and agreeing. Web pages skip this: their origin proves who they are.
+ */
+async function confirmApp(env: Env, fields: Required<Pick<State, "product" | "returnUrl" | "challenge" | "session" | "login">>, app: string, setCookie?: string): Promise<Response> {
+  const nonce = crypto.randomUUID();
+  const ticket = await sign(env, { ...fields, use: "confirm", nonce, expires: Date.now() + STATE_TTL_SECONDS * 1000 });
+  const headers = new Headers({
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    // No form-action: browsers apply it to the redirect into the app's scheme too.
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+    "X-Frame-Options": "DENY",
+  });
+  headers.append("Set-Cookie", `${CONFIRM_COOKIE}=${nonce}; Path=/v1/auth/confirm; Max-Age=${STATE_TTL_SECONDS}; HttpOnly; Secure; SameSite=Strict`);
+  if (setCookie) headers.append("Set-Cookie", setCookie);
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>Sign in</title>
+<style>body{font:17px/1.45 system-ui,sans-serif;max-width:22rem;margin:18vh auto 0;padding:0 1.5rem}h1{font-size:1.4rem;line-height:1.25}p{overflow-wrap:anywhere}button{font:inherit;font-weight:600;width:100%;padding:.8rem;border:0;border-radius:.75rem;background:#c6ff00;color:#0b0d12}small{opacity:.7}</style>
+<h1>Send feedback as @${html(fields.login)}?</h1>
+<p>The app <b>${html(app)}</b> will send feedback to ${html(fields.product)} with your GitHub login.</p>
+<form method="post" action="/v1/auth/confirm"><input type="hidden" name="ticket" value="${ticket}"><button>Continue</button></form>
+<p><small>If you didn't start this from the app, close this page.</small></p></html>`, { headers });
+}
+
+/** POST /v1/auth/confirm: the person agreed; send the app a short-lived code. */
+export async function confirm(request: Request, env: Env): Promise<Response> {
+  const form = await request.formData().catch(() => null);
+  const ticket = form?.get("ticket");
+  const state = typeof ticket === "string" ? await verify(env, ticket) : null;
+  const nonce = cookie(request, CONFIRM_COOKIE);
+  if (state?.use !== "confirm" || state.expires < Date.now() || !nonce || nonce !== state.nonce) {
+    return failure(400, "expired", "This sign-in has expired. Start again from the app.");
+  }
+  const code = await sign(env, { ...state, use: "code", nonce: crypto.randomUUID(), expires: Date.now() + CODE_TTL_SECONDS * 1000 });
+  return new Response(null, { status: 303, headers: { Location: `${state.returnUrl}?code=${code}`, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+}
+
+/** POST /v1/auth/exchange with `{ code, verifier }`: the app's grant. Only the app that made the challenge has the verifier. */
+export async function exchange(request: Request, env: Env): Promise<Response> {
+  const { code, verifier } = (await request.json().catch(() => ({}))) as { code?: unknown; verifier?: unknown };
+  const state = typeof code === "string" ? await verify(env, code) : null;
+  if (state?.use !== "code" || state.expires < Date.now() || !state.session || !state.challenge || typeof verifier !== "string") {
+    return failure(400, "bad_code", "This sign-in has expired. Start again.");
+  }
+  const digest = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  if (!timingSafeEqual(digest, state.challenge)) return failure(400, "bad_code", "This sign-in was started by another app.");
+  if (!(await sessionExists(env, state.session))) return failure(400, "bad_code", "This sign-in has ended. Start again.");
+  return json({ token: await grant(env, state.session, state.product), login: state.login }, 200, { "Cache-Control": "no-store" });
+}
+
+/** The grant travels in the fragment, which browsers never send to a server. */
+function redirectWith(back: URL, fragment: Record<string, string>, setCookie?: string): Response {
   back.hash = new URLSearchParams(fragment).toString();
-  return new Response(null, {
+  const response = new Response(null, {
     status: 302,
     headers: {
       Location: back.href,
@@ -112,13 +209,15 @@ function redirectWith(back: URL, fragment: Record<string, string>): Response {
       "Referrer-Policy": "no-referrer",
     },
   });
+  if (setCookie) response.headers.append("Set-Cookie", setCookie);
+  return response;
 }
 
 /** Who a sender token belongs to, and whether issues it files in the product's repo will be its own. */
 export async function whoami(request: Request, url: URL, env: Env): Promise<Response> {
   const product = findProduct(env, url.searchParams.get("product"));
   if (!product) return failure(400, "unknown_product", "Unknown product.");
-  const token = senderToken(request);
+  const token = senderToken(request, product.id);
   if (!token) return failure(401, "no_token", "Send Authorization: token <GitHub token>.");
   try {
     const who = await login(token);

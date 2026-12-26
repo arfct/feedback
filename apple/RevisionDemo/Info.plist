@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Feedback Demo</string>
+	<string>Revision Demo</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -29,6 +29,10 @@
 	</dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Turns what you say into the text of your feedback. The audio stays on this device.</string>
+	<key>RevisionProduct</key>
+	<string>feedback</string>
+	<key>RevisionRelay</key>
+	<string>$(REVISION_RELAY)</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

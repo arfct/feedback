@@ -176,7 +176,7 @@ describe("POST /v2/reports", () => {
     expect(JSON.parse(hook.body!)).toMatchObject({ event: "report.created", report: { id: receipt.id, product: "relayed" } });
     expect(hook.headers.get("X-Feedback-Event")).toBe("report.created");
     const slack = JSON.parse(router.calls.find((c) => c.url.href === SLACK)!.body!) as { text: string };
-    expect(slack.text.split("\n")).toEqual([`New report in relayed: #${receipt.number} ${minimalFixture.message}`, "From an anonymous sender", `<https://feedback.artifact.com/v2/reports/${receipt.id}|Report>`]);
+    expect(slack.text.split("\n")).toEqual([`New report in relayed: #${receipt.number} ${minimalFixture.message}`, "From an anonymous sender", `<${RELAY}/v2/reports/${receipt.id}|Report>`]);
   });
 
   it("sends only to the chosen destination, and retries it with its own configuration", async () => {
@@ -283,19 +283,22 @@ describe("the /v1/reports shim", () => {
     expect(await env.DB.prepare("SELECT status FROM reports WHERE id = ?1").bind(entry).first()).toEqual({ status: "declined" });
   });
 
-  it("records the GitHub filing of a version 1 report", async () => {
+  it("files a version 1 report on GitHub and sends it to the product's other destinations", async () => {
     new FetchRouter()
       .json("repo", api(`/repos/${REPO}`), repoJson(false), -1)
       .on("upload", uploads, () => Response.json({ url: ATTACHMENT_URL }, { status: 201 }))
       .on("label", apiCall("POST", `/repos/${REPO}/labels`), () => Response.json({}, { status: 422 }))
-      .on("issue", apiCall("POST", `/repos/${REPO}/issues`), () => Response.json({ html_url: `https://github.com/${REPO}/issues/40`, number: 40 }, { status: 201 }));
+      .on("issue", apiCall("POST", `/repos/${REPO}/issues`), () => Response.json({ html_url: `https://github.com/${REPO}/issues/40`, number: 40 }, { status: 201 }))
+      .on("webhook", (url) => url.href === HOOK, () => new Response(null, { status: 204 }))
+      .on("slack", (url) => url.href === SLACK, () => new Response("ok"));
     const form = new FormData();
     form.set("product", "relayed");
     form.set("message", "The sort menu doesn't open");
     form.set("image", new File([PNG], "shot.png", { type: "image/png" }));
     const res = await SELF.fetch(`${RELAY}/v1/reports`, { method: "POST", body: form, headers: { "CF-Connecting-IP": nextAddress(), Origin: MENAGERIE } });
     expect(res.status).toBe(201);
-    const row = await env.DB.prepare("SELECT d.adapter, d.state, d.url, d.external_id FROM deliveries d JOIN reports r ON r.id = d.report_id WHERE r.product = 'relayed' AND d.url LIKE '%/40'").first();
-    expect(row).toEqual({ adapter: "github", state: "delivered", url: `https://github.com/${REPO}/issues/40`, external_id: "40" });
+    const row = await env.DB.prepare("SELECT d.report_id, d.adapter, d.state, d.url, d.external_id FROM deliveries d JOIN reports r ON r.id = d.report_id WHERE r.product = 'relayed' AND d.url LIKE '%/40'").first<{ report_id: string }>();
+    expect(row).toMatchObject({ adapter: "github", state: "delivered", url: `https://github.com/${REPO}/issues/40`, external_id: "40" });
+    expect((await settled(row!.report_id)).map((d) => `${d.adapter} ${d.state}`)).toEqual(["github delivered", "webhook delivered", "slack delivered"]);
   });
 });

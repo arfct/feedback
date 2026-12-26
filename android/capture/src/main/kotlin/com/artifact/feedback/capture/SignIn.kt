@@ -26,9 +26,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.artifact.revisionkit.FeedbackDeviceCode
-import com.artifact.revisionkit.FeedbackDeviceSignIn
-import com.artifact.revisionkit.FeedbackError
+import com.artifact.revision.RevisionDeviceCode
+import com.artifact.revision.RevisionDeviceSignIn
+import com.artifact.revision.RevisionError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -39,7 +39,7 @@ class SignInModel(private val app: CaptureApp, private val scope: CoroutineScope
     sealed interface Phase {
         data object Idle : Phase
         data object Starting : Phase
-        data class Code(val code: FeedbackDeviceCode) : Phase
+        data class Code(val code: RevisionDeviceCode) : Phase
         data class Failed(val message: String) : Phase
     }
 
@@ -58,8 +58,8 @@ class SignInModel(private val app: CaptureApp, private val scope: CoroutineScope
                 val code = relay.startDeviceFlow()
                 phase = Phase.Code(code)
                 Log.i(TAG, "device code issued; waiting for GitHub")
-                val token = FeedbackDeviceSignIn(relay).waitForToken(code)
-                val me = try { relay.whoami(token) } catch (_: FeedbackError) { null }
+                val token = RevisionDeviceSignIn(relay).waitForToken(code)
+                val me = try { relay.whoami(token) } catch (_: RevisionError) { null }
                 app.tokens.save(token, me?.login)
                 login = me?.login ?: "GitHub user"
                 phase = Phase.Idle
@@ -68,7 +68,7 @@ class SignInModel(private val app: CaptureApp, private val scope: CoroutineScope
             } catch (e: CancellationException) {
                 phase = Phase.Idle
                 throw e
-            } catch (e: FeedbackError) {
+            } catch (e: RevisionError) {
                 phase = Phase.Failed(e.description)
                 Log.e(TAG, "sign-in failed: ${e.description}")
             }

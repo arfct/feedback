@@ -33,9 +33,19 @@ export function preflight(env: Env, request: Request): Response {
   });
 }
 
-/** The sender's token from `Authorization: token <t>` (or `Bearer <t>`), if any. */
-export function senderToken(request: Request): string | null {
-  const header = request.headers.get("Authorization");
-  const match = header?.match(/^(?:token|bearer)\s+(\S+)$/i);
+/** Set by src/session.ts on a request that came with a grant; a client's own value is removed. */
+export const SCOPE_HEADER = "X-Revision-Scope";
+
+/** The one product a request's credential is good for, or null for a GitHub token. */
+export const tokenScope = (request: Request): string | null => request.headers.get(SCOPE_HEADER);
+
+/**
+ * The sender's token from an `Authorization` header with the `token` or `Bearer` scheme, if any.
+ * `product` is the product the request acts on: a grant for another product counts as no token.
+ */
+export function senderToken(request: Request, product: string | null): string | null {
+  const scope = tokenScope(request);
+  if (scope !== null && scope !== product) return null;
+  const match = request.headers.get("Authorization")?.match(/^(?:token|bearer)\s+(\S+)$/i);
   return match ? match[1] : null;
 }

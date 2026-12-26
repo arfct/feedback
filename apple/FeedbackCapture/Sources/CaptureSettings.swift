@@ -1,6 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
-import RevisionKit
+import Revision
 
 /// The three ways to capture.
 enum CaptureMode: String, CaseIterable, Codable, Sendable {
@@ -123,13 +123,16 @@ final class CaptureSettings {
         }
     }
 
-    /// The relay. `FEEDBACK_RELAY` overrides it in Debug builds.
+    /// The relay this build names in Info.plist, else a local `npm run dev`.
+    static let builtInRelay = RevisionConfig.app.relay ?? URL(string: "http://127.0.0.1:8787")!
+
+    /// The relay. `REVISION_RELAY` overrides it in Debug builds.
     var relay: URL {
         #if DEBUG
-        if let text = ProcessInfo.processInfo.environment["FEEDBACK_RELAY"], let url = URL(string: text) { return url }
+        if let text = ProcessInfo.processInfo.environment["REVISION_RELAY"], let url = URL(string: text) { return url }
         #endif
         if let text = defaults.string(forKey: "relay"), let url = URL(string: text), url.scheme != nil { return url }
-        return FeedbackRelay.defaultURL
+        return Self.builtInRelay
     }
 
     func setRelay(_ text: String) {

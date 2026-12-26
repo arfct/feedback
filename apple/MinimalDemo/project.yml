@@ -11,10 +11,12 @@ settings:
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "6.0"
+    # The relay these builds use. Override it: xcodebuild REVISION_RELAY=https://review.example.com …
+    REVISION_RELAY: http://127.0.0.1:8787
     CODE_SIGN_STYLE: Automatic
 packages:
-  RevisionKit:
-    path: ../RevisionKit
+  Revision:
+    path: ../Revision
 # The smallest app that sends feedback: one screen, one button, product "demo".
 # Both targets build the same sources.
 targets:
@@ -31,8 +33,8 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         TARGETED_DEVICE_FAMILY: "1,2"
     dependencies:
-      - package: RevisionKit
-        product: RevisionKit
+      - package: Revision
+        product: Revision
     info:
       path: Info-iOS.plist
       properties:
@@ -40,8 +42,9 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        RevisionRelay: $(REVISION_RELAY)
         UILaunchScreen: {}
-        # FEEDBACK_RELAY and the default point Debug builds at plain http on the loopback.
+        # REVISION_RELAY and the default point Debug builds at plain http on the loopback.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
   MinimalDemo-macOS:
@@ -56,13 +59,14 @@ targets:
         PRODUCT_NAME: MinimalDemo
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
-      - package: RevisionKit
-        product: RevisionKit
+      - package: Revision
+        product: Revision
     info:
       path: Info-macOS.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        RevisionRelay: $(REVISION_RELAY)
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

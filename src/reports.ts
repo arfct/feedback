@@ -1,9 +1,10 @@
 import { store, type Image, type Stored } from "./assets";
 import { body, defuseMentions, parseMeta, title } from "./body";
 import { createIssue, ensureLabel, InvalidToken, login, repo, type Repo } from "./github";
-import { failure, json, senderToken } from "./http";
+import { deliverPrimary, deliverSecondaries, routesFor, type Route } from "./destinations";
+import { failure, json, senderToken, tokenScope } from "./http";
 import { storeEntry } from "./inbox";
-import { findProduct, productAllowsOrigin, productSettings, type Product } from "./products";
+import { findProduct, listedDestinations, productAllowsOrigin, productSettings, type Product } from "./products";
 import { MAX_SCREENSHOTS, parsePoints, postReviewLinks, reviewBody, reviewUrl, screenshotParts, type Point, type Shot } from "./review";
 import { limitReports } from "./ratelimit";
 import { finishV1, storeV1, type V1Report } from "./v2/reports";
@@ -24,9 +25,9 @@ interface Sender {
 /**
  * POST /v1/reports. The form keeps its validation and responses; every accepted report is
  * also stored as a version 2 envelope (src/v2/reports.ts fromV1) with a deliveries row for
- * the path it took, so /v2/reports and agents see version 1 reports too.
+ * each destination, so /v2/reports and agents see version 1 reports too.
  */
-export async function handleReport(request: Request, env: Env): Promise<Response> {
+export async function handleReport(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
   const limit = await limitReports(env, address);
   if (!limit.allowed) {
@@ -56,7 +57,9 @@ export async function handleReport(request: Request, env: Env): Promise<Response
   const shots = parseShots(stringField(form, "shots"));
 
   let sender: Sender | null = null;
-  const token = senderToken(request);
+  const scope = tokenScope(request);
+  if (scope !== null && scope !== product.id) return failure(401, "invalid_token", "This sign-in is for another product. Sign in again.");
+  const token = senderToken(request, product.id);
   if (token) {
     try {
       sender = { login: await login(token), token };
@@ -89,24 +92,48 @@ export async function handleReport(request: Request, env: Env): Promise<Response
 
   const meta = parseMeta(stringField(form, "meta"));
   const senderRepo = sender ? await repo(sender.token, product.repo).catch(() => null) : null;
-  // The inbox branch. A signed-in sender who can push files directly, since they could open
-  // the issue by hand anyway; Send and assign keeps its path. Everyone else goes to the inbox.
   const v1: V1Report = { product, message, images, shots, pins: review?.pins ?? [], meta, origin, assign: !!assignee };
-  if (productSettings(env, product).destination === "inbox" && !assignee && !senderRepo?.canPush) {
+  const routes = routesV1(env, product, senderRepo?.canPush === true, !!assignee);
+  const primary = routes[0];
+  if (primary?.adapter === "inbox") {
     const kept = await storeEntry(env, product, { message, images, shots, pins: review?.pins ?? [], meta, sender: sender?.login ?? null, origin });
     if (kept.status === 201) {
       // The inbox entry and the report share an id and a number; the screenshots stay under the entry's keys.
       const { entry, number } = await kept.clone().json() as { entry: string; number: number };
       const { results } = await env.DB.prepare("SELECT key FROM entry_images WHERE entry_id = ?1 ORDER BY idx").bind(entry).all<{ key: string }>();
-      const report = await storeV1(env, { ...v1, id: entry }, sender?.login ?? null, "inbox", { number, keys: results.map((r) => r.key) });
-      await finishV1(env, report, "inbox", kept);
+      const report = await storeV1(env, { ...v1, id: entry }, sender?.login ?? null, routes, { number, keys: results.map((r) => r.key) });
+      await finishV1(env, report, primary, kept);
+      if (report && routes.length > 1) ctx.waitUntil(deliverSecondaries(env, report.id));
     }
     return kept;
   }
-  const report = await storeV1(env, v1, sender?.login ?? null, "github");
-  const filed = await file(env, product, message, images, shots, meta, sender, senderRepo, review, assignee);
-  await finishV1(env, report, "github", filed);
-  return filed;
+  const report = await storeV1(env, v1, sender?.login ?? null, routes);
+  if (primary?.adapter === "github") {
+    const filed = await file(env, product, message, images, shots, meta, sender, senderRepo, review, assignee);
+    await finishV1(env, report, primary, filed);
+    if (report && routes.length > 1 && filed.status === 201) ctx.waitUntil(deliverSecondaries(env, report.id));
+    return filed;
+  }
+  // A chat, a webhook or an agent. The report is kept whether or not the delivery worked, and the Cron retries it.
+  if (!report) return failure(503, "store_unavailable", "The report couldn't be kept. Try again later.");
+  await deliverPrimary(env, report);
+  if (routes.length > 1) ctx.waitUntil(deliverSecondaries(env, report.id));
+  // Clients know "inbox" as "kept by the relay, no issue to link"; `adapter` says where it went.
+  return json({ entry: report.id, number: report.number, title: report.title, as: "inbox", screenshot: images.length ? "stored" : "none", ...(primary ? { adapter: primary.adapter } : {}) }, 201);
+}
+
+/**
+ * Where a version 1 report goes, the first being the one the sender waits for. With only the
+ * older `destination` string, a sender who can push files on GitHub even for an inbox product,
+ * since they could open the issue by hand anyway. Send and assign always files on GitHub first.
+ */
+function routesV1(env: Env, product: Product, developer: boolean, assign: boolean): Route[] {
+  const routes = listedDestinations(env, product)
+    ? routesFor(env, product, developer ? "developer" : "user")
+    : [{ adapter: productSettings(env, product).destination === "inbox" && !developer ? "inbox" : "github", position: 0 }];
+  if (!assign) return routes;
+  const github = routes.find((r) => r.adapter === "github") ?? { adapter: "github", position: 0 };
+  return [github, ...routes.filter((r) => r !== github)];
 }
 
 /** `web` is false when the product keeps its pin reviews on GitHub only: no viewer record and no link comment. */

@@ -16,7 +16,7 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
   const origin = request.headers.get("Origin") ?? url.origin;
   if (!productAllowsOrigin(product, origin))
     return problem(403, "Origin is not registered for this product.");
-  const token = senderToken(request);
+  const token = senderToken(request, product.id);
   if (!token) return problem(401, "Sign in with GitHub to review this page.");
   try {
     const target = await repo(token, product.repo);
@@ -168,7 +168,7 @@ export class PageReviews extends DurableObject<Env> {
         iteration,
         origin,
         repository,
-        publish: (draft) => publishWorkspaceIssue(senderToken(request)!, repository, draft),
+        publish: (draft) => publishWorkspaceIssue(senderToken(request, null)!, repository, draft),
       });
       this.persist(store, before);
     } else if (request.method !== "GET") return problem(405, "Method not allowed.");

@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["feedback.js", "feedback.d.ts"]
+  "include": ["embed.js", "feedback.js", "feedback.d.ts"]
 }

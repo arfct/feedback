@@ -13,7 +13,8 @@ const templatePath = fileURLToPath(new URL("../wrangler.jsonc", import.meta.url)
 const targetPath = path.join(tmpdir(), "relay-deployment", "wrangler.json");
 
 test("deploy, dev and health share config precedence and retain Wrangler options", () => {
-  assert.deepEqual(selectConfig([], ""), { config: "wrangler.jsonc", forwarded: [] });
+  assert.throws(() => selectConfig([], ""), /Name the deployment/);
+  assert.deepEqual(selectConfig([], "", "wrangler.jsonc"), { config: "wrangler.jsonc", forwarded: [] });
   assert.deepEqual(selectConfig(["--dry-run"], "tenant.json"), { config: "tenant.json", forwarded: ["--dry-run"] });
   for (const option of [["--config", "override.json"], ["--config=override.json"], ["-c", "override.json"]]) {
     assert.deepEqual(selectConfig(["--local", ...option, "--port", "8788"], "tenant.json"), {
@@ -41,7 +42,7 @@ test("manifest keeps release bindings and file paths while using only its own de
   const withId = generateConfig({ ...manifest, d1DatabaseId: "00000000-0000-4000-8000-000000000000" }, targetPath);
   assert.equal(withId.d1_databases[0].database_id, "00000000-0000-4000-8000-000000000000");
   assert.throws(() => generateConfig({ ...manifest, d1DatabaseId: "feedback" }, targetPath), /d1DatabaseId/);
-  assert.deepEqual(output.vars, manifest.vars);
+  assert.deepEqual(output.vars, { PUBLIC_ORIGIN: `https://${manifest.hostname}`, ...manifest.vars });
   assert.equal(output.name, manifest.worker);
   assert.equal(output.workers_dev, false);
   assert.equal(output.preview_urls, false);
@@ -63,4 +64,18 @@ test("generator rejects malformed deployments and credentials in public vars", (
   for (const key of ["GITHUB_OAUTH_CLIENT_SECRET", "FEEDBACK_GITHUB_TOKEN"]) {
     assert.throws(() => generateConfig({ ...manifest, vars: { ...manifest.vars, [key]: "secret" } }, targetPath), /Worker secrets/);
   }
+});
+
+test("generator checks destinations, and that a product without a repo has somewhere to send reports", () => {
+  const make = (product, ORG_DEFAULTS) => () => generateConfig({ ...manifest, vars: { ...manifest.vars, PRODUCTS: { web: { origins: ["https://app.example.com"], ...product } }, ...(ORG_DEFAULTS && { ORG_DEFAULTS }) } }, targetPath);
+  const discord = { adapter: "discord", secret: "FEEDBACK_DISCORD" };
+  assert.doesNotThrow(make({ org: "acme", destinations: [discord] }));
+  assert.doesNotThrow(make({ org: "acme" }, { acme: { destinations: [discord] } }));
+  assert.doesNotThrow(make({ repo: "acme/web", destinations: [{ adapter: "github", audience: "developer" }, { ...discord, audience: "user" }] }));
+  assert.throws(make({ org: "acme" }), /GitHub repo/);
+  assert.throws(make({ org: "acme", destinations: [{ adapter: "github" }] }), /GitHub repo/);
+  assert.throws(make({ repo: "acme/web", destinations: [{ adapter: "email" }] }), /Unknown destination/);
+  assert.throws(make({ repo: "acme/web", destinations: [{ ...discord, audience: "user" }] }), /developer audience/);
+  assert.throws(make({ repo: "acme/web", destinations: [{ adapter: "discord", url: "https://discord.com/api/webhooks/1/x" }] }), /Worker secret/);
+  assert.throws(make({ repo: "acme/web", destinations: [{ adapter: "agent", url: "http://agent.example" , secret: "S" }] }), /https url/);
 });

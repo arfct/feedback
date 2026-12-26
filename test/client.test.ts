@@ -10,8 +10,20 @@ describe("GET /v1/feedback.js", () => {
     const code = await res.text();
     expect(code).toContain('customElements.define("artifact-feedback"');
     expect(code).toContain('customElements.define("feedback-widget"');
-    // modern-screenshot is bundled in, so no bare import is left for a browser to fail on.
+    // No bare import is left for a browser to fail on. The library loads from beside the sheet.
     expect(code).not.toMatch(/import\(\s*["']modern-screenshot["']\s*\)/);
+    expect(code).toContain('import("./screenshot.js")');
+  });
+
+  it("serves the screenshot library on its own, so a page loads it only to capture", async () => {
+    const res = await SELF.fetch("https://relay.example.test/v1/screenshot.js", { headers: { Origin: "https://example.com" } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    const code = await res.text();
+    expect(code).toMatch(/export\{.*domToBlob/);
+    expect(code).toMatch(/export\{.*domToCanvas/);
+    const studio = await (await SELF.fetch("https://relay.example.test/v1/studio.js")).text();
+    expect(studio).toContain('import("./screenshot.js")');
   });
 
   it("starts lazy images before capturing, so the capture doesn't wait out their timeout", async () => {

@@ -20,7 +20,7 @@ const EXTENSION_ORIGIN = /^(chrome-extension|moz-extension|safari-web-extension)
 /** The sender of a POST /v2/reports for this product, or the refusal. */
 export async function authorizeReport(request: Request, env: Env, product: Product, envelope: Envelope): Promise<Sender | Response> {
   const needsPerson = envelope.client.kind === "extension" || envelope.client.kind === "system";
-  const token = senderToken(request);
+  const token = senderToken(request, product.id);
   if (token) {
     let who: string;
     let target: Repo | null;
@@ -65,7 +65,7 @@ async function limitKey(env: Env, keyId: string): Promise<Response | null> {
 
 /** The caller's login and push access on the product's repo, or the refusal. */
 export async function pushAccess(request: Request, product: Product): Promise<{ login: string; token: string; repo: Repo } | Response> {
-  const token = senderToken(request);
+  const token = senderToken(request, product.id);
   if (!token) return failure(401, "no_credential", "Sign in with GitHub.");
   try {
     const target = await repo(token, product.repo);
@@ -84,7 +84,7 @@ export async function pushAccess(request: Request, product: Product): Promise<{ 
 export async function reportAccess(request: Request, env: Env, product: Product, reportId: string): Promise<{ as: "push"; login: string } | { as: "reporter" } | Response> {
   const status = request.headers.get(STATUS_TOKEN_HEADER);
   if (status && await checkStatusToken(env, reportId, status.trim())) return { as: "reporter" };
-  if (!senderToken(request)) return failure(401, "no_credential", "Send a GitHub token with push access or the report's status token.");
+  if (!senderToken(request, product.id)) return failure(401, "no_credential", "Send a GitHub token with push access or the report's status token.");
   const access = await pushAccess(request, product);
   return access instanceof Response ? access : { as: "push", login: access.login };
 }

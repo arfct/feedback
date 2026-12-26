@@ -94,13 +94,36 @@ The relay scopes notes, captures, and drafts by product and application origin. 
 
 Workspace issues link back to the captured page. Continue the conversation on the linked GitHub issue after publication. The hosted workspace retains original captures and previous iterations in the operator's Cloudflare account. Local workspaces retain them in the local data directory. Issue links reopen those captures through the configured app and relay, so both must be available for playback.
 
+## Local agent
+
+The local relay takes reports from Revision's clients on this computer and gives them to a coding agent. It listens on `127.0.0.1:7384`, keeps its files in `~/.revision` and sends nothing anywhere else. A report waits until an agent asks for it; it never starts one. The [protocol](docs/protocols/local-agent.md) describes every request. macOS only, with Node 22 or later.
+
+```bash
+npm ci
+npm run relay:local                       # start, and leave it running
+npm run relay:local -- add ~/Code/my-app  # register a project
+```
+
+If the port is taken, the relay says by what and stops. Choose another with `npm run relay:local -- start --port 7390`. `npm run relay:local -- --help` lists the other commands: `remove`, `approve` for a browser extension's code, `tokens`, `revoke` and `pending`.
+
+Connect Claude Code, from the project's folder. The path is this checkout's:
+
+```bash
+claude mcp add --transport stdio revision -- node /path/to/revision/local/relay.mjs mcp
+```
+
+Codex and Hermes take the same command in their own config; see [the protocol](docs/protocols/local-agent.md). The MCP server registers the folder it starts in, so `add` is needed only to send a report before an agent has connected. Then ask the agent to wait for the next Revision report.
+
+`REVISION_HOME` moves the relay's folder. `node scripts/local-smoke.mjs` runs the protocol's example against a scratch relay, after `npm run build`.
+
+Checked by hand on December 25, 2026, with Claude Code 2.1.358, a temporary `--mcp-config` file and a scratch relay that held `fixtures/local/report-extension.json`. It was asked to handle the waiting report. It listed, claimed and read the report, looked at the screenshot, corrected the cause in a small sample file, replied, set `fix_proposed` and released the report. Codex and Hermes were not tried.
+
 ## Hosted relay settings
 
-One relay can serve several product repositories. Its operator sets `vars.PRODUCTS` in the deployment's Wrangler config. Each product app loads the widget from that relay and supplies its product ID:
+One relay can serve several product repositories. Its operator sets `vars.PRODUCTS` in the deployment's Wrangler config. Each product app adds [one line](#use-it-on-another-site):
 
 ```html
-<script type="module" src="https://feedback.example.com/v1/feedback.js"></script>
-<feedback-widget product="web"></feedback-widget>
+<script async src="https://feedback.example.com/v1/embed.js"></script>
 ```
 
 An operator can keep a non-secret deployment manifest in the consuming project or in a separate infrastructure repo. It names the Worker and domain and maps product IDs to GitHub repos and allowed browser origins:
@@ -202,15 +225,17 @@ A pin review's record names the attachment URL and the SHA-256 of the uploaded b
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /v1/settings?product=…` | Returns the resolved `reviewMode`, `webReview`, `destination`, `maxScreenshots` (`5`) and, when set, `assignee`. A client sends more than one screenshot only to a relay that returns `maxScreenshots`. |
+| `GET /v1/settings?product=…` | Without `product`, finds the one product that lists the request's `Origin`, or answers 404. `product=app:<app ID>` finds the one that lists the app, here and in every other call. With `app=<app ID>`, returns `appSignIn`: whether that app can sign in through the browser. Returns the `product` ID, `signIn` when it is `false`, and the resolved `reviewMode`, `webReview`, `destination`, `maxScreenshots` (`5`) and, when set, `assignee`. A client sends more than one screenshot only to a relay that returns `maxScreenshots`. |
 | `POST /v1/reports` | Files an issue. Multipart `product`, `message` (up to 5000 characters), optional `image` (PNG/JPEG, up to 10 MB each) repeated once per screenshot, up to five and 25 MB together (a sixth is `400 too_many_images`, more bytes `413 too_large`), JSON `meta`, and optional JSON `shots` with one `{route, capturedAt}` per image. `review=1` with JSON `pins` files a pin review and requires an image: up to 20 comments, each `{x,y,text}` for a point or `{x,y,w,h,text}` for a region, normalized to 0–1 and inside the image, with an optional `image`, the 0-based index of its screenshot (default `0`), and 3,000 characters in total across the report. The message may be empty only when there is at least one comment. An optional `Authorization: token <t>` identifies the sender. |
 | `GET /review` | Review viewer. `product` and `issue` for a GitHub review; `local` on the disk server. |
 | `GET /v1/review`, `GET /v1/review/image?index=0` | The discussion and original screenshots of a GitHub review, one per `index`. |
 | `POST /v1/review/events` | Adds a comment or point, replies, or changes a point's status. |
 | `POST /v1/auth/device`, `POST /v1/auth/device/poll` | Starts native sign-in and polls the device grant. |
-| `GET /v1/auth/start`, `GET /auth/callback`, `GET /v1/whoami` | Web OAuth and sender identification. |
+| `GET /v1/auth/start`, `GET /auth/callback`, `GET /v1/whoami` | Web OAuth and sender identification. An app passes `return=revision.<app ID>://signin` and a PKCE `challenge`. |
+| `POST /v1/auth/confirm`, `POST /v1/auth/exchange` | The person's agreement to an app's sign-in, and the app's exchange of `{ code, verifier }` for its grant. |
+| `POST /v1/auth/signout` | Ends the [shared sign-in](#one-sign-in-for-an-organizations-products) the presented grant belongs to. |
 | `GET /inbox`, `/v1/inbox` | The [inbox](#inbox) page and triage API. |
-| `GET /v1/feedback.js`, `GET /v1/health` | Bundled web component and deployment health. |
+| `GET /v1/embed.js`, `GET /v1/feedback.js`, `GET /v1/screenshot.js`, `GET /v1/health` | The one-line script, the web component, the screenshot library it loads to capture, and deployment health. |
 | `POST /v2/reports` | Accepts a [version 2 report](#version-2-reports): the envelope in `schema/report.v2.schema.json`, as JSON or as multipart with a `report` part and one part per attachment, named by the attachment's `id`. |
 | `GET /v2/reports?product=&status=&iteration=&since=&cursor=&limit=` | Lists a product's reports, newest first. Push access on the product's repo. |
 | `GET /v2/reports/<id>`, `GET /v2/reports/<id>/attachments/<attachment>` | One report with its envelope, deliveries, thread and attachments, or one attachment's bytes. Push access, or the reporter's status token in `X-Feedback-Status-Token`. |
@@ -242,15 +267,96 @@ Every report is stored in D1 (`migrations/0003_reports.sql`) with its attachment
 | `github` | none | Files the issue with the relay's token, as version 1 does, with a hidden marker so a retry finds the first issue. Mirrors replies as comments and closes the issue on `fixed`. |
 | `inbox` | none | Writes the [inbox](#inbox) entry with the report's id and number. Inbox decisions set the report's status. |
 | `webhook` | `url` (https), `secret` (the name of a Worker secret) | POSTs `{ event, report }` with `X-Feedback-Event`, `X-Feedback-Delivery` and `X-Feedback-Signature: sha256=<HMAC-SHA256 of the body>`. Events are `report.created`, `report.status` and `report.reply`. |
-| `slack`, `discord` | `secret` (the name of a Worker secret holding the incoming webhook URL) | Posts the title (as in the GitHub issue title), the reporter's login, a link to the first screenshot and a link to the report. Never the full message. Discord mentions are disabled. |
+| `slack`, `discord` | `secret` (the name of a Worker secret holding the incoming webhook URL) | Posts the title (as in the GitHub issue title), the reporter's login, a link to the first screenshot and a link to the report. Discord mentions are disabled. |
+| `discord` with `content: "full"` | The same, and optionally `thread` (a thread ID in the webhook's channel) | Posts the message, the comments and the screenshots themselves, for a channel whose members can't open the relay. |
+| `agent` | `url` (https), `secret` (the name of a Worker secret), optional `target` | POSTs `{ event_type, target, prompt, report }` to an agent's webhook, signed with `X-Webhook-Timestamp` and `X-Webhook-Signature-V2: <HMAC-SHA256 of "timestamp.body">`. `prompt` marks the sender's words as data. |
+
+There is no database adapter: D1 already holds every report. To copy reports to a database of your own, point `webhook` at it.
+
+#### Developers and users
+
+A destination with `audience: "developer"` takes only reports from people signed in with GitHub who can push to the product's repo. `audience: "user"` takes only everyone else's. Without `audience` it takes both. Position still sets the primary: the first destination that takes the report runs before the response.
+
+```json
+"destinations": [
+  { "adapter": "github", "audience": "developer" },
+  { "adapter": "agent", "audience": "developer", "url": "https://agent.example.com/webhooks/feedback", "secret": "AGENT_KEY", "target": "123456789012345678" },
+  { "adapter": "discord", "audience": "user", "secret": "FEEDBACK_DISCORD", "content": "full" }
+]
+```
+
+`ORG_DEFAULTS.<owner>.destinations` sets the list for every product of an owner that has none. Set `signIn: false` on a product whose users have no GitHub login: the sheet then leaves the sign-in row out, and developers sign in through `Revision.signIn()`. A relay with no `GITHUB_OAUTH_CLIENT_ID` answers `signIn: false` for every product.
+
+#### Send to an agent's chat
+
+In Hermes, add a webhook route with the same secret, `prompt: "{prompt}"`, `deliver: "discord"` and `deliver_extra: { "chat_id": "{target}" }`. `target` is then the ID of the channel or thread the agent answers in.
 
 A product without `destinations` uses its `destination`: `"github"` or `"inbox"`.
 
-`POST /v1/reports` keeps its fields, checks and responses. Each accepted version 1 report is also stored as a version 2 envelope (client `feedback-v1`, screenshots `shot-1` and on, pins as annotations, `meta` as context) with one delivery for the path it took, so `/v2/reports` lists it. `fixtures/v2/from-v1.json` is the envelope for `fixtures/report-multi.json`.
+`POST /v1/reports` keeps its fields, checks and responses. Each accepted version 1 report is also stored as a version 2 envelope (client `feedback-v1`, screenshots `shot-1` and on, pins as annotations, `meta` as context) with one delivery for each destination, so `/v2/reports` lists it. `fixtures/v2/from-v1.json` is the envelope for `fixtures/report-multi.json`.
 
 ## Use it on another site
 
-The web sheet's source is `client/feedback.js`, with types in `client/feedback.d.ts`. The relay serves it at `GET /v1/feedback.js`, bundled with `modern-screenshot` and pointed at the relay it was loaded from:
+One line adds a Feedback button and the sheet to any page:
+
+```html
+<script async src="https://review.example.com/v1/embed.js"></script>
+```
+
+The relay knows the product from the page's origin, so the origin has to be in its `PRODUCTS` first. The script is 2 KB; the sheet (33 KB) and its screenshot library (24 KB) load on the first click. Optional attributes:
+
+| Attribute | Effect |
+| --- | --- |
+| `data-product="web"` | Names the product, when several list the same origin. |
+| `data-trigger="#feedback"` | Opens from the page's own elements that match the selector, and draws no button. |
+| `data-position="left"` | Puts the button in the left corner. |
+| `data-version`, `data-build` | Sent with each report. |
+| `data-local` | Uses the local review server. |
+
+`Revision.open()` opens the sheet, `Revision.signIn()` opens GitHub sign-in, and `Revision.meta` is an object, or a function returning one, added to each report's `meta`.
+
+A page with a Content-Security-Policy needs the relay in `script-src` and `connect-src`, and `blob:` and `data:` in `img-src`. In Chromium the automatic screenshot also needs `'unsafe-inline'` in `style-src`. Without it the sheet opens with no screenshot and still sends.
+
+### One sign-in for an organization's products
+
+A browser that has signed in to one product is signed in to every product of the same owner on that relay, without GitHub's page: "Sign in with GitHub" returns at once. The owner is the repo's owner, or the product's `org`. The relay keeps the GitHub token encrypted in D1 for 90 days and gives each page a grant that works only on this relay and only for that product. Signing out of one signs out of all. Rotating `GITHUB_OAUTH_CLIENT_SECRET` signs everyone out.
+
+iOS and Mac apps share a sign-in when each passes the same Keychain access group: `KeychainTokenStore(relay: relayURL, accessGroup: "TEAMID.com.example.feedback")`. The apps need one Apple team and that group in their Keychain Sharing entitlement. Other iOS and Android apps sign in on the relay's page in the system browser, so they use the same sign-in as the owner's websites. The page names the app and asks the person to continue, because any app can claim a URL scheme. The app gets a grant for its one product, never the GitHub token. This needs the app's ID in the product's `surfaces`; without it, or with a relay that predates it, the app uses GitHub's device code. Apps that set an access group or their own token store, unsandboxed Mac apps, and Android packages with capitals or `_` in the name also use the code.
+
+### Native apps
+
+The app names its relay in its own config, and one line at launch turns feedback on. There is no default relay. On Apple platforms, in Info.plist:
+
+```xml
+<key>RevisionRelay</key>
+<string>https://review.example.com</string>
+```
+
+```swift
+Revision.configure()
+```
+
+On Android, in the manifest's `<application>`:
+
+```xml
+<meta-data android:name="revision.relay" android:value="https://review.example.com" />
+```
+
+```kotlin
+Revision.configure(this)
+```
+
+The relay lists the app under its product:
+
+```json
+"web": { "repo": "example-owner/web-app", "surfaces": { "bundleIds": ["com.example.app"], "packages": ["com.example.app"] } }
+```
+
+When several products list one app, the relay answers 404 and the app names its product: `RevisionProduct` in Info.plist or `revision.product` in the manifest.
+
+### Place the element yourself
+
+The web sheet's source is `client/feedback.js`, with types in `client/feedback.d.ts`. The relay serves it at `GET /v1/feedback.js`, pointed at the relay it was loaded from. The sheet imports `modern-screenshot` from `/v1/screenshot.js` when it first captures, so a page that sets `capture` never downloads it:
 
 ```html
 <script type="module" src="https://review.example.com/v1/feedback.js"></script>
@@ -268,13 +374,13 @@ Comment markers, the selected tool and the sheet's main button take one accent, 
 feedback-widget { --revision-accent: #4f46e5; --revision-on-accent: #fff; }
 ```
 
-The accent is only ever a fill with an on-accent edge, so a light accent still reads on a white page. Pick an on-accent colour with a contrast of at least 4.5 to 1 against the accent. The pen and the box stay red: they are saved into the filed screenshot. The Apple and Android kits have the same pair as `Feedback.theme`.
+The accent is only ever a fill with an on-accent edge, so a light accent still reads on a white page. Pick an on-accent colour with a contrast of at least 4.5 to 1 against the accent. The pen and the box stay red: they are saved into the filed screenshot. The Apple and Android kits have the same pair as `Revision.theme`.
 
 The site's origin and repo have to be in the relay's `PRODUCTS` first. An app with a bundler can copy `client/feedback.js`, `client/page-theme.js`, and `client/feedback.d.ts` together and install `modern-screenshot`.
 
 ## Adding a product
 
-Register the GitHub repository and its browser origins in the relay's `vars.PRODUCTS`. A trailing `:*` matches any port on a development origin. Give the relay's filing token access to the repo. Sharing an existing relay also shares its Cloudflare account and GitHub OAuth app; web sign-in requests GitHub's `repo` scope.
+Register the GitHub repository and its browser origins in the relay's `vars.PRODUCTS`. A product can have no repo if it names an `org` and lists `destinations` other than `github` and `inbox`; all its senders are then users. A trailing `:*` matches any port on a development origin. Give the relay's filing token access to the repo. Sharing an existing relay also shares its Cloudflare account and GitHub OAuth app; web sign-in requests GitHub's `repo` scope.
 
 ### Private origins
 
@@ -303,25 +409,26 @@ The first returns 204 and the second 403. Extra origins match like origins in `P
 
 ## iOS apps
 
-`apple/RevisionKit` is the native iOS version of the sheet, as a Swift package. It captures the app's window, lets testers comment and draw on it, and files the report through the same relay. `apple/RevisionDemo` is a sample app. See [apple/README.md](apple/README.md) for how to add it to an app, its API, the demo's debug hooks and its tests.
+`apple/Revision` is the native iOS version of the sheet, as a Swift package. It captures the app's window, lets testers comment and draw on it, and files the report through the same relay. `apple/RevisionDemo` is a sample app. See [apple/README.md](apple/README.md) for how to add it to an app, its API, the demo's debug hooks and its tests.
 
 ## Android apps
 
-`android/` is the native Android version: the same sheet in Compose and Material 3, the same relay calls and the same fixture rules. A screenshot opens it on Android 14 and up, and apps open it from their own controls with `Feedback.present()` or a `FeedbackButton` row. `android/demo` is a sample app. See [android/README.md](android/README.md) for how to add it to an app, its API, the demo's debug hooks and its tests.
+`android/` is the native Android version: the same sheet in Compose and Material 3, the same relay calls and the same fixture rules. A screenshot opens it on Android 14 and up, and apps open it from their own controls with `Revision.present()` or a `FeedbackButton` row. `android/demo` is a sample app. See [android/README.md](android/README.md) for how to add it to an app, its API, the demo's debug hooks and its tests.
 
 ## Layout
 
 - `src/`: the Cloudflare Worker relay.
 - `client/`: the web widget, bundled into `src/generated/` by `npm run build`.
 - `test/`: Vitest, run in the Workers runtime.
+- `local/`: the local relay for coding agents, in plain Node.
 - `scripts/`: tooling, including `review-local.mjs`, the local review server.
 - `migrations/`: the D1 schema for the inbox.
 - `demos/`: minimal demos; see `demos/README.md`.
-- `fixtures/`: golden JSON vectors for the relay's rules (meta, pins, titles, reports). The Worker's tests (`test/fixtures.test.ts`) and RevisionKit's tests on iOS and Android assert them, so the web relay and native clients stay in step.
-- `apple/RevisionKit/`: the iOS Swift package. `swift test` runs its tests.
-- `Package.swift`: exposes RevisionKit at the repo root so apps can depend on this repo by git URL.
+- `fixtures/`: golden JSON vectors for the relay's rules (meta, pins, titles, reports). The Worker's tests (`test/fixtures.test.ts`) and Revision's tests on iOS and Android assert them, so the web relay and native clients stay in step.
+- `apple/Revision/`: the iOS Swift package. `swift test` runs its tests.
+- `Package.swift`: exposes Revision at the repo root so apps can depend on this repo by git URL.
 - `apple/RevisionDemo/`: the iOS sample app. XcodeGen generates its project from `project.yml`; the `.xcodeproj` isn't committed.
-- `android/`: the Android Gradle build: `core` (pure Kotlin, with the fixture tests), `revisionkit` (the library) and `demo` (the sample app).
+- `android/`: the Android Gradle build: `core` (pure Kotlin, with the fixture tests), `revision` (the library) and `demo` (the sample app).
 
 ## Develop
 
@@ -330,7 +437,7 @@ npm ci
 npm test
 npm run typecheck
 npm run lint
-(cd apple/RevisionKit && swift test)   # on a Mac with Xcode 27
+(cd apple/Revision && swift test)   # on a Mac with Xcode 27
 (cd android && ./gradlew :core:test)   # with JDK 21 and the Android SDK
 ```
 

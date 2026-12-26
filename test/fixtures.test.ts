@@ -9,7 +9,7 @@ import titleFixture from "../fixtures/title.json";
 import { FetchRouter } from "./fetch-router";
 import { api, apiCall, issueBody, nextAddress, PNG, REPO, repoJson, uploads } from "./helpers";
 
-// The golden vectors in fixtures/ are shared with apple/RevisionKit's tests, so a
+// The golden vectors in fixtures/ are shared with apple/Revision's tests, so a
 // change to the relay's rules shows up as a failing test on every platform.
 
 type PinSet = { name: string; pins: unknown; count?: number };

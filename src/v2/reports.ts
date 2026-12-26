@@ -1,7 +1,7 @@
 // POST /v2/reports and the read endpoints, and the /v1/reports shim's way into the store.
 import type { Image } from "../assets";
 import type { Meta } from "../body";
-import { attempt, deliverPrimary, deliverSecondaries, destinationsFor, mirrorEvent, publicOrigin } from "../destinations";
+import { attempt, deliverPrimary, deliverSecondaries, mirrorEvent, publicOrigin, routesFor, type Route } from "../destinations";
 import { failure, json } from "../http";
 import { findProduct, productSettings, type Product } from "../products";
 import { limitReports } from "../ratelimit";
@@ -107,11 +107,9 @@ export async function handlePostReport(request: Request, env: Env, ctx: Executio
 
   const sender = await authorizeReport(request, env, product, envelope);
   if (sender instanceof Response) return sender;
-  // A chosen destination must be one the product lists. Each keeps its position in that list,
-  // which is how a delivery finds its configuration again.
+  // A chosen destination must be one the product lists for this sender.
   const chosen = envelope.routing?.destination;
-  const destinations = destinationsFor(env, product)
-    .map((d, position) => ({ adapter: d.adapter, position }))
+  const destinations = routesFor(env, product, sender.kind === "github" && sender.repo.canPush ? "developer" : "user")
     .filter((d) => chosen === undefined || d.adapter === chosen);
   if (chosen !== undefined && !destinations.length) return invalid("/routing/destination", "This product has no such destination.");
   // A person who can push is not held to the per-address limit; everyone else is.
@@ -370,9 +368,9 @@ export async function fromV1(input: V1Report): Promise<Envelope> {
 
 /**
  * Stores a version 1 report before it is filed or kept, with one pending deliveries row for
- * the path it takes. Never fails the version 1 request: an error is logged and null returned.
+ * each destination. Never fails the version 1 request: an error is logged and null returned.
  */
-export async function storeV1(env: Env, input: V1Report, reporterLogin: string | null, adapter: "github" | "inbox", existing?: { number: number; keys: string[] }): Promise<StoredReport | null> {
+export async function storeV1(env: Env, input: V1Report, reporterLogin: string | null, destinations: Route[], existing?: { number: number; keys: string[] }): Promise<StoredReport | null> {
   try {
     if (!env.DB || !env.CAPTURES) return null;
     const envelope = await fromV1(input);
@@ -389,7 +387,7 @@ export async function storeV1(env: Env, input: V1Report, reporterLogin: string |
       attachments,
       reporterLogin,
       statusTokenHash: await sha256Hex(await statusToken(env, envelope.id)),
-      destinations: [{ adapter, position: 0 }],
+      destinations,
       ...(existing ? { number: existing.number } : {}),
     });
     return put.report;
@@ -399,19 +397,23 @@ export async function storeV1(env: Env, input: V1Report, reporterLogin: string |
   }
 }
 
-/** Records the outcome of the version 1 path on its delivery row. Never retried: a v1 client resends on its own. */
-export async function finishV1(env: Env, report: StoredReport | null, adapter: "github" | "inbox", response: Response): Promise<void> {
+/** Records the outcome of a github or inbox primary on its delivery row. Never retried: a v1 client resends on its own. */
+export async function finishV1(env: Env, report: StoredReport | null, primary: Route, response: Response): Promise<void> {
   if (!report) return;
   try {
-    if (adapter === "inbox") {
-      await attempt(env, report, { adapter: "inbox", position: 0, attempts: 0 }, { retry: false });
+    if (primary.adapter === "inbox") {
+      await attempt(env, report, { ...primary, attempts: 0 }, { retry: false });
       return;
     }
     const ok = response.status === 201;
     const filed = ok ? await response.clone().json() as { issue?: string; number?: number } : {};
-    await recordDelivery(env, report.id, "github", 0, ok
+    await recordDelivery(env, report.id, "github", primary.position, ok
       ? { state: "delivered", url: filed.issue ?? null, externalId: filed.number !== undefined ? String(filed.number) : null }
       : { state: "failed", error: `The version 1 filing answered ${response.status}.` });
+    // The sender saw the failure and will send again: the other destinations wait for that report.
+    if (!ok) for (const row of await listDeliveries(env, report.id)) {
+      if (row.state === "pending") await recordDelivery(env, report.id, row.adapter, row.position, { state: "failed", error: "The first destination failed." });
+    }
   } catch (e) {
     console.log(JSON.stringify({ event: "store", version: 1, outcome: "delivery_not_recorded", message: e instanceof Error ? e.message : String(e) }));
   }

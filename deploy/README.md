@@ -42,6 +42,8 @@ npx wrangler d1 migrations apply DB --remote --config "$FEEDBACK_CONFIG"
 
 Version 2 reports (migration `0003_reports.sql`) use the same database and bucket for every product, whatever its destination, and a second Cron Trigger runs every 5 minutes to retry deliveries and release expired claims. A product may list ordered `destinations`, for example `[{ "adapter": "github" }, { "adapter": "webhook", "url": "https://hooks.example.com/feedback", "secret": "MENAGERIE_WEBHOOK_SECRET" }, { "adapter": "slack", "secret": "MENAGERIE_SLACK_URL" }]`. Each `secret` names a Worker secret: the webhook's signing key, or the chat adapter's incoming webhook URL. Add those secrets to the secrets file in step 4. `generate-config.mjs` refuses an unknown adapter, a webhook without an https `url` and a `secret`, and a chat URL in the public config.
 
+Shared sign-in (migration `0004_sessions.sql`) uses the same database. Apply it before deploying: web sign-in fails without its tables. The generated config sets `PUBLIC_ORIGIN` to the manifest's hostname.
+
 To be told about new inbox reports, add the optional Worker secret `INBOX_WEBHOOK` to the secrets file in step 4: JSON mapping a lowercase owner to a Discord or Slack incoming webhook URL. Set `destination: "inbox"` on a product, or on `ORG_DEFAULTS.<owner>`, to use the inbox.
 
 ## 2. Generate and inspect the config
@@ -63,7 +65,7 @@ jq '{name, routes, workers_dev, preview_urls, durable_objects, migrations, d1_da
 npm run deploy -- --dry-run
 ```
 
-`npm run dev`, `npm run deploy` and `npm run health` all select the explicit `--config` argument first, then `FEEDBACK_CONFIG`, then the checked-in `wrangler.jsonc`. For example, `npm run deploy -- --config "$FEEDBACK_CONFIG" --dry-run` validates the config used for the real deploy. For local emulation, run `npm run dev -- --local --port 8787` and fetch `http://127.0.0.1:8787/v1/health`. To exercise OAuth locally, use a separate app with a local callback and put its matching local secrets in a gitignored `.dev.vars` alongside the selected Wrangler config. The disk server exercises pins and discussion without GitHub credentials. [Local review instructions](../README.md)
+`npm run dev`, `npm run deploy` and `npm run health` select the explicit `--config` argument first, then `FEEDBACK_CONFIG`. With neither, `dev` uses the checked-in `wrangler.jsonc`, which is Artifact's deployment, and `deploy` and `health` stop. For example, `npm run deploy -- --config "$FEEDBACK_CONFIG" --dry-run` validates the config used for the real deploy. For local emulation, run `npm run dev -- --local --port 8787` and fetch `http://127.0.0.1:8787/v1/health`. To exercise OAuth locally, use a separate app with a local callback and put its matching local secrets in a gitignored `.dev.vars` alongside the selected Wrangler config. The disk server exercises pins and discussion without GitHub credentials. [Local review instructions](../README.md)
 
 ## 3. Check domain and Worker ownership
 
@@ -144,7 +146,7 @@ The supplied workflow runs checks on pull requests. For production it requires a
 - Set `FEEDBACK_CONFIG` to a Wrangler config path checked into the deployment checkout.
 - Set `FEEDBACK_DEPLOYMENT_JSON` to the entire **public** manifest. CI generates `.feedback/deployment/wrangler.json` and uses it for both deploy and health. If you also set `FEEDBACK_CONFIG`, that path is the generated output.
 
-With both unset, the workflow uses this repository's checked-in deployment. To deploy from an application repository, add a workflow there that checks out the pinned relay revision into a subdirectory, restores Node from its `.nvmrc`, runs `npm ci` there, and runs steps 2–4 with the application's manifest. The application owner controls the credentials, settings and cloud account.
+With both unset, the workflow names `wrangler.jsonc`, Artifact's deployment. A fork sets one of them. To deploy from an application repository, add a workflow there that checks out the pinned relay revision into a subdirectory, restores Node from its `.nvmrc`, runs `npm ci` there, and runs steps 2–4 with the application's manifest. The application owner controls the credentials, settings and cloud account.
 
 ## Roll back
 

@@ -9,21 +9,27 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "6.0"
+    # The relay these builds use. Override it: xcodebuild REVISION_RELAY=https://review.example.com …
+    REVISION_RELAY: http://127.0.0.1:8787
     # Signed for running on this Mac only until distribution is decided (plan, Open 4).
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGN_STYLE: Manual
     DEVELOPMENT_TEAM: ""
     ENABLE_HARDENED_RUNTIME: NO
 packages:
-  RevisionKit:
-    path: ../RevisionKit
+  Revision:
+    path: ../Revision
 schemes:
   FeedbackCapture:
     build:
       targets:
         FeedbackCapture: all
+        FeedbackCaptureTests: [test]
     run:
       config: Debug
+    test:
+      targets:
+        - FeedbackCaptureTests
     archive:
       config: Release
 targets:
@@ -41,11 +47,13 @@ targets:
         # A local placeholder (plan, Open 3); not uploaded anywhere.
         PRODUCT_BUNDLE_IDENTIFIER: com.artifact.feedback.capture
         PRODUCT_NAME: Revision
+        # The library is the module Revision.
+        PRODUCT_MODULE_NAME: FeedbackCapture
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
     dependencies:
-      - package: RevisionKit
-        product: RevisionKit
+      - package: Revision
+        product: Revision
       - sdk: ScreenCaptureKit.framework
       - sdk: Carbon.framework
     info:
@@ -59,7 +67,29 @@ targets:
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.developer-tools
         ITSAppUsesNonExemptEncryption: false
+        RevisionRelay: $(REVISION_RELAY)
         NSScreenCaptureUsageDescription: Revision takes a picture of the window, region or screen you choose, only when you ask, to attach to your report.
-        # A Debug build may point at the local relay (FEEDBACK_RELAY), plain http on the loopback.
+        # A Debug build may point at the local relay (REVISION_RELAY), plain http on the loopback.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+  # The local relay's client, the handoffs and the outbox. It has no host app, so nothing
+  # is launched and no defaults or Keychain item is touched.
+  FeedbackCaptureTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+      - Sources/LocalRelay.swift
+      - Sources/Handoffs.swift
+      - Sources/Outbox.swift
+      - Sources/ReportSender.swift
+      - Sources/CapturedApp.swift
+      - Sources/CaptureSettings.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.artifact.feedback.capture.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - package: Revision
+        product: Revision
+      - sdk: Carbon.framework

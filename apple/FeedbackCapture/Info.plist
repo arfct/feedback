@@ -33,5 +33,7 @@
 	</dict>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>Revision takes a picture of the window, region or screen you choose, only when you ask, to attach to your report.</string>
+	<key>RevisionRelay</key>
+	<string>$(REVISION_RELAY)</string>
 </dict>
 </plist>

@@ -1,0 +1,89 @@
+{
+  "schema": "feedback.report/2",
+  "id": "a41e6b0c-5d27-4e93-b1f8-6c3d0e9a7f52",
+  "product": "menagerie",
+  "createdAt": "2026-12-25T18:21:40Z",
+  "kind": "bug",
+  "message": "The tab bar overlaps the form when the window is narrow.",
+  "client": {
+    "name": "feedback-capture-macos",
+    "version": "0.2.0",
+    "kind": "system"
+  },
+  "routing": {
+    "destination": "agent"
+  },
+  "attachments": [
+    {
+      "id": "shot-1",
+      "type": "screenshot",
+      "mediaType": "image/png",
+      "size": {
+        "width": 2400,
+        "height": 1600,
+        "scale": 2
+      },
+      "capturedAt": "2026-12-25T18:20:31Z",
+      "markup": "burned"
+    }
+  ],
+  "annotations": [
+    {
+      "attachment": "shot-1",
+      "x": 0.6104,
+      "y": 0.8312,
+      "text": "This button is cut off.",
+      "target": {
+        "selector": "form#new-animal button[type=submit]",
+        "role": "button",
+        "name": "Save",
+        "identifier": "save-animal",
+        "text": "Save"
+      }
+    }
+  ],
+  "context": {
+    "surface": {
+      "kind": "web",
+      "origin": "http://localhost:5173",
+      "bundleId": "com.google.Chrome",
+      "appName": "Google Chrome",
+      "windowTitle": "New animal - Menagerie"
+    },
+    "page": {
+      "url": "http://localhost:5173/animals/new",
+      "route": "/animals/new",
+      "title": "New animal",
+      "viewport": {
+        "width": 1440,
+        "height": 817,
+        "scale": 2
+      }
+    },
+    "app": {
+      "sha": "5264906",
+      "channel": "dev"
+    },
+    "device": {
+      "platform": "macos",
+      "osVersion": "27.2",
+      "model": "Mac16,1",
+      "locale": "en-US",
+      "timezone": "America/Los_Angeles",
+      "screen": {
+        "width": 1728,
+        "height": 1117,
+        "scale": 2
+      },
+      "appearance": "light"
+    },
+    "custom": {
+      "capture": "window"
+    },
+    "x-local": {
+      "root": "/Users/ada/Code/menagerie",
+      "signal": "port",
+      "relay": "b3f1c2d4-0a6e-4c1b-9f57-2d8e4a6b1c90"
+    }
+  }
+}
