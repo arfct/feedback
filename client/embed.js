@@ -8,9 +8,12 @@
 //
 //   data-product="web"        the product ID
 //   data-trigger="#feedback"  open from the page's own element or elements, and draw no button
+//                             ("none" leaves only the shortcut and window.Revision)
 //   data-position="left"      the button's corner; right by default
 //   data-version, data-build  sent with each report
 //   data-local                a `npm run review:local` server on this computer
+//
+// Command-Shift-2 opens the sheet too, or Control-Shift-2 off Apple devices.
 //
 // window.Revision: open(), signIn(), and meta, an object or a function returning one.
 
@@ -74,7 +77,19 @@ function drawButton() {
   document.body.append(host);
 }
 
+const apple = /Mac|iPhone|iPad/.test(navigator.platform);
+
+/** Command-Shift-2, the Mac app's shortcut. By key position: Shift changes the character. @param {KeyboardEvent} e */
+function onShortcut(e) {
+  if (e.code !== "Digit2" || !e.shiftKey || e.altKey || e.metaKey !== apple || e.ctrlKey === apple) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (!e.repeat) show();
+}
+
 function start() {
+  // Capturing, so a page with its own keys, such as a game, doesn't act on it as well.
+  window.addEventListener("keydown", onShortcut, true);
   if (trigger) {
     document.addEventListener("click", (e) => {
       if (e.target instanceof Element && e.target.closest(trigger)) show();
